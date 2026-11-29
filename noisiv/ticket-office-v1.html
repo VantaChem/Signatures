@@ -225,7 +225,6 @@
     try { if (focusId && document.activeElement.type !== 'date') pos = document.activeElement.selectionStart; } catch (e) {}
     var h = '';
     if (state.data && state.data.mode === 'TEST') h += '<div class="test">TEST MODE &ndash; these are test tickets. Nothing here touches the real tracker.</div>';
-    if (state.name || state.email) h += '<div class="who">Signed in as <b>' + esc(state.name || state.email) + '</b>' + (state.name && state.email ? ' &middot; ' + esc(state.email) : '') + '</div>';
     if (!state.data) {
       h += '<div class="empty">' + (state.dataError === 'unreadable' ? 'The ticket list could not be read. Close this page and open it again.' : 'The ticket list is not here yet. It is sent by the Sales Tracker every few minutes &ndash; try again shortly.') + '</div>';
       el.innerHTML = h; fit(); return;
