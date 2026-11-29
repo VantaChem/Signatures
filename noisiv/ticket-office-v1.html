@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Complete Field Tickets</title>
+<!--
+  NoisiV - Complete Field Tickets (back office), v1
+  The office does here what the Sales Tracker's "Change Status" button does on the Orders tab:
+    Complete - QuickBooks invoice # + date invoiced on each ticket filled in
+    Reopen   - a Completed ticket goes back to Active
+    Void     - takes a ticket off the tracker (the rep is emailed); a reason is required
+  The ticket list is not fetched from anywhere: the Sales Tracker writes it into this field's settings every few
+  minutes (t0, t1, ... = one long base64 text, cut in pieces; tn = how many).
+  This field's value is the request as JSON: { v, action, items: [{ t, qb, d }], reason }. The form's Save button
+  sends it; the Sales Tracker checks who sent it and applies it within a few minutes.
+
+  Settings (set on the field in Jotform):
+    emailField, nameField   ids of the two fields single sign-on fills in (shown as "Signed in as")
+    tn, t0 ... t11          the ticket list, written by the Sales Tracker
+-->
+<script src="https://js.jotform.com/JotFormCustomWidget.min.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 15px; color: #222; -webkit-text-size-adjust: 100%; }
+  * { box-sizing: border-box; }
+  #wrap { padding: 1px; }
+  .who { font-size: 13px; color: #5b605c; background: #fff; border: 1px solid #c9cdc2; border-radius: 6px; padding: 8px 12px; margin-bottom: 10px; }
+  .test { background: #fff7e6; border: 2px solid #b96a00; color: #7a4600; font-weight: bold; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; }
+  .modes { display: flex; gap: 8px; margin-bottom: 10px; }
+  .mode { flex: 1 1 0; font: inherit; font-weight: bold; font-size: 15px; padding: 12px 6px; border-radius: 6px; border: 1px solid #4F5251; background: #fff; color: #222; cursor: pointer; }
+  .mode.on { background: #799B2C; border-color: #799B2C; color: #fff; }
+  .mode.on.red { background: #b42318; border-color: #b42318; }
+  .mode:focus, .btn:focus, input:focus, textarea:focus { outline: 2px solid #799B2C; outline-offset: 2px; }
+  .bar { background: #fff; border: 1px solid #4F5251; border-radius: 6px; padding: 12px; margin-bottom: 10px; }
+  .bar p { margin: 0 0 10px 0; font-size: 14px; line-height: 1.4; }
+  .bar p:last-child { margin-bottom: 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+  .f { flex: 1 1 150px; min-width: 0; }
+  .f label { display: block; font-size: 11px; font-weight: bold; letter-spacing: .4px; text-transform: uppercase; color: #4F5251; margin-bottom: 3px; }
+  input[type=text], input[type=date], input[type=search], textarea { width: 100%; font: inherit; font-size: 16px; padding: 9px 10px; border: 1px solid #7d827c; border-radius: 5px; background: #fff; color: #111; }
+  textarea { min-height: 64px; resize: vertical; }
+  .card { background: #fff; border: 1px solid #4F5251; border-left: 6px solid #9aa097; border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; }
+  .card.ready { border-left-color: #799B2C; background: #f6faec; }
+  .card.pick { border-left-color: #b42318; background: #fdf1ef; }
+  .card.bad { border-left-color: #b42318; }
+  .card.sent { opacity: .62; }
+  .top { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+  .tk { font-weight: bold; font-size: 16px; white-space: nowrap; }
+  .cu { font-weight: bold; }
+  .meta { font-size: 13px; color: #4b504c; margin: 3px 0 8px 0; line-height: 1.4; }
+  .tag { display: inline-block; font-size: 11px; font-weight: bold; padding: 1px 7px; border-radius: 10px; background: #e7ecdd; color: #3F5512; white-space: nowrap; }
+  .tag.amber { background: #fdebc8; color: #7a4600; }
+  .tag.grey { background: #e6e8e3; color: #444; }
+  .err { color: #b42318; font-size: 13px; font-weight: bold; margin-top: 6px; }
+  #problems { background: #fff; border: 1px solid #b42318; border-radius: 6px; padding: 10px 12px; margin-top: 8px; }
+  .note { font-size: 13px; color: #4b504c; margin-top: 6px; }
+  .check { display: flex; align-items: center; gap: 10px; font-weight: bold; cursor: pointer; padding: 6px 0 0 0; }
+  .check input { width: 24px; height: 24px; margin: 0; flex: none; }
+  .btn { font: inherit; font-size: 14px; padding: 9px 14px; border-radius: 6px; border: 1px solid #9aa097; background: #fff; color: #222; cursor: pointer; }
+  .sum { background: #3F5512; color: #fff; border-radius: 6px; padding: 12px; font-weight: bold; margin: 10px 0 0 0; }
+  .sum.none { background: #5b605c; font-weight: normal; }
+  .sum.red { background: #b42318; }
+  .empty { background: #fff; border: 1px dashed #7d827c; border-radius: 6px; padding: 18px 12px; text-align: center; color: #4b504c; }
+  @media (min-width: 720px) {
+    .card { display: flex; gap: 14px; align-items: center; }
+    .card .info { flex: 1 1 auto; min-width: 0; }
+    .card .act { flex: 0 0 380px; }
+    .card.narrow .act { flex: 0 0 170px; }
+    .meta { margin-bottom: 0; }
+  }
+</style>
+</head>
+<body>
+<div id="wrap"></div>
+<script>
+(function () {
+  'use strict';
+  var W = window.JFCustomWidget;
+  var el = document.getElementById('wrap');
+  var PAGE = 60, SENT_MIN = 15, MAX_ITEMS = 60;
+  var cfg = { emailField: '3', nameField: '2' };
+  var state = { data: null, dataError: '', email: '', name: '', mode: 'complete', search: '', show: PAGE, fill: {}, pick: {}, reason: '', defDate: '', tried: false, redo: {} };
+
+  /* ---------- helpers ---------- */
+  function text(v) { return v === null || v === undefined ? '' : String(v); }
+  function unesc(s) { return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&'); }
+  function clean(v) { return unesc(text(v)).replace(/\s+/g, ' ').trim(); }
+  function esc(s) { return text(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function commas(s) { return s.replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function qty(n) { n = Number(n) || 0; var s = (Math.round(n * 100) / 100).toFixed(2).replace(/\.?0+$/, ''), p = s.split('.'); return commas(p[0]) + (p[1] ? '.' + p[1] : ''); }
+  function money(n) { n = Number(n) || 0; var p = Math.abs(Math.round(n * 100) / 100).toFixed(2).split('.'); return (n < 0 ? '-' : '') + '$' + commas(p[0]) + '.' + p[1]; }
+  function usDate(iso) { var m = text(iso).match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[2] + '/' + m[3] + '/' + m[1] : text(iso); }
+  function isIso(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text(s)); if (!m) return false; var d = new Date(+m[1], +m[2] - 1, +m[3]); return d.getMonth() === +m[2] - 1 && d.getDate() === +m[3] && +m[1] >= 2020 && +m[1] <= 2100; }
+  function today() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+  function parseMaybeJson(v) { if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch (e) { return v; } }
+
+  /* ---------- the ticket list (written into this field's settings by the Sales Tracker) ---------- */
+  function decodeList(s) {
+    var count = parseInt(text(s.tn), 10), parts = [];
+    for (var i = 0; i < 12 && (!(count >= 0) || i < count); i++) { var p = text(s['t' + i]).replace(/\s+/g, ''); if (!p) break; parts.push(p); }
+    var b64 = parts.join('');
+    if (!b64) return null;
+    b64 = b64.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
+    var json = window.TextDecoder ? new TextDecoder('utf-8').decode(bytes) : decodeURIComponent(escape(bin));
+    return JSON.parse(json);
+  }
+  function take(list) {
+    state.data = list && Array.isArray(list.tickets) ? list : null;
+    state.dataError = state.data ? '' : 'empty';
+  }
+  function readSettings() {
+    var s;
+    try { s = W.getWidgetSettings() || {}; } catch (e) { s = {}; }
+    cfg.emailField = clean(s.emailField).replace(/\D/g, '') || '3';
+    cfg.nameField = clean(s.nameField).replace(/\D/g, '') || '2';
+    try { take(decodeList(s)); } catch (e) { state.data = null; state.dataError = 'unreadable'; }
+  }
+
+  /* ---------- who is signed in (the two fields single sign-on fills in) ---------- */
+  function nameFrom(v) { v = parseMaybeJson(v); if (v && typeof v === 'object') return clean([v.first, v.middle, v.last].filter(Boolean).join(' ')); return clean(v); }
+  function readWho(done) {
+    try {
+      W.getFieldsValueById([cfg.emailField, cfg.nameField], function (res) {
+        var list = (res && res.data) || [];
+        list.forEach(function (f) {
+          var id = text(f && (f.selector || f.id)).replace(/\D/g, '');
+          if (id === cfg.emailField) state.email = clean(f.value).toLowerCase() || state.email;
+          if (id === cfg.nameField) state.name = nameFrom(f.value) || state.name;
+        });
+        if (done) done();
+      });
+    } catch (e) { if (done) done(); }
+  }
+
+  /* ---------- what was sent a few minutes ago (so nobody enters it twice while the tracker catches up) ---------- */
+  function sentMap() {
+    try { var m = JSON.parse(window.localStorage.getItem('vc_bo_sent') || '{}'), now = Date.now(), out = {}; Object.keys(m).forEach(function (k) { if (now - m[k].at < SENT_MIN * 60000) out[k] = m[k]; }); return out; } catch (e) { return {}; }
+  }
+  function rememberSent(req) {
+    try { var m = sentMap(), now = Date.now(); req.items.forEach(function (it) { m[it.t] = { at: now, a: req.action }; }); window.localStorage.setItem('vc_bo_sent', JSON.stringify(m)); } catch (e) {}
+  }
+  function isSent(t, sent) {
+    var s = sent[t.t];
+    if (!s || state.redo[t.t]) return false;
+    var done = t.s === 'Completed';
+    return (s.a === 'complete' && !done) || (s.a === 'reopen' && done) || s.a === 'void';   // still looks the way it did before it was sent
+  }
+
+  /* ---------- the lists ---------- */
+  function tickets() { return (state.data && state.data.tickets) || []; }
+  function inMode(t) { var done = t.s === 'Completed'; return state.mode === 'complete' ? !done : state.mode === 'reopen' ? done : true; }
+  function matches(t) {
+    var q = state.search.trim().toLowerCase();
+    if (!q) return true;
+    return [t.t, t.c, t.d, t.by, t.qb, t.dt].join(' ').toLowerCase().indexOf(q) !== -1;
+  }
+  function rowProblem(t) {
+    var f = state.fill[t.t];
+    if (!f) return '';
+    var qb = clean(f.qb), d = text(f.d);
+    if (!qb && !d) return '';
+    if (!qb) return 'Enter the QuickBooks invoice # (or clear the date).';
+    if (!isIso(d)) return 'Enter the date invoiced.';
+    return '';
+  }
+  function request() {
+    var items = [], sent = sentMap(), bad = 0;
+    tickets().forEach(function (t) {
+      if (!inMode(t) || isSent(t, sent)) return;
+      if (state.mode === 'complete') {
+        var f = state.fill[t.t];
+        if (!f) return;
+        if (rowProblem(t)) { bad++; return; }
+        if (clean(f.qb)) items.push({ t: t.t, qb: clean(f.qb).slice(0, 40), d: f.d });
+      } else if (state.pick[t.t]) items.push({ t: t.t });
+    });
+    var req = { v: 1, action: state.mode, items: items };
+    if (state.mode === 'void') req.reason = clean(state.reason).slice(0, 300);
+    var problems = [];
+    if (bad) problems.push(bad === 1 ? 'One ticket is only half filled in.' : bad + ' tickets are only half filled in.');
+    if (!items.length && !bad) problems.push(state.mode === 'complete' ? 'Fill in the QuickBooks invoice # on at least one ticket.' : 'Tick at least one ticket.');
+    if (items.length > MAX_ITEMS) problems.push('That is more than ' + MAX_ITEMS + ' tickets at once. Save them in smaller groups.');
+    if (state.mode === 'void' && items.length && clean(state.reason).length < 3) problems.push('Say why ' + (items.length === 1 ? 'it is' : 'they are') + ' being voided.');
+    return { req: req, problems: problems };
+  }
+  function summaryLine(r) {
+    var n = r.req.items.length;
+    if (!n) return '';
+    var w = n === 1 ? ' ticket' : ' tickets';
+    return state.mode === 'complete' ? n + w + ' ready to mark Completed' : state.mode === 'reopen' ? n + w + ' to reopen' : n + w + ' to VOID';
+  }
+
+  /* ---------- drawing ---------- */
+  function info(t) {
+    var tags = '';
+    if (t.cr) tags += ' <span class="tag amber">credit for ' + esc(t.cr) + '</span>';
+    if (t.s === 'Completed') tags += ' <span class="tag">Completed' + (t.qb ? ' &middot; QB # ' + esc(t.qb) : '') + (t.iv ? ' &middot; ' + esc(usDate(t.iv)) : '') + '</span>';
+    else if (state.mode === 'void') tags += ' <span class="tag grey">' + esc(t.s || 'Open') + '</span>';
+    return '<div class="info"><div class="top"><span class="tk">' + esc(t.t) + '</span><span class="cu">' + esc(t.c) + '</span>' + tags + '</div>' +
+      '<div class="meta">' + [t.d, t.dt ? 'delivered ' + t.dt : '', qty(t.g) + ' gal', money(t.a), t.by].filter(Boolean).map(esc).join(' &middot; ') + '</div></div>';
+  }
+  function card(t, sent) {
+    var id = esc(t.t);
+    if (isSent(t, sent)) {
+      return '<div class="card sent narrow">' + info(t) + '<div class="act"><div class="note">Sent. The tracker is updating it (about 5 minutes).</div>' +
+        '<button type="button" class="btn" data-redo="' + id + '" style="margin-top:6px">Enter it again</button></div></div>';
+    }
+    if (state.mode === 'complete') {
+      var f = state.fill[t.t] || { qb: '', d: '' }, p = rowProblem(t), ready = clean(f.qb) && !p;
+      return '<div class="card' + (ready ? ' ready' : '') + (p && state.tried ? ' bad' : '') + '">' + info(t) + '<div class="act"><div class="row">' +
+        '<div class="f"><label for="qb_' + id + '">QB invoice #</label><input type="text" id="qb_' + id + '" data-qb="' + id + '" value="' + esc(f.qb) + '" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false"></div>' +
+        '<div class="f"><label for="d_' + id + '">Date invoiced</label><input type="date" id="d_' + id + '" data-d="' + id + '" value="' + esc(f.d) + '"></div></div>' +
+        (p && (state.tried || clean(f.qb)) ? '<div class="err" data-err="' + id + '">' + esc(p) + '</div>' : '') + '</div></div>';
+    }
+    var on = !!state.pick[t.t];
+    return '<div class="card narrow' + (on ? (state.mode === 'void' ? ' pick' : ' ready') : '') + '">' + info(t) + '<div class="act"><label class="check"><input type="checkbox" data-pick="' + id + '"' + (on ? ' checked' : '') + '>' +
+      (state.mode === 'reopen' ? 'Reopen' : 'Void') + '</label></div></div>';
+  }
+  function draw(keepFocus) {
+    var focusId = keepFocus && document.activeElement ? document.activeElement.id : '', pos = null;
+    try { if (focusId && document.activeElement.type !== 'date') pos = document.activeElement.selectionStart; } catch (e) {}
+    var h = '';
+    if (state.data && state.data.mode === 'TEST') h += '<div class="test">TEST MODE &ndash; these are test tickets. Nothing here touches the real tracker.</div>';
+    if (state.name || state.email) h += '<div class="who">Signed in as <b>' + esc(state.name || state.email) + '</b>' + (state.name && state.email ? ' &middot; ' + esc(state.email) : '') + '</div>';
+    if (!state.data) {
+      h += '<div class="empty">' + (state.dataError === 'unreadable' ? 'The ticket list could not be read. Close this page and open it again.' : 'The ticket list is not here yet. It is sent by the Sales Tracker every few minutes &ndash; try again shortly.') + '</div>';
+      el.innerHTML = h; fit(); return;
+    }
+    var all = tickets(), nOpen = all.filter(function (t) { return t.s !== 'Completed'; }).length, nDone = all.length - nOpen;
+    h += '<div class="modes"><button type="button" class="mode' + (state.mode === 'complete' ? ' on' : '') + '" data-mode="complete">Complete</button>' +
+      '<button type="button" class="mode' + (state.mode === 'reopen' ? ' on' : '') + '" data-mode="reopen">Reopen</button>' +
+      '<button type="button" class="mode' + (state.mode === 'void' ? ' on red' : '') + '" data-mode="void">Void</button></div>';
+    h += '<div class="bar">';
+    if (state.mode === 'complete') h += '<p><b>' + nOpen + ' open ticket' + (nOpen === 1 ? '' : 's') + '.</b> Type the QuickBooks invoice # on each one you invoiced. The date fills in by itself &ndash; change it if it was invoiced on another day.</p>';
+    else if (state.mode === 'reopen') h += '<p><b>' + nDone + ' ticket' + (nDone === 1 ? '' : 's') + ' completed in the last ' + esc(state.data.days || 60) + ' days.</b> Reopening puts a ticket back to Active and clears its QuickBooks # and date, so it can be corrected and completed again.</p>';
+    else h += '<p><b>Voiding takes a ticket off the tracker</b> and emails the rep who entered it. It cannot be undone from here.</p>';
+    h += '<div class="row"><div class="f" style="flex:2 1 200px"><label for="search">Find a ticket, customer or rep</label><input type="search" id="search" value="' + esc(state.search) + '" autocomplete="off"></div>';
+    if (state.mode === 'complete') h += '<div class="f"><label for="defdate">Date for new entries</label><input type="date" id="defdate" value="' + esc(state.defDate) + '"></div>';
+    h += '</div>';
+    if (state.mode === 'void') h += '<div class="f" style="margin-top:10px"><label for="reason">Why is it being voided? (the rep sees this)</label><textarea id="reason" maxlength="300">' + esc(state.reason) + '</textarea></div>';
+    h += '</div>';
+    var sent = sentMap(), list = all.filter(function (t) { return inMode(t) && matches(t); });
+    if (!list.length) h += '<div class="empty">' + (state.search ? 'Nothing matches &ldquo;' + esc(state.search) + '&rdquo;.' : state.mode === 'complete' ? 'No open tickets. Everything is completed.' : state.mode === 'reopen' ? 'No completed tickets in the last ' + esc(state.data.days || 60) + ' days.' : 'No tickets.') + '</div>';
+    list.slice(0, state.show).forEach(function (t) { h += card(t, sent); });
+    if (list.length > state.show) h += '<div style="text-align:center;margin:10px 0"><button type="button" class="btn" data-more="1">Show ' + Math.min(PAGE, list.length - state.show) + ' more (' + (list.length - state.show) + ' not shown)</button></div>';
+    var r = request(), line = summaryLine(r);
+    h += '<div id="status" class="sum' + (line ? (state.mode === 'void' ? ' red' : '') : ' none') + '">' + (line ? esc(line) + '. Tap <u>Save</u> below.' : 'Nothing picked yet.') + '</div>';
+    if (state.tried && r.problems.length) h += '<div class="err" id="problems">' + r.problems.map(esc).join('<br>') + '</div>';
+    el.innerHTML = h;
+    if (focusId) { var again = document.getElementById(focusId); if (again) { try { again.focus(); if (pos !== null && again.setSelectionRange) again.setSelectionRange(pos, pos); } catch (e) {} } }
+    fit();
+  }
+  var lastHeight = 0;
+  function fit() {
+    var h = Math.max(260, Math.ceil(el.getBoundingClientRect().height) + 16);
+    if (h !== lastHeight) { lastHeight = h; try { W.requestFrameResize({ height: h }); } catch (e) {} }
+  }
+
+  /* ---------- telling the form ---------- */
+  var pubTimer = null, lastSent = null;
+  function publish() {
+    var r = request(), value = r.req.items.length && !r.problems.length ? JSON.stringify(r.req) : '';
+    if (value !== lastSent) { lastSent = value; try { W.sendData({ value: value }); } catch (e) {} }
+    return r;
+  }
+  function later() { clearTimeout(pubTimer); pubTimer = setTimeout(publish, 300); }
+  function refreshRow(t) {            // update one card's look without redrawing (keeps the keyboard up on a phone)
+    var qbEl = document.getElementById('qb_' + t), c = qbEl && qbEl.closest ? qbEl.closest('.card') : null;
+    if (!c) return;
+    var tk = tickets().filter(function (x) { return x.t === t; })[0], f = state.fill[t] || { qb: '', d: '' }, p = tk ? rowProblem(tk) : '';
+    c.className = 'card' + (clean(f.qb) && !p ? ' ready' : '') + (p && state.tried ? ' bad' : '');
+    var dEl = document.getElementById('d_' + t); if (dEl && dEl.value !== f.d) dEl.value = f.d;
+    var st = document.getElementById('status'), r = request(), line = summaryLine(r);
+    if (st) { st.className = 'sum' + (line ? '' : ' none'); st.innerHTML = line ? esc(line) + '. Tap <u>Save</u> below.' : 'Nothing picked yet.'; }
+  }
+  el.addEventListener('input', function (ev) {
+    var x = ev.target;
+    if (x.id === 'search') { state.search = x.value; state.show = PAGE; draw(true); return; }
+    if (x.id === 'reason') { state.reason = x.value; later(); return; }
+    if (x.id === 'defdate') { state.defDate = x.value; return; }
+    var t = x.getAttribute('data-qb');
+    if (t !== null) {
+      var f = state.fill[t] || (state.fill[t] = { qb: '', d: '' });
+      f.qb = x.value;
+      if (clean(f.qb) && !f.d) f.d = isIso(state.defDate) ? state.defDate : today();
+      if (!clean(f.qb) && f.auto !== false) f.d = '';
+      refreshRow(t); later(); return;
+    }
+    t = x.getAttribute('data-d');
+    if (t !== null) { var g = state.fill[t] || (state.fill[t] = { qb: '', d: '' }); g.d = x.value; g.auto = false; refreshRow(t); later(); }
+  });
+  el.addEventListener('change', function (ev) {
+    var x = ev.target, t = x.getAttribute && x.getAttribute('data-pick');
+    if (t !== null && t !== undefined) { if (x.checked) state.pick[t] = true; else delete state.pick[t]; draw(); publish(); }
+  });
+  el.addEventListener('click', function (ev) {
+    var x = ev.target;
+    if (!x.getAttribute) return;
+    var m = x.getAttribute('data-mode');
+    if (m) { if (m !== state.mode) { state.mode = m; state.show = PAGE; state.tried = false; state.pick = {}; } draw(); publish(); return; }
+    if (x.getAttribute('data-more')) { state.show += PAGE; draw(); return; }
+    var t = x.getAttribute('data-redo');
+    if (t) { state.redo[t] = true; draw(); }
+  });
+
+  /* ---------- start ---------- */
+  function boot() {
+    readSettings();
+    state.defDate = today();
+    draw();
+    var tries = 0;
+    (function again() { readWho(function () { draw(true); if (!state.email && !state.name && tries++ < 20) setTimeout(again, 700); }); })();   // single sign-on fills the fields a moment after the page opens
+  }
+  window.__bo = { state: state, take: take, draw: draw, request: request, publish: publish, sentMap: sentMap, rememberSent: rememberSent };
+  if (W && W.subscribe) {
+    W.subscribe('ready', boot);
+    W.subscribe('submit', function () {
+      clearTimeout(pubTimer);
+      var r = request();
+      if (!r.req.items.length || r.problems.length) {
+        state.tried = true;
+        draw();
+        var box = document.getElementById('problems') || document.getElementById('status');
+        try { (box || el).scrollIntoView({ block: 'center' }); } catch (e) {}
+        try { W.sendSubmit({ valid: false, value: '' }); } catch (e) {}
+        return;
+      }
+      rememberSent(r.req);
+      try { W.sendSubmit({ valid: true, value: JSON.stringify(r.req) }); } catch (e) {}
+    });
+  } else { state.defDate = today(); draw(); }
+  window.addEventListener('resize', fit);
+})();
+</script>
+</body>
+</html>
