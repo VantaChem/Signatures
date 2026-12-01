@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Add a New Location</title>
+<!--
+  NoisiV - Add a New Location, v1
+  A rep adds a location (cost center) for one of their customers. The request goes to the VantaChem Master Data
+  sheet's Cost Centers tab and shows in the Sales Order Form a few minutes later.
+  Nothing is fetched from anywhere: the sync script writes the customers, their locations and who may add for
+  whom into this field's settings every few minutes (t0, t1, ... = one long base64 text, cut in pieces; tn = how many).
+  This field's value is the request as JSON: { v, customer, name, county, state, sure }. The form's button sends it;
+  the script checks it again (who sent it, duplicates) before anything is written.
+
+  Settings (set on the field in Jotform):
+    emailField, nameField   ids of the two fields single sign-on fills in (shown as "Signed in as")
+    tn, t0 ... t11          the list, written by the sync script
+-->
+<script src="https://js.jotform.com/JotFormCustomWidget.min.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 15px; color: #222; -webkit-text-size-adjust: 100%; }
+  * { box-sizing: border-box; }
+  #wrap { padding: 1px; }
+  .who { font-size: 13px; color: #5b605c; background: #fff; border: 1px solid #c9cdc2; border-radius: 6px; padding: 8px 12px; margin-bottom: 10px; }
+  .test { background: #fff7e6; border: 2px solid #b96a00; color: #7a4600; font-weight: bold; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; }
+  .bar { background: #fff; border: 1px solid #4F5251; border-radius: 6px; padding: 12px; margin-bottom: 10px; }
+  .f { margin-bottom: 12px; }
+  .f:last-child { margin-bottom: 0; }
+  .f label { display: block; font-size: 11px; font-weight: bold; letter-spacing: .4px; text-transform: uppercase; color: #4F5251; margin-bottom: 3px; }
+  input[type=text], select { width: 100%; font: inherit; font-size: 16px; padding: 10px; border: 1px solid #7d827c; border-radius: 5px; background: #fff; color: #111; }
+  select { -webkit-appearance: menulist; appearance: menulist; }
+  input:focus, select:focus { outline: 2px solid #799B2C; outline-offset: 2px; }
+  .two { display: flex; gap: 10px; } .two .f { flex: 1 1 0; min-width: 0; margin-bottom: 0; } .two .f.st { flex: 0 0 110px; }
+  .hint { font-size: 13px; color: #4b504c; margin-top: 5px; line-height: 1.4; }
+  .err { color: #b42318; font-size: 13.5px; font-weight: bold; margin-top: 6px; line-height: 1.4; }
+  .warn { background: #fff7e6; border: 1px solid #b96a00; color: #7a4600; border-radius: 6px; padding: 9px 11px; margin-top: 8px; font-size: 14px; line-height: 1.4; }
+  .check { display: flex; align-items: center; gap: 10px; font-weight: bold; cursor: pointer; padding: 8px 0 0 0; }
+  .f label.check { display: flex; text-transform: none; letter-spacing: 0; font-size: 15px; color: inherit; margin: 0; }
+  .check input { width: 24px; height: 24px; margin: 0; flex: none; }
+  .like { margin-top: 8px; font-size: 13px; color: #4b504c; line-height: 1.5; }
+  .like b { color: #222; }
+  .tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #e7ecdd; color: #3F5512; margin: 2px 4px 2px 0; }
+  .tag.hit { background: #fdebc8; color: #7a4600; font-weight: bold; }
+  .sum { background: #3F5512; color: #fff; border-radius: 6px; padding: 12px; font-weight: bold; margin: 10px 0 0 0; line-height: 1.4; }
+  .sum.none { background: #5b605c; font-weight: normal; }
+  .sent { background: #f6faec; border: 1px solid #799B2C; border-radius: 6px; padding: 9px 11px; margin-bottom: 10px; font-size: 14px; line-height: 1.4; }
+  .empty { background: #fff; border: 1px dashed #7d827c; border-radius: 6px; padding: 18px 12px; text-align: center; color: #4b504c; line-height: 1.5; }
+  #problems { background: #fff; border: 1px solid #b42318; border-radius: 6px; padding: 10px 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div id="wrap"></div>
+<script>
+/* LOGIC-START (the same rules the sync script applies; tested separately) */
+var AL = (function () {
+  'use strict';
+  function key(name) { return String(name === null || name === undefined ? '' : name).toLowerCase().replace(/[^a-z0-9]/g, ''); }
+  function distance(a, b) {
+    var m = a.length, n = b.length, d = [], i, j;
+    if (Math.abs(m - n) > 2) return 3;
+    for (i = 0; i <= m; i++) d.push([i]);
+    for (j = 1; j <= n; j++) d[0][j] = j;
+    for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) {
+      var cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a.charAt(i - 1) === b.charAt(j - 2) && a.charAt(i - 2) === b.charAt(j - 1)) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[m][n];
+  }
+  function duplicates(name, existing) {
+    var k = key(name), digits = k.replace(/[^0-9]/g, ''), out = { same: [], close: [] };
+    if (!k) return out;
+    (existing || []).forEach(function (e) {
+      var x = key(e);
+      if (!x) return;
+      if (x === k) { out.same.push(e); return; }
+      if (k.length >= 4 && x.replace(/[^0-9]/g, '') === digits && distance(k, x) <= 1) out.close.push(e);
+    });
+    return out;
+  }
+  function mayAdd(who, email, customer) {
+    var p = who && who[String(email || '').trim().toLowerCase()];
+    if (!p) return false;
+    if (p.all) return true;
+    return (p.c || []).indexOf(customer.n) !== -1 || (!!customer.d && (p.d || []).indexOf(customer.d) !== -1);
+  }
+  function clean(v) { return String(v === null || v === undefined ? '' : v).replace(/\s+/g, ' ').trim(); }
+  function title(text, known) {
+    var t = clean(String(text === null || text === undefined ? '' : text).replace(/\bcounty\b/i, ''));
+    var k = key(t), hit = (known || []).filter(function (x) { return key(x) === k; })[0];
+    if (hit) return hit;
+    if (t !== t.toLowerCase() && t !== t.toUpperCase()) return t;
+    return t.toLowerCase().replace(/(^|[\s\-'])([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); });
+  }
+  /** Problems with what is typed so far (plain words), and whether the name is close to an existing one. */
+  function check(form, customer, extra, max, states, counties) {
+    var problems = [], name = clean(form.name), state = clean(form.state).toUpperCase(), county = title(form.county, (counties || {})[state]);
+    var dup = { same: [], close: [] };
+    if (!customer) problems.push('Pick the customer.');
+    if (!name) problems.push('Type the location name.');
+    else if (name.length > max) problems.push('The location name is too long (' + max + ' characters at most).');
+    else if (/[,:]/.test(name)) problems.push('Take the comma or colon out of the location name.');
+    else if (!key(name)) problems.push('The location name needs at least one letter or number.');
+    else if (customer) {
+      dup = duplicates(name, customer.cc.concat(extra || []));
+      if (dup.same.length) problems.push(customer.n + ' already has this location: "' + dup.same[0] + '".');
+      else if (dup.close.length && !form.sure) problems.push('Tick the box if "' + name + '" really is a different location from "' + dup.close[0] + '".');
+    }
+    if (!county) problems.push('Type the county.');
+    else if (!/^[A-Za-z .'\-]+$/.test(county)) problems.push('The county can only have letters in it.');
+    if (!state) problems.push('Pick the state.');
+    else if (states.indexOf(state) === -1) problems.push('Pick the state from the list.');
+    return { problems: problems, dup: dup, req: { v: 1, customer: customer ? customer.n : '', name: name, county: county, state: state, sure: !!form.sure && dup.close.length > 0 } };
+  }
+  /** Existing locations that contain what is typed (to spot the one you were about to add). */
+  function alike(name, existing, limit) {
+    var k = key(name);
+    if (k.length < 2) return [];
+    return (existing || []).filter(function (e) { return key(e).indexOf(k) !== -1; }).slice(0, limit || 8);
+  }
+  return { key: key, distance: distance, duplicates: duplicates, mayAdd: mayAdd, clean: clean, title: title, check: check, alike: alike };
+})();
+/* LOGIC-END */
+if (typeof module !== 'undefined' && module.exports) module.exports = AL;
+</script>
+<script>
+(function () {
+  'use strict';
+  var W = window.JFCustomWidget;
+  var el = document.getElementById('wrap');
+  var SENT_MIN = 20;
+  var cfg = { emailField: '3', nameField: '2' };
+  var state = { data: null, dataError: '', email: '', name: '', form: { customer: '', name: '', county: '', state: '', sure: false }, tried: false };
+
+  function text(v) { return v === null || v === undefined ? '' : String(v); }
+  function unesc(s) { return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&'); }
+  function clean(v) { return unesc(text(v)).replace(/\s+/g, ' ').trim(); }
+  function esc(s) { return text(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function parseMaybeJson(v) { if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch (e) { return v; } }
+
+  /* ---------- the list (written into this field's settings by the sync script) ---------- */
+  function decodeList(s) {
+    var count = parseInt(text(s.tn), 10), parts = [];
+    for (var i = 0; i < 12 && (!(count >= 0) || i < count); i++) { var p = text(s['t' + i]).replace(/\s+/g, ''); if (!p) break; parts.push(p); }
+    var b64 = parts.join('');
+    if (!b64) return null;
+    b64 = b64.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
+    var json = window.TextDecoder ? new TextDecoder('utf-8').decode(bytes) : decodeURIComponent(escape(bin));
+    return JSON.parse(json);
+  }
+  function take(list) {
+    state.data = list && Array.isArray(list.customers) && list.who ? list : null;
+    state.dataError = state.data ? '' : 'empty';
+  }
+  function readSettings() {
+    var s;
+    try { s = W.getWidgetSettings() || {}; } catch (e) { s = {}; }
+    cfg.emailField = clean(s.emailField).replace(/\D/g, '') || '3';
+    cfg.nameField = clean(s.nameField).replace(/\D/g, '') || '2';
+    try { take(decodeList(s)); } catch (e) { state.data = null; state.dataError = 'unreadable'; }
+  }
+
+  /* ---------- who is signed in ---------- */
+  function nameFrom(v) { v = parseMaybeJson(v); if (v && typeof v === 'object') return clean([v.first, v.middle, v.last].filter(Boolean).join(' ')); return clean(v); }
+  function readWho(done) {
+    try {
+      W.getFieldsValueById([cfg.emailField, cfg.nameField], function (res) {
+        var list = (res && res.data) || [];
+        list.forEach(function (f) {
+          var id = text(f && (f.selector || f.id)).replace(/\D/g, '');
+          if (id === cfg.emailField) state.email = clean(f.value).toLowerCase() || state.email;
+          if (id === cfg.nameField) state.name = nameFrom(f.value) || state.name;
+        });
+        if (done) done();
+      });
+    } catch (e) { if (done) done(); }
+  }
+
+  /* ---------- what was sent a few minutes ago (so nobody adds it twice while the sheet catches up) ---------- */
+  function sentList() {
+    try { var now = Date.now(); return JSON.parse(window.localStorage.getItem('vc_loc_sent') || '[]').filter(function (x) { return x && now - x.at < SENT_MIN * 60000; }); } catch (e) { return []; }
+  }
+  function rememberSent(req) {
+    try { var l = sentList(); l.push({ at: Date.now(), c: req.customer, n: req.name }); window.localStorage.setItem('vc_loc_sent', JSON.stringify(l)); } catch (e) {}
+  }
+
+  /* ---------- the form ---------- */
+  function mine() { return state.data ? state.data.customers.filter(function (c) { return AL.mayAdd(state.data.who, state.email, c); }) : []; }
+  function customer() { var n = state.form.customer; return mine().filter(function (c) { return c.n === n; })[0] || null; }
+  function pending(c) { return c ? sentList().filter(function (x) { return x.c === c.n && c.cc.indexOf(x.n) === -1; }).map(function (x) { return x.n; }) : []; }
+  function result() { var c = customer(); return AL.check(state.form, c, pending(c), (state.data && state.data.max) || 60, (state.data && state.data.states) || [], (state.data && state.data.counties) || {}); }
+
+  function nameHelp(r) {
+    var c = customer(), f = state.form, h = '';
+    if (!c || !AL.clean(f.name)) return c ? '<div class="hint">' + esc(c.n) + ' has ' + c.cc.length + ' location' + (c.cc.length === 1 ? '' : 's') + ' now. Start typing and the ones that look alike show here.</div>' : '';
+    if (r.dup.same.length) return '<div class="err">' + esc(c.n) + ' already has this location: "' + esc(r.dup.same[0]) + '". It does not need to be added.</div>';
+    if (r.dup.close.length) {
+      h += '<div class="warn">This is very close to a location ' + esc(c.n) + ' already has: <b>' + r.dup.close.map(esc).join(', ') + '</b>. If it is the same place, do not add it.' +
+        '<label class="check"><input type="checkbox" id="sure"' + (f.sure ? ' checked' : '') + '> This is a different location</label></div>';
+    }
+    var like = AL.alike(f.name, c.cc.concat(pending(c)), 8).filter(function (x) { return r.dup.close.indexOf(x) === -1; });
+    if (like.length) h += '<div class="like">Already there: ' + like.map(function (x) { return '<span class="tag">' + esc(x) + '</span>'; }).join('') + '</div>';
+    else if (!r.dup.close.length) h += '<div class="hint">No location like this for ' + esc(c.n) + ' yet.</div>';
+    return h;
+  }
+  function summary(r) {
+    if (r.problems.length) return '';
+    return 'Add "' + r.req.name + '" for ' + r.req.customer + ' (' + r.req.county + ', ' + r.req.state + ')';
+  }
+  function draw() {
+    var d = state.data, h = '', who = state.name || state.email;
+    if (!d) {
+      el.innerHTML = '<div class="empty">' + (state.dataError === 'unreadable' ? 'The customer list could not be read. Close this page and open it again.' : 'The customer list is not here yet. Try again in a few minutes.') + '</div>';
+      fit(); return;
+    }
+    if (d.mode === 'TEST') h += '<div class="test">TEST MODE - nothing here reaches the real Cost Centers list.</div>';
+    h += '<div class="who">Signed in as <b>' + esc(who || 'checking...') + '</b></div>';
+    var list = mine();
+    if (!state.email) { el.innerHTML = h + '<div class="empty">Checking who is signed in...</div>'; fit(); return; }
+    if (!list.length) {
+      el.innerHTML = h + '<div class="empty"><b>' + esc(state.email) + '</b> is not set up to add locations yet.<br>Ask Mark Main to add your districts on the Reps list.</div>';
+      fit(); return;
+    }
+    var sent = sentList();
+    if (sent.length) h += '<div class="sent"><b>Sent in the last few minutes:</b> ' + sent.map(function (x) { return esc(x.n) + ' (' + esc(x.c) + ')'; }).join('; ') + '. It shows in the Sales Order Form within about 5 minutes.</div>';
+    var f = state.form, r = result(), c = customer(), counties = (d.counties && d.counties[AL.clean(f.state).toUpperCase()]) || [];
+    h += '<div class="bar">';
+    h += '<div class="f"><label for="customer">Customer</label><select id="customer"><option value="">Pick the customer</option>' +
+      list.map(function (x) { return '<option value="' + esc(x.n) + '"' + (x.n === f.customer ? ' selected' : '') + '>' + esc(x.n) + '</option>'; }).join('') + '</select></div>';
+    h += '<div class="f"><label for="name">New location name</label><input type="text" id="name" maxlength="' + ((d.max || 60) + 5) + '" autocomplete="off" autocapitalize="words" value="' + esc(f.name) + '" placeholder="The way it should read on the ticket"><div id="namehelp">' + nameHelp(r) + '</div></div>';
+    h += '<div class="two"><div class="f"><label for="county">County</label><input type="text" id="county" list="counties" autocomplete="off" autocapitalize="words" value="' + esc(f.county) + '"><datalist id="counties">' +
+      counties.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist></div>';
+    h += '<div class="f st"><label for="state">State</label><select id="state"><option value="">Pick</option>' + (d.states || []).map(function (x) { return '<option' + (x === f.state ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select></div></div>';
+    h += '</div>';
+    var line = summary(r);
+    h += '<div id="status" class="sum' + (line ? '' : ' none') + '">' + (line ? esc(line) + '. Tap <u>Add Location</u> below.' : 'Fill in the four boxes.') + '</div>';
+    if (state.tried && r.problems.length) h += '<div class="err" id="problems">' + r.problems.map(esc).join('<br>') + '</div>';
+    el.innerHTML = h;
+    fit();
+  }
+  function refresh() {            // update the help and the summary without redrawing (keeps the keyboard up on a phone)
+    var r = result(), help = document.getElementById('namehelp'), st = document.getElementById('status'), line = summary(r), pr = document.getElementById('problems');
+    if (help) help.innerHTML = nameHelp(r);
+    if (st) { st.className = 'sum' + (line ? '' : ' none'); st.innerHTML = line ? esc(line) + '. Tap <u>Add Location</u> below.' : 'Fill in the four boxes.'; }
+    if (pr) { if (r.problems.length) pr.innerHTML = r.problems.map(esc).join('<br>'); else pr.parentNode.removeChild(pr); }
+    fit();
+  }
+  var lastHeight = 0;
+  function fit() {
+    var h = Math.max(240, Math.ceil(el.getBoundingClientRect().height) + 16);
+    if (h !== lastHeight) { lastHeight = h; try { W.requestFrameResize({ height: h }); } catch (e) {} }
+  }
+
+  /* ---------- telling the form ---------- */
+  var pubTimer = null, lastSent = null;
+  function publish() {
+    var r = result(), value = r.problems.length ? '' : JSON.stringify(r.req);
+    if (value !== lastSent) { lastSent = value; try { W.sendData({ value: value }); } catch (e) {} }
+    return r;
+  }
+  function later() { clearTimeout(pubTimer); pubTimer = setTimeout(publish, 300); }
+  el.addEventListener('input', function (ev) {
+    var x = ev.target;
+    if (x.id === 'name') { state.form.name = x.value; state.form.sure = false; refresh(); later(); }
+    if (x.id === 'county') { state.form.county = x.value; refresh(); later(); }
+  });
+  el.addEventListener('change', function (ev) {
+    var x = ev.target;
+    if (x.id === 'customer') { state.form.customer = x.value; state.form.sure = false; var c = customer(); if (c && c.st) state.form.state = c.st; draw(); publish(); }
+    if (x.id === 'state') { state.form.state = x.value; draw(); publish(); }
+    if (x.id === 'sure') { state.form.sure = !!x.checked; refresh(); publish(); }
+  });
+
+  /* ---------- start ---------- */
+  function boot() {
+    readSettings();
+    draw();
+    var tries = 0;
+    (function again() { readWho(function () { draw(); if (!state.email && tries++ < 20) setTimeout(again, 700); }); })();   // single sign-on fills the fields a moment after the page opens
+  }
+  window.__al = { state: state, take: take, draw: draw, result: result, publish: publish, sentList: sentList, rememberSent: rememberSent };
+  if (W && W.subscribe) {
+    W.subscribe('ready', boot);
+    W.subscribe('submit', function () {
+      clearTimeout(pubTimer);
+      var r = result();
+      if (r.problems.length) {
+        state.tried = true;
+        draw();
+        var box = document.getElementById('problems') || document.getElementById('status');
+        try { (box || el).scrollIntoView({ block: 'center' }); } catch (e) {}
+        try { W.sendSubmit({ valid: false, value: '' }); } catch (e) {}
+        return;
+      }
+      rememberSent(r.req);
+      try { W.sendSubmit({ valid: true, value: JSON.stringify(r.req) }); } catch (e) {}
+    });
+  } else { draw(); }
+  window.addEventListener('resize', fit);
+})();
+</script>
+</body>
+</html>
