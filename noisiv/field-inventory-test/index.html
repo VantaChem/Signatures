@@ -10,7 +10,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t1)
+  NoisiV - Chemical Field Inventory, TEST version (t2)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -56,6 +56,7 @@
   .wrow.head span { color: #9AA394; font-size: 12px; font-weight: 700; text-transform: uppercase; }
   .wrow .wn { font-weight: 600; color: #FFFFFF; font-size: 15px; overflow-wrap: anywhere; }
   .wrow input { margin-top: 0; padding: 11px 8px; text-align: center; }
+  .wrow.total { border-top: 1px solid #3A4A1E; padding-top: 9px; margin-top: 2px; } .wrow.total .wn { color: #A6CF45; } .tot { text-align: center; font-weight: 800; font-size: 17px; color: #FFFFFF; }
   .nrow { display: grid; grid-template-columns: 1fr 96px; gap: 8px; margin-bottom: 8px; } .nrow input { margin-top: 0; }
   .tankblock { border: 1px solid #2B3326; border-radius: 12px; background: #171C14; padding: 13px 14px; margin: 0 0 12px; }
   .pv { background: #10140E; border: 1px solid #3A4A1E; border-radius: 10px; padding: 11px 12px; margin: 0 0 12px; font-size: 14.5px; color: #C9CFC4; }
@@ -376,8 +377,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
       wells.map(function (w, i) {
         return '<div class="wrow"><span class="wn">' + esc(w.well) + '</span><input class="found" data-i="' + i + '" type="text" inputmode="decimal" value="' + esc(n1(FI.num(w.rate), 2).replace(/,/g, '')) + '">' +
           '<input class="left" data-i="' + i + '" type="text" inputmode="decimal" placeholder="same"></div>';
-      }).join('') + '</div>' +
-      '<div class="ds">Leave "Left at" blank when you did not change the rate.</div>' +
+      }).join('') + '<div class="wrow total"><span class="wn">Tank total</span><span id="tf" class="tot"></span><span id="tl" class="tot"></span></div></div>' +
+      '<div class="ds">Enter each well\'s rate. The tank total adds them up. Leave "Left at" blank when you did not change the rate.</div>' +
       '<label>Notes<textarea id="note" rows="2" placeholder="optional"></textarea></label>' +
       '<div id="preview"></div><div id="err" class="err"></div><button class="btn" data-act="save" data-tid="' + tid + '">Save reading</button></div>';
     var hist = '<div class="card"><div class="ttl">Readings</div>' + (rs.length ? rs.slice().reverse().slice(0, 8).map(function (r) {
@@ -405,6 +406,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
   function preview(tid) {
     var box = document.getElementById('preview'); if (!box) return;
     var f = readForm(tid), rs = readingsOf(tid), last = rs[rs.length - 1] || null;
+    document.getElementById('tf').textContent = f.bad ? '\u2014' : n1(FI.sumRates(f.wells, 'found'), 2);
+    document.getElementById('tl').textContent = f.bad ? '\u2014' : n1(FI.sumRates(f.wells, 'left'), 2);
     if (!(f.gallons >= 0) || isNaN(f.at) || f.bad) { box.innerHTML = ''; return; }
     var cur = { at: f.at.toISOString(), gallons: f.gallons, wells: f.wells }, b = FI.between(last, cur), h = '<div class="pv"><div class="lbl">With this reading</div>';
     if (b.first) h += '<div>First reading for this tank. Usage starts counting from here.</div>';
@@ -567,6 +570,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     else if (r.name === 'add') h = addLocationScreen(r.arg); else if (r.name === 'addtank') h = addTankScreen(r.arg); else if (r.name === 'addwell') h = addWellScreen(r.arg);
     else if (r.name === 'out') h = outScreen(); else if (r.name === 'table') h = tableScreen(); else h = home();
     app.innerHTML = h;
+    if (r.name === 't' && document.getElementById('tf')) preview(r.arg);
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('[data-act]') : null; if (!b) return;
