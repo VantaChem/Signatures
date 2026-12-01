@@ -10,7 +10,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t4)
+  NoisiV - Chemical Field Inventory, TEST version (t5)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -38,6 +38,7 @@
   .ds b, .pv b { color: #FFFFFF; }
   .lbl { color: #9AA394; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
   .lbl.sp { margin-top: 14px; }
+  .lbl.sec { margin: 14px 0 8px; } .card.route { border-color: #3A4A1E; }
   .big { font-size: 24px; font-weight: 800; color: #FFFFFF; margin: 1px 0; }
   .ttl { font-weight: 700; font-size: 18px; color: #FFFFFF; margin: 0 0 8px; }
   .pair { display: flex; gap: 12px; margin-top: 6px; } .pair > div { flex: 1 1 0; background: #10140E; border: 1px solid #262C22; border-radius: 10px; padding: 9px 10px; }
@@ -178,14 +179,14 @@ var FI = (function () {
   }
 
   /* ---- the table Power BI reads: one row per reading per well ---- */
-  var TABLE_HEADERS = ['Reading ID', 'Reading date', 'Customer', 'Location', 'Tank', 'Product', 'Tank gallons', 'Last gallons', 'Last reading date', 'Days between',
+  var TABLE_HEADERS = ['Reading ID', 'Reading date', 'Customer', 'Route', 'Location', 'Tank', 'Product', 'Tank gallons', 'Last gallons', 'Last reading date', 'Days between',
     'Tank filled since last', 'Tank gallons used', 'Tank actual QPD', 'Tank set QPD (between)', 'Tank set QPD (left)', 'Days to empty (set rate)', 'Days to empty (actual)', 'Rate flag',
     'Well', 'Found at QPD', 'Left at QPD', 'Well gallons used', 'Entered by', 'Notes', 'Entered offline'];
   function tableRows(ctx, prev, cur) {
     var b = between(prev, cur), r1 = function (v, d) { return isFinite(v) ? round(v, d === undefined ? 1 : d) : ''; };
     var byWell = {}; b.split.forEach(function (s) { byWell[nameKey(s.well)] = s.gallons; });
     return (cur.wells && cur.wells.length ? cur.wells : [{ well: '', found: '', left: '' }]).map(function (w) {
-      return [cur.id || '', cur.at, ctx.customer, ctx.location, ctx.tank, ctx.product, r1(num(cur.gallons)), prev ? r1(num(prev.gallons)) : '', prev ? prev.at : '', r1(b.days, 2),
+      return [cur.id || '', cur.at, ctx.customer, ctx.route || '', ctx.location, ctx.tank, ctx.product, r1(num(cur.gallons)), prev ? r1(num(prev.gallons)) : '', prev ? prev.at : '', r1(b.days, 2),
         prev ? (b.filled ? 'Yes' : 'No') : '', r1(b.usage), r1(b.actualQpd), prev ? r1(b.setQpdBetween) : '', r1(b.setQpdNow), r1(b.daysSet), r1(b.daysActual), b.flag,
         w.well, r1(num(w.found)), r1(num(w.left)), r1(byWell[nameKey(w.well)]), cur.by || '', cur.note || '', cur.offline ? 'Yes' : 'No'];
     });
@@ -205,13 +206,13 @@ function fiSampleData(nowMs) {
   'use strict';
   var ago = function (d) { return new Date(nowMs - d * 86400000).toISOString(); };
   var L = [], T = [], K = [], R = [], seq = 0;
-  function loc(id, cid, name) { L.push({ id: id, cid: cid, name: name }); }
+  function loc(id, cid, name, route) { L.push({ id: id, cid: cid, name: name, route: route || '' }); }
   function tank(id, lid, no, product, wells) { T.push({ id: id, lid: lid, no: no, product: product }); wells.forEach(function (w) { K.push({ tid: id, well: w[0], rate: w[1] }); }); }
   function reading(tid, daysAgo, gallons, rates, by) {
     var wells = K.filter(function (k) { return k.tid === tid; }).map(function (k, i) { var r = rates ? rates[i] : k.rate; return { well: k.well, found: r, left: r }; });
     R.push({ id: 'S' + (++seq), tid: tid, at: ago(daysAgo), gallons: gallons, by: by || 'Sample Tech', note: '', wells: wells, offline: false, sent: true, sample: true });
   }
-  loc('L1', 'C1', 'Demo Pad 6');
+  loc('L1', 'C1', 'Demo Pad 6', 'East');
   tank('T1', 'L1', 1, 'VC-SCW193', [['Demo 6-24H', 8], ['Demo 6-25H', 6], ['Demo 6-26H', 10]]);
   tank('T2', 'L1', 2, 'VC-CIW133W', [['Demo 6-24H', 4], ['Demo 6-25H', 4], ['Demo 6-26H', 5]]);
   tank('T3', 'L1', 3, 'VC-PSO700X', [['Demo 6-24H', 3], ['Demo 6-25H', 3]]);
@@ -219,16 +220,16 @@ function fiSampleData(nowMs) {
   loc('L2', 'C1', 'Demo Miller 1-12H');
   tank('T4', 'L2', 1, 'VC-SFW621', [['Demo Miller 1-12H', 4]]);
   reading('T4', 14, 55);
-  loc('L3', 'C1', 'Demo North Battery');
+  loc('L3', 'C1', 'Demo North Battery', 'West');
   var nb = ['Demo NB 1H', 'Demo NB 2H', 'Demo NB 3H', 'Demo NB 4H', 'Demo NB 5H'];
   tank('T5', 'L3', 1, 'VC-SCW193', nb.map(function (w, i) { return [w, [5, 5, 6, 4, 5][i]]; }));
   tank('T6', 'L3', 2, 'VC-WAW075', nb.map(function (w) { return [w, 3]; }));
   tank('T7', 'L3', 3, 'VC-CIW133W', nb.map(function (w) { return [w, 2]; }));
   reading('T5', 7, 400); reading('T6', 7, 250);
-  loc('L4', 'C2', 'Demo Ranch 2-8H');
+  loc('L4', 'C2', 'Demo Ranch 2-8H', '1');
   tank('T8', 'L4', 1, 'VC-WAW075', [['Demo Ranch 2-8H', 6]]);
   reading('T8', 30, 120); reading('T8', 12, 90);
-  loc('L5', 'C2', 'Demo Ranch 2-9H');
+  loc('L5', 'C2', 'Demo Ranch 2-9H', '2');
   tank('T9', 'L5', 1, 'VC-SCW193', [['Demo Ranch 2-9H', 5]]);
   return {
     v: 1, seededAt: new Date(nowMs).toISOString(),
@@ -246,7 +247,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
 /* Chemical Field Inventory - TEST version. Everything is kept on this phone (localStorage); nothing is sent anywhere. */
 (function () {
   'use strict';
-  var KEY = 'vc_fi_test_v1', app = document.getElementById('app'), S = null, toastTimer = 0;
+  var KEY = 'vc_fi_test_v2', app = document.getElementById('app'), S = null, toastTimer = 0;
 
   /* ---------- small helpers ---------- */
   function text(v) { return v === undefined || v === null ? '' : String(v); }
@@ -277,6 +278,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
   function linksOf(tid) { return S.links.filter(function (k) { return k.tid === tid; }); }
   function readingsOf(tid) { return S.readings.filter(function (r) { return r.tid === tid; }).sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }); }
   function tankName(t) { return 'Tank ' + t.no; }
+  function routeOf(l) { return FI.clean(l.route); }
+  /** The routes a customer has, each once, in order (1, 2, 10 ... East, West). Spelling = the first one on file. */
+  function routesOf(cid) {
+    var seen = {}, out = [];
+    locationsOf(cid).forEach(function (l) { var r = routeOf(l), k = FI.nameKey(r); if (r && !seen[k]) { seen[k] = 1; out.push(r); } });
+    return out.sort(function (a, b) { return a.localeCompare(b, 'en', { numeric: true }); });
+  }
+  function inRoute(cid, key) { return locationsOf(cid).filter(function (l) { return FI.nameKey(routeOf(l)) === key; }); }
+  function worstChip(ls) {
+    var worst = null, flag = false, any = false;
+    ls.forEach(function (l) { tanksOf(l.id).forEach(function (t) { var st = status(t.id); if (st.last) any = true; if (st.flag) flag = true; if (isFinite(st.soon) && (!worst || st.soon < worst.soon)) worst = st; }); });
+    return worst ? chip({ last: 1, soon: worst.soon, flag: flag ? 'x' : '' }) : '<span class="chip gray">' + (any ? 'No rate set' : 'No reading yet') + '</span>';
+  }
   function waiting() { return S.readings.filter(function (r) { return !r.sent; }).length + S.adds.filter(function (a) { return !a.sent; }).length; }
 
   /** Where a tank stands as of its last reading. */
@@ -309,7 +323,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     return '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>' +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="back ghost"></span>') + '<div class="net">' + net + '</div></header>' +
       '<h1>' + esc(title) + '</h1>' + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>Test version t4</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>Test version t5</footer>';
   }
   function home() {
     var body = '<div class="who">Signed in as <b>' + esc(S.user.name) + '</b>' + (S.user.canAdd ? ' (account manager)' : '') + '</div>' +
@@ -331,18 +345,26 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     return hits.map(function (l) { return locCard(l, true); }).join('');
   }
   function locCard(l, withCustomer) {
-    var ts = tanksOf(l.id), worst = null;
-    ts.forEach(function (t) { var st = status(t.id); if (isFinite(st.soon) && (!worst || st.soon < worst.soon)) worst = st; });
-    var flag = ts.some(function (t) { return status(t.id).flag; });
+    var ts = tanksOf(l.id), r = routeOf(l);
     return '<a class="card link" href="#/l/' + l.id + '"><div class="nm">' + esc(l.name) + (l.added ? ' <span class="chip blue">New</span>' : '') + '</div><div class="ds">' +
-      (withCustomer ? esc(customer(l.cid).name) + ' · ' : '') + ts.length + ' tank' + (ts.length === 1 ? '' : 's') + '</div><div>' + (worst ? chip({ last: 1, soon: worst.soon, flag: flag ? 'x' : '' }) : '<span class="chip gray">No reading yet</span>') + '</div></a>';
+      (withCustomer ? esc(customer(l.cid).name) + ' · ' + (r ? 'Route ' + esc(r) + ' · ' : '') : '') + ts.length + ' tank' + (ts.length === 1 ? '' : 's') + '</div><div>' + worstChip([l]) + '</div></a>';
   }
   function customerScreen(cid) {
     var c = customer(cid); if (!c) return home();
-    var ls = locationsOf(cid);
-    var body = (ls.length ? ls.map(function (l) { return locCard(l); }).join('') : '<div class="empty">No locations yet.</div>') +
-      (S.user.canAdd ? '<a class="btn light" href="#/add/' + cid + '">+ Add a location</a>' : '');
-    return shell(c.name, '/', body, 'Pick a location');
+    var routes = routesOf(cid), loose = inRoute(cid, ''), body = '';
+    if (routes.length) body += '<div class="lbl sec">Routes</div>' + routes.map(function (r) {
+      var ls = inRoute(cid, FI.nameKey(r));
+      return '<a class="card link route" href="#/r/' + cid + '/' + encodeURIComponent(FI.nameKey(r)) + '"><div class="nm">Route ' + esc(r) + '</div><div class="ds">' + ls.length + ' location' + (ls.length === 1 ? '' : 's') + '</div><div>' + worstChip(ls) + '</div></a>';
+    }).join('');
+    if (loose.length) body += (routes.length ? '<div class="lbl sec">Not on a route</div>' : '') + loose.map(function (l) { return locCard(l); }).join('');
+    if (!routes.length && !loose.length) body += '<div class="empty">No locations yet.</div>';
+    body += S.user.canAdd ? '<a class="btn light" href="#/add/' + cid + '">+ Add a location</a>' : '';
+    return shell(c.name, '/', body, routes.length ? 'Pick a route or a location' : 'Pick a location');
+  }
+  function routeScreen(cid, key) {
+    var c = customer(cid), ls = c ? inRoute(cid, key) : []; if (!c || !key || !ls.length) return customerScreen(cid);
+    var body = ls.map(function (l) { return locCard(l); }).join('') + (S.user.canAdd ? '<a class="btn light" href="#/add/' + cid + '/' + encodeURIComponent(key) + '">+ Add a location to this route</a>' : '');
+    return shell('Route ' + routeOf(ls[0]), '/c/' + cid, body, esc(c.name));
   }
   function locationScreen(lid) {
     var l = locationOf(lid); if (!l) return home();
@@ -352,8 +374,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
       return '<a class="card link" href="#/t/' + t.id + '"><div class="nm">' + tankName(t) + ' <span class="prod">' + esc(t.product) + '</span></div>' +
         '<div class="ds">' + wells.length + ' well' + (wells.length === 1 ? '' : 's') + ' · set at ' + n1(st.setQpd) + ' qt/day' +
         (st.last ? ' · ' + n1(FI.num(st.last.gallons)) + ' gal on ' + dDate(st.last.at) : '') + '</div><div>' + chip(st) + '</div></a>';
-    }).join('') + (S.user.canAdd ? '<a class="btn light" href="#/addtank/' + lid + '">+ Add a tank</a>' : '');
-    return shell(l.name, '/c/' + l.cid, body, esc(customer(l.cid).name) + (l.added ? ' · added by ' + esc(l.added.by) + ' on ' + dDate(l.added.at) : ''));
+    }).join('') + (S.user.canAdd ? '<a class="btn light" href="#/addtank/' + lid + '">+ Add a tank</a>' +
+      '<div class="card form"><label>Route (leave blank for none)<input id="routeedit" type="text" list="routes" autocomplete="off" value="' + esc(routeOf(l)) + '"></label>' + routeList(l.cid) + '<button class="btn light small" data-act="setroute" data-lid="' + lid + '">Save route</button></div>' : '');
+    var rk = FI.nameKey(routeOf(l));
+    return shell(l.name, rk ? '/r/' + l.cid + '/' + encodeURIComponent(rk) : '/c/' + l.cid, body, esc(customer(l.cid).name) + (rk ? ' · Route ' + esc(routeOf(l)) : '') + (l.added ? ' · added by ' + esc(l.added.by) + ' on ' + dDate(l.added.at) : ''));
   }
   function summaryCard(t, st) {
     if (!st.last) return '<div class="card"><div class="lbl">Last reading</div><div class="big">None yet</div><div class="ds">The first reading starts the count.</div></div>';
@@ -437,15 +461,20 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
 
   /* ---------- adding a location, a tank, a well ---------- */
   function productList() { return '<datalist id="products">' + S.products.map(function (p) { return '<option value="' + esc(p) + '">'; }).join('') + '</datalist>'; }
+  function routeList(cid) { return '<datalist id="routes">' + routesOf(cid).map(function (r) { return '<option value="' + esc(r) + '">'; }).join('') + '</datalist>'; }
+  /** The spelling already used for a route ("east" -> "East"), or what was typed when it is a new one. */
+  function knownRoute(cid, typed) { var t = FI.clean(typed), k = FI.nameKey(t); return routesOf(cid).filter(function (r) { return FI.nameKey(r) === k; })[0] || t; }
   function wellList(cid) { return '<datalist id="wellnames">' + (S.wellNames[cid] || []).map(function (w) { return '<option value="' + esc(w) + '">'; }).join('') + '</datalist>'; }
   function tankBlock(no) {
     return '<div class="tankblock" data-no="' + no + '"><div class="ttl">Tank ' + no + '</div><label>Product<input class="prod-in" type="text" list="products" autocomplete="off" placeholder="pick or type"></label>' +
       '<div class="lbl sp">Wells on this tank</div><div class="newwells">' + wellRow() + '</div><button class="btn light small" data-act="morewell">+ Another well</button></div>';
   }
   function wellRow() { return '<div class="nrow"><input class="well-in" type="text" list="wellnames" autocomplete="off" placeholder="well name"><input class="rate-in" type="text" inputmode="decimal" placeholder="qt/day"></div>'; }
-  function addLocationScreen(cid) {
+  function addLocationScreen(cid, routeKey) {
     var c = customer(cid); if (!c || !S.user.canAdd) return home();
-    var body = productList() + wellList(cid) + '<div class="card form"><label>Location name<input id="locname" type="text" autocomplete="off" placeholder="pad or well site"></label><div id="dup"></div></div>' +
+    var pre = routeKey ? routesOf(cid).filter(function (r) { return FI.nameKey(r) === routeKey; })[0] || '' : '';
+    var body = productList() + wellList(cid) + routeList(cid) + '<div class="card form"><label>Location name<input id="locname" type="text" autocomplete="off" placeholder="pad or well site"></label><div id="dup"></div>' +
+      '<label>Route (optional)<input id="locroute" type="text" list="routes" autocomplete="off" placeholder="East, West, 1, 2 ... or leave blank" value="' + esc(pre) + '"></label></div>' +
       '<div id="tanks">' + tankBlock(1) + '</div><button class="btn light" data-act="moretank">+ Another tank</button>' +
       '<div id="err" class="err"></div><button class="btn" data-act="addloc" data-cid="' + cid + '">Add this location</button>';
     return shell('Add a location', '/c/' + cid, body, esc(c.name));
@@ -501,10 +530,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     var msg = !name ? 'Enter the location name.' : d.same ? 'That location is already on the list.' : (d.close.length && !(diff && diff.checked)) ? 'Check the names above first. Tick the box if this one is different.' : tb.err;
     if (msg) { err.textContent = msg; return; }
     var lid = id('L'), stamp = { by: S.user.name, at: new Date().toISOString() };
-    S.locations.push({ id: lid, cid: cid, name: name, added: stamp });
+    S.locations.push({ id: lid, cid: cid, name: name, route: knownRoute(cid, document.getElementById('locroute').value), added: stamp });
     tb.tanks.forEach(function (t) { var tid = id('T'); S.tanks.push({ id: tid, lid: lid, no: t.no, product: t.product, added: stamp }); t.wells.forEach(function (w) { S.links.push({ tid: tid, well: w.well, rate: w.rate }); }); rememberWells(cid, t.wells); });
     S.adds.push({ id: id('A'), type: 'location', at: stamp.at, by: stamp.by, what: name, sent: false });
     if (save()) { toast('Location added.'); location.hash = '#/l/' + lid; }
+  }
+  function setRoute(lid) {
+    var l = locationOf(lid), r = knownRoute(l.cid, document.getElementById('routeedit').value);
+    if (r === routeOf(l)) { toast('Route is unchanged.'); return; }
+    l.route = r; S.adds.push({ id: id('A'), type: 'route', at: new Date().toISOString(), by: S.user.name, what: l.name + ' – route ' + (r || 'none'), sent: false });
+    if (save()) { toast(r ? 'Moved to route ' + r + '.' : 'Taken off its route.'); render(); }
   }
   function addTank(lid) {
     var l = locationOf(lid), err = document.getElementById('err'), tb = readTankBlocks(l.cid);
@@ -540,7 +575,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     var rows = [];
     S.tanks.forEach(function (t) {
       var l = locationOf(t.lid), c = customer(l.cid), rs = readingsOf(t.id);
-      rs.forEach(function (r, i) { FI.tableRows({ customer: c.name, location: l.name, tank: tankName(t), product: t.product }, rs[i - 1] || null, r).forEach(function (row) { rows.push(row); }); });
+      rs.forEach(function (r, i) { FI.tableRows({ customer: c.name, route: routeOf(l), location: l.name, tank: tankName(t), product: t.product }, rs[i - 1] || null, r).forEach(function (row) { rows.push(row); }); });
     });
     var iDate = FI.TABLE_HEADERS.indexOf('Reading date');
     return rows.sort(function (a, b) { return a[iDate] < b[iDate] ? -1 : a[iDate] > b[iDate] ? 1 : 0; });
@@ -563,11 +598,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     var t = document.getElementById('toast'); t.textContent = msg; t.className = 'show' + (bad ? ' bad' : '');
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.className = ''; }, 2600);
   }
-  function route() { var p = (location.hash || '#/').slice(1).split('/'); return { name: p[1] || '', arg: p[2] || '' }; }
+  function route() { var p = (location.hash || '#/').slice(1).split('/'); return { name: p[1] || '', arg: p[2] || '', arg2: decodeURIComponent(p[3] || '') }; }
   function render() {
     var r = route(), h;
     if (r.name === 'c') h = customerScreen(r.arg); else if (r.name === 'l') h = locationScreen(r.arg); else if (r.name === 't') h = tankScreen(r.arg);
-    else if (r.name === 'add') h = addLocationScreen(r.arg); else if (r.name === 'addtank') h = addTankScreen(r.arg); else if (r.name === 'addwell') h = addWellScreen(r.arg);
+    else if (r.name === 'add') h = addLocationScreen(r.arg, r.arg2); else if (r.name === 'r') h = routeScreen(r.arg, r.arg2); else if (r.name === 'addtank') h = addTankScreen(r.arg); else if (r.name === 'addwell') h = addWellScreen(r.arg);
     else if (r.name === 'out') h = outScreen(); else if (r.name === 'table') h = tableScreen(); else h = home();
     app.innerHTML = h;
     if (r.name === 't' && document.getElementById('tf')) preview(r.arg);
@@ -580,6 +615,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     else if (act === 'moretank') { var n = document.querySelectorAll('.tankblock').length + 1; document.getElementById('tanks').insertAdjacentHTML('beforeend', tankBlock(n)); }
     else if (act === 'addloc') addLocation(b.getAttribute('data-cid'));
     else if (act === 'addtank') addTank(b.getAttribute('data-lid'));
+    else if (act === 'setroute') setRoute(b.getAttribute('data-lid'));
     else if (act === 'addwell') addWell(b.getAttribute('data-tid'));
     else if (act === 'csv') downloadCsv();
     else if (act === 'reset') { if (b.getAttribute('data-sure')) { seed(); toast('Test data is back to the start.'); render(); } else { b.setAttribute('data-sure', '1'); b.textContent = 'Tap again to erase what you entered'; } }
