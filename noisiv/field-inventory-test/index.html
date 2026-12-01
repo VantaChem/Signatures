@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0F1211">
+<title>Chemical Field Inventory (TEST)</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<!--
+  NoisiV - Chemical Field Inventory, TEST version (t1)
+  A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
+  Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #0B0D0A; }
+  body { font-family: Inter, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size: 16px; line-height: 1.35; color: #E9EBE6; -webkit-text-size-adjust: 100%; }
+  #app { max-width: 560px; margin: 0 auto; padding: 0 14px calc(28px + env(safe-area-inset-bottom)); }
+  .test { background: #5C3B00; color: #FFE2A8; font-weight: 700; font-size: 13px; text-align: center; padding: 7px 10px; margin: 0 -14px; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 12px 0 2px; }
+  .back { color: #E9EBE6; text-decoration: none; font-weight: 600; font-size: 15px; border: 1px solid #4B5544; border-radius: 999px; padding: 7px 15px; }
+  .back.ghost { border: 0; padding: 0; }
+  .net { font-size: 13px; color: #9AA394; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+  .dot.on { background: #A6CF45; } .dot.off { background: #E0A030; }
+  h1 { font-size: 23px; margin: 12px 0 2px; color: #FFFFFF; }
+  .sub { color: #9AA394; font-size: 14px; margin: 0 0 12px; }
+  .who { color: #C9CFC4; font-size: 14px; margin: 6px 0 12px; }
+  .card { display: block; border: 1px solid #2B3326; border-radius: 12px; background: #171C14; margin: 0 0 12px; padding: 13px 14px; color: inherit; text-decoration: none; }
+  .card.link:active { background: #1E2519; }
+  .nm { font-weight: 700; font-size: 17px; color: #FFFFFF; }
+  .prod { font-weight: 600; font-size: 14px; color: #A6CF45; margin-left: 6px; }
+  .ds { color: #9AA394; font-size: 13.5px; margin: 3px 0 6px; }
+  .ds.line { color: #C9CFC4; font-size: 14.5px; margin-top: 10px; }
+  .ds b, .pv b { color: #FFFFFF; }
+  .lbl { color: #9AA394; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .lbl.sp { margin-top: 14px; }
+  .big { font-size: 24px; font-weight: 800; color: #FFFFFF; margin: 1px 0; }
+  .ttl { font-weight: 700; font-size: 18px; color: #FFFFFF; margin: 0 0 8px; }
+  .pair { display: flex; gap: 12px; margin-top: 6px; } .pair > div { flex: 1 1 0; background: #10140E; border: 1px solid #262C22; border-radius: 10px; padding: 9px 10px; }
+  .chip { display: inline-block; font-size: 12.5px; font-weight: 700; border-radius: 999px; padding: 3px 10px; margin: 2px 4px 0 0; }
+  .chip.green { background: #22330F; color: #B9E060; } .chip.amber { background: #4A3306; color: #FFCB6B; } .chip.red { background: #4D1512; color: #FF9B93; }
+  .chip.gray { background: #23281F; color: #A9B1A3; } .chip.blue { background: #10304A; color: #8CC8FF; }
+  .btn { display: block; width: 100%; text-align: center; background: #A6CF45; color: #10140B; text-decoration: none; font-weight: 800; padding: 14px; border-radius: 10px; border: 1px solid #A6CF45; font-size: 16px; cursor: pointer; margin: 0 0 12px; font-family: inherit; }
+  .btn.light { background: transparent; color: #E9EBE6; border-color: #4B5544; font-weight: 700; }
+  .btn.small { width: auto; display: inline-block; padding: 9px 14px; font-size: 14px; margin: 6px 0 0; }
+  label { display: block; color: #C9CFC4; font-size: 14px; font-weight: 600; margin: 0 0 12px; }
+  input[type=text], input[type=search], input[type=datetime-local], textarea { display: block; width: 100%; margin-top: 5px; background: #0F1211; color: #FFFFFF; border: 1px solid #4B5544; border-radius: 9px; padding: 12px; font-size: 16px; font-family: inherit; }
+  input:focus, textarea:focus { outline: 2px solid #A6CF45; outline-offset: 1px; }
+  .search { margin: 0 0 12px; }
+  .wells { margin-top: 6px; }
+  .wrow { display: grid; grid-template-columns: 1fr 84px 84px; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .wrow.head span { color: #9AA394; font-size: 12px; font-weight: 700; text-transform: uppercase; }
+  .wrow .wn { font-weight: 600; color: #FFFFFF; font-size: 15px; overflow-wrap: anywhere; }
+  .wrow input { margin-top: 0; padding: 11px 8px; text-align: center; }
+  .nrow { display: grid; grid-template-columns: 1fr 96px; gap: 8px; margin-bottom: 8px; } .nrow input { margin-top: 0; }
+  .tankblock { border: 1px solid #2B3326; border-radius: 12px; background: #171C14; padding: 13px 14px; margin: 0 0 12px; }
+  .pv { background: #10140E; border: 1px solid #3A4A1E; border-radius: 10px; padding: 11px 12px; margin: 0 0 12px; font-size: 14.5px; color: #C9CFC4; }
+  .split { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 13.5px; }
+  .warn { background: #3D2A05; border: 1px solid #6B4A0C; color: #FFD98A; border-radius: 9px; padding: 9px 11px; margin-top: 10px; font-size: 14px; }
+  .warn a { color: #FFFFFF; font-weight: 700; }
+  .check { margin: 10px 0 0; font-weight: 600; color: #FFE2A8; } .check input { width: 20px; height: 20px; vertical-align: -4px; margin-right: 8px; }
+  .err { color: #FF9B93; font-weight: 700; font-size: 14.5px; margin: 0 0 10px; min-height: 0; }
+  .hrow { border-top: 1px solid #262C22; padding: 9px 0 4px; } .hrow:first-of-type { border-top: 0; }
+  .wait { color: #FFCB6B; font-weight: 700; }
+  .empty { color: #9AA394; padding: 6px 2px 14px; }
+  .tools { margin-top: 18px; }
+  footer { color: #7D8677; font-size: 13px; text-align: center; margin: 22px 0 0; } footer a { color: #A9B1A3; }
+  .scroll { overflow-x: auto; border: 1px solid #2B3326; border-radius: 10px; margin: 0 0 12px; }
+  table { border-collapse: collapse; font-size: 12.5px; white-space: nowrap; } th, td { padding: 6px 9px; border-bottom: 1px solid #262C22; text-align: left; } th { background: #171C14; color: #C9CFC4; position: sticky; top: 0; }
+  #toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translate(-50%, 30px); background: #A6CF45; color: #10140B; font-weight: 800; padding: 11px 18px; border-radius: 999px; opacity: 0; pointer-events: none; transition: all .2s; max-width: 90%; text-align: center; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); } #toast.bad { background: #FF9B93; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" role="status"></div>
+<script>
+/* Chemical Field Inventory - the math (no screen code in here, so it can be tested on its own).
+   Volumes are gallons. Rates are quarts per day (QPD); 4 quarts = 1 gallon. Times are ISO date-time strings. */
+var FI = (function () {
+  'use strict';
+  var FILL_TOLERANCE_GAL = 2;        // a reading more than this above the last one = "the tank was filled"
+  var FLAG_RATIO = 0.25;             // actual vs set rate further apart than this = flag the tank
+  var FLAG_MIN_DAYS = 1;             // ...but only when the two readings are at least this far apart
+
+  function num(v) { var n = typeof v === 'number' ? v : parseFloat(String(v === undefined || v === null ? '' : v).replace(/,/g, '')); return isFinite(n) ? n : NaN; }
+  function round(v, d) { if (!isFinite(v)) return NaN; var m = Math.pow(10, d === undefined ? 1 : d); return Math.round((v + Number.EPSILON) * m) / m; }
+  function text(v) { return v === undefined || v === null ? '' : String(v); }
+  function clean(v) { return text(v).replace(/\s+/g, ' ').trim(); }
+
+  /* ---- names: the duplicate check ---- */
+  /** "Grand 6-24TH" and "GRAND 6 24 TH" give the same key. */
+  function nameKey(s) { return clean(s).toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, ''); }
+  /** Letters to change to turn one into the other; two neighbouring letters swapped counts as one. */
+  function editDistance(a, b) {
+    if (a === b) return 0; if (!a.length) return b.length; if (!b.length) return a.length;
+    var d = [], i, j;
+    for (i = 0; i <= a.length; i++) { d[i] = [i]; }
+    for (j = 0; j <= b.length; j++) d[0][j] = j;
+    for (i = 1; i <= a.length; i++) {
+      for (j = 1; j <= b.length; j++) {
+        var cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1;
+        d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+        if (i > 1 && j > 1 && a.charAt(i - 1) === b.charAt(j - 2) && a.charAt(i - 2) === b.charAt(j - 1)) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
+    }
+    return d[a.length][b.length];
+  }
+  /** How a typed name compares with the names already there: { same: name|'' , close: [names] }. */
+  function findDuplicates(typed, existing) {
+    var k = nameKey(typed), out = { same: '', close: [] };
+    if (!k) return out;
+    (existing || []).forEach(function (name) {
+      var e = nameKey(name); if (!e) return;
+      if (e === k) { if (!out.same) out.same = name; return; }
+      var kd = k.replace(/\D/g, ''), ed = e.replace(/\D/g, '');
+      var sameNumbers = kd === ed;                               // "6-24" must match "6-24": different well numbers are different wells
+      var near = editDistance(k, e) <= 1;                        // one letter off, missing, extra, or two swapped
+      var inside = (k.length >= 5 && e.indexOf(k) >= 0) || (e.length >= 5 && k.indexOf(e) >= 0);
+      if (sameNumbers && (near || inside) && out.close.indexOf(name) < 0) out.close.push(name);
+    });
+    return out;
+  }
+
+  /* ---- rates and days ---- */
+  function sumRates(wells, field) { return (wells || []).reduce(function (t, w) { var n = num(w[field]); return t + (n > 0 ? n : 0); }, 0); }
+  /** Days until empty at a rate in quarts per day. NaN when there is no rate. */
+  function daysToEmpty(gallons, qpd) { var g = num(gallons), q = num(qpd); if (!(g >= 0) || !(q > 0)) return NaN; return g / (q / 4); }
+  function daysBetween(fromIso, toIso) { var a = new Date(fromIso).getTime(), b = new Date(toIso).getTime(); return isFinite(a) && isFinite(b) ? (b - a) / 86400000 : NaN; }
+
+  /**
+   * What happened between two readings of ONE tank.
+   * prev / cur = { at, gallons, wells: [{ well, found, left }] }   (prev may be null = first reading)
+   * Returns { first, days, filled, usage, actualQpd, setQpdBetween, setQpdNow, daysSet, daysActual, flag, split: [{ well, rate, gallons }] }
+   */
+  function between(prev, cur) {
+    var out = { first: !prev, days: NaN, filled: false, usage: NaN, actualQpd: NaN, setQpdBetween: NaN, setQpdNow: 0, daysSet: NaN, daysActual: NaN, flag: '', split: [] };
+    var gNow = num(cur.gallons);
+    out.setQpdNow = round(sumRates(cur.wells, 'left'), 2);
+    out.daysSet = daysToEmpty(gNow, out.setQpdNow);
+    if (!prev) return out;
+    var gWas = num(prev.gallons);
+    out.days = daysBetween(prev.at, cur.at);
+    // the rate each well ran at between the readings: what it was left at last time; if it was FOUND at something else now, someone changed it in between -> use the middle
+    var prevLeft = {}; (prev.wells || []).forEach(function (w) { prevLeft[nameKey(w.well)] = num(w.left); });
+    var weights = (cur.wells || []).map(function (w) {
+      var was = prevLeft[nameKey(w.well)], found = num(w.found), r;
+      if (isFinite(was) && isFinite(found)) r = (was + found) / 2; else if (isFinite(was)) r = was; else if (isFinite(found)) r = found; else r = 0;
+      return { well: w.well, rate: r > 0 ? r : 0 };
+    });
+    (prev.wells || []).forEach(function (w) {            // a well that was on the tank last time but is not listed now still used chemical
+      var k = nameKey(w.well);
+      if (!(cur.wells || []).some(function (c) { return nameKey(c.well) === k; })) weights.push({ well: w.well, rate: num(w.left) > 0 ? num(w.left) : 0 });
+    });
+    var totalW = weights.reduce(function (t, w) { return t + w.rate; }, 0);
+    out.setQpdBetween = round(totalW, 2);
+    if (!(gNow >= 0) || !(gWas >= 0)) return out;
+    if (gNow - gWas > FILL_TOLERANCE_GAL) { out.filled = true; return out; }          // filled since last time: usage unknown until fills are recorded
+    out.usage = Math.max(0, gWas - gNow);
+    if (out.days > 0) {
+      out.actualQpd = out.usage * 4 / out.days;
+      out.daysActual = out.usage > 0 ? gNow / (out.usage / out.days) : NaN;
+    }
+    out.split = weights.map(function (w) {
+      var share = totalW > 0 ? w.rate / totalW : (weights.length ? 1 / weights.length : 0);
+      return { well: w.well, rate: round(w.rate, 2), gallons: out.usage * share };
+    });
+    if (out.days >= FLAG_MIN_DAYS && totalW > 0 && isFinite(out.actualQpd)) {
+      var ratio = (out.actualQpd - totalW) / totalW;
+      if (ratio > FLAG_RATIO) out.flag = 'over'; else if (ratio < -FLAG_RATIO) out.flag = 'under';
+    }
+    return out;
+  }
+
+  /* ---- the table Power BI reads: one row per reading per well ---- */
+  var TABLE_HEADERS = ['Reading ID', 'Reading date', 'Customer', 'Location', 'Tank', 'Product', 'Tank gallons', 'Last gallons', 'Last reading date', 'Days between',
+    'Tank filled since last', 'Tank gallons used', 'Tank actual QPD', 'Tank set QPD (between)', 'Tank set QPD (left)', 'Days to empty (set rate)', 'Days to empty (actual)', 'Rate flag',
+    'Well', 'Found at QPD', 'Left at QPD', 'Well gallons used', 'Entered by', 'Notes', 'Entered offline'];
+  function tableRows(ctx, prev, cur) {
+    var b = between(prev, cur), r1 = function (v, d) { return isFinite(v) ? round(v, d === undefined ? 1 : d) : ''; };
+    var byWell = {}; b.split.forEach(function (s) { byWell[nameKey(s.well)] = s.gallons; });
+    return (cur.wells && cur.wells.length ? cur.wells : [{ well: '', found: '', left: '' }]).map(function (w) {
+      return [cur.id || '', cur.at, ctx.customer, ctx.location, ctx.tank, ctx.product, r1(num(cur.gallons)), prev ? r1(num(prev.gallons)) : '', prev ? prev.at : '', r1(b.days, 2),
+        prev ? (b.filled ? 'Yes' : 'No') : '', r1(b.usage), r1(b.actualQpd), prev ? r1(b.setQpdBetween) : '', r1(b.setQpdNow), r1(b.daysSet), r1(b.daysActual), b.flag,
+        w.well, r1(num(w.found)), r1(num(w.left)), r1(byWell[nameKey(w.well)]), cur.by || '', cur.note || '', cur.offline ? 'Yes' : 'No'];
+    });
+  }
+  function csvCell(v) { var s = text(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+  function toCsv(rows) { return rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n'; }
+
+  return { num: num, round: round, clean: clean, nameKey: nameKey, editDistance: editDistance, findDuplicates: findDuplicates, sumRates: sumRates, daysToEmpty: daysToEmpty,
+    daysBetween: daysBetween, between: between, TABLE_HEADERS: TABLE_HEADERS, tableRows: tableRows, toCsv: toCsv, FILL_TOLERANCE_GAL: FILL_TOLERANCE_GAL, FLAG_RATIO: FLAG_RATIO };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = FI;
+
+</script>
+<script>
+/* MADE-UP customers, locations, tanks and wells for the TEST version. Nothing here is real. Dates are set relative to "now" when the test data is loaded. */
+function fiSampleData(nowMs) {
+  'use strict';
+  var ago = function (d) { return new Date(nowMs - d * 86400000).toISOString(); };
+  var L = [], T = [], K = [], R = [], seq = 0;
+  function loc(id, cid, name) { L.push({ id: id, cid: cid, name: name }); }
+  function tank(id, lid, no, product, wells) { T.push({ id: id, lid: lid, no: no, product: product }); wells.forEach(function (w) { K.push({ tid: id, well: w[0], rate: w[1] }); }); }
+  function reading(tid, daysAgo, gallons, rates, by) {
+    var wells = K.filter(function (k) { return k.tid === tid; }).map(function (k, i) { var r = rates ? rates[i] : k.rate; return { well: k.well, found: r, left: r }; });
+    R.push({ id: 'S' + (++seq), tid: tid, at: ago(daysAgo), gallons: gallons, by: by || 'Sample Tech', note: '', wells: wells, offline: false, sent: true, sample: true });
+  }
+  loc('L1', 'C1', 'Demo Pad 6');
+  tank('T1', 'L1', 1, 'VC-SCW193', [['Demo 6-24H', 8], ['Demo 6-25H', 6], ['Demo 6-26H', 10]]);
+  tank('T2', 'L1', 2, 'VC-CIW133W', [['Demo 6-24H', 4], ['Demo 6-25H', 4], ['Demo 6-26H', 5]]);
+  tank('T3', 'L1', 3, 'VC-PSO700X', [['Demo 6-24H', 3], ['Demo 6-25H', 3]]);
+  reading('T1', 24, 280); reading('T1', 10, 200); reading('T2', 10, 150); reading('T3', 10, 60);
+  loc('L2', 'C1', 'Demo Miller 1-12H');
+  tank('T4', 'L2', 1, 'VC-SFW621', [['Demo Miller 1-12H', 4]]);
+  reading('T4', 14, 55);
+  loc('L3', 'C1', 'Demo North Battery');
+  var nb = ['Demo NB 1H', 'Demo NB 2H', 'Demo NB 3H', 'Demo NB 4H', 'Demo NB 5H'];
+  tank('T5', 'L3', 1, 'VC-SCW193', nb.map(function (w, i) { return [w, [5, 5, 6, 4, 5][i]]; }));
+  tank('T6', 'L3', 2, 'VC-WAW075', nb.map(function (w) { return [w, 3]; }));
+  tank('T7', 'L3', 3, 'VC-CIW133W', nb.map(function (w) { return [w, 2]; }));
+  reading('T5', 7, 400); reading('T6', 7, 250);
+  loc('L4', 'C2', 'Demo Ranch 2-8H');
+  tank('T8', 'L4', 1, 'VC-WAW075', [['Demo Ranch 2-8H', 6]]);
+  reading('T8', 30, 120); reading('T8', 12, 90);
+  loc('L5', 'C2', 'Demo Ranch 2-9H');
+  tank('T9', 'L5', 1, 'VC-SCW193', [['Demo Ranch 2-9H', 5]]);
+  return {
+    v: 1, seededAt: new Date(nowMs).toISOString(),
+    user: { name: 'Test User', email: 'test.user@example.com', canAdd: true },
+    customers: [{ id: 'C1', name: 'TEST Customer A (made up)' }, { id: 'C2', name: 'TEST Customer B (made up)' }],
+    locations: L, tanks: T, links: K, readings: R, adds: [],
+    wellNames: { C1: ['Demo 6-24H', 'Demo 6-25H', 'Demo 6-26H', 'Demo 6-27H', 'Demo 6-28H', 'Demo Miller 1-12H', 'Demo Miller 1-13H'].concat(nb), C2: ['Demo Ranch 2-8H', 'Demo Ranch 2-9H', 'Demo Ranch 2-10H', 'Demo Ranch 2-11H'] },
+    products: ['VC-CIW133W', 'VC-CIW239', 'VC-DFO661', 'VC-EBO325', 'VC-HSW460', 'VC-PCO733', 'VC-PSO700X', 'VC-SCW193', 'VC-SFW621', 'VC-WAW075', 'VC-WSI3730']
+  };
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleData;
+
+</script>
+<script>
+/* Chemical Field Inventory - TEST version. Everything is kept on this phone (localStorage); nothing is sent anywhere. */
+(function () {
+  'use strict';
+  var KEY = 'vc_fi_test_v1', app = document.getElementById('app'), S = null, toastTimer = 0;
+
+  /* ---------- small helpers ---------- */
+  function text(v) { return v === undefined || v === null ? '' : String(v); }
+  function esc(s) { return text(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function n1(v, d) { if (!isFinite(v)) return '—'; var r = FI.round(v, d === undefined ? 1 : d); return r.toLocaleString('en-US', { maximumFractionDigits: d === undefined ? 1 : d }); }
+  function id(prefix) { return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function dDate(iso) { var d = new Date(iso); return isNaN(d) ? '' : MON[d.getMonth()] + ' ' + d.getDate() + (d.getFullYear() !== new Date().getFullYear() ? ', ' + d.getFullYear() : ''); }
+  function dTime(iso) { var d = new Date(iso); if (isNaN(d)) return ''; var h = d.getHours(), m = d.getMinutes(); return dDate(iso) + ', ' + ((h % 12) || 12) + ':' + (m < 10 ? '0' : '') + m + (h < 12 ? ' AM' : ' PM'); }
+  function ago(iso) { var d = FI.daysBetween(iso, new Date().toISOString()); if (!isFinite(d)) return ''; if (d < 1) return 'today'; var w = Math.floor(d); return w + (w === 1 ? ' day ago' : ' days ago'); }
+  function localInput(d) { var p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+  function plusDays(iso, days) { return new Date(new Date(iso).getTime() + days * 86400000).toISOString(); }
+
+  /* ---------- storage ---------- */
+  function seed() { S = fiSampleData(Date.now()); save(); }
+  function load() {
+    try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
+    if (!S || S.v !== 1 || !S.customers) seed();
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { toast('This phone could not save. Free up space and try again.', true); return false; } }
+
+  /* ---------- reading the data ---------- */
+  function customer(cid) { return S.customers.filter(function (c) { return c.id === cid; })[0]; }
+  function locationOf(lid) { return S.locations.filter(function (l) { return l.id === lid; })[0]; }
+  function tankOf(tid) { return S.tanks.filter(function (t) { return t.id === tid; })[0]; }
+  function locationsOf(cid) { return S.locations.filter(function (l) { return l.cid === cid; }).sort(function (a, b) { return a.name.localeCompare(b.name, 'en', { numeric: true }); }); }
+  function tanksOf(lid) { return S.tanks.filter(function (t) { return t.lid === lid; }).sort(function (a, b) { return a.no - b.no; }); }
+  function linksOf(tid) { return S.links.filter(function (k) { return k.tid === tid; }); }
+  function readingsOf(tid) { return S.readings.filter(function (r) { return r.tid === tid; }).sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }); }
+  function tankName(t) { return 'Tank ' + t.no; }
+  function waiting() { return S.readings.filter(function (r) { return !r.sent; }).length + S.adds.filter(function (a) { return !a.sent; }).length; }
+
+  /** Where a tank stands as of its last reading. */
+  function status(tid) {
+    var rs = readingsOf(tid), last = rs[rs.length - 1] || null, prev = rs[rs.length - 2] || null, links = linksOf(tid);
+    var out = { last: last, prev: prev, setQpd: FI.sumRates(links, 'rate'), b: null, daysSet: NaN, daysActual: NaN, emptySet: '', emptyActual: '', soon: NaN, flag: '' };
+    if (!last) return out;
+    out.b = FI.between(prev, last);
+    out.daysSet = FI.daysToEmpty(last.gallons, out.setQpd);
+    out.daysActual = out.b.daysActual;
+    if (isFinite(out.daysSet)) out.emptySet = plusDays(last.at, out.daysSet);
+    if (isFinite(out.daysActual)) out.emptyActual = plusDays(last.at, out.daysActual);
+    var soonest = [out.emptySet, out.emptyActual].filter(Boolean).sort()[0];
+    if (soonest) out.soon = FI.daysBetween(new Date().toISOString(), soonest);       // days from TODAY until the earlier of the two
+    out.flag = out.b.flag;
+    return out;
+  }
+  function chip(st) {
+    if (!st.last) return '<span class="chip gray">No reading yet</span>';
+    if (!isFinite(st.soon)) return '<span class="chip gray">No rate set</span>';
+    var cls = st.soon < 7 ? 'red' : st.soon < 14 ? 'amber' : 'green';
+    var label = st.soon <= 0 ? 'May be empty' : 'About ' + Math.max(1, Math.round(st.soon)) + (Math.round(st.soon) <= 1 ? ' day left' : ' days left');
+    return '<span class="chip ' + cls + '">' + label + '</span>' + (st.flag ? ' <span class="chip amber">Check rate</span>' : '');
+  }
+
+  /* ---------- screens ---------- */
+  function netLine() { return navigator.onLine ? '<span class="dot on"></span>Service' : '<span class="dot off"></span>No service \u2013 still works'; }
+  function shell(title, back, body, sub) {
+    var net = netLine();
+    return '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>' +
+      '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="back ghost"></span>') + '<div class="net">' + net + '</div></header>' +
+      '<h1>' + esc(title) + '</h1>' + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a></footer>';
+  }
+  function home() {
+    var body = '<div class="who">Signed in as <b>' + esc(S.user.name) + '</b>' + (S.user.canAdd ? ' (account manager)' : '') + '</div>' +
+      '<input class="search" id="q" type="search" placeholder="Find a location or well" autocomplete="off"><div id="results"></div><div id="custs">' +
+      S.customers.map(function (c) {
+        var ls = locationsOf(c.id), tanks = ls.reduce(function (t, l) { return t + tanksOf(l.id).length; }, 0);
+        return '<a class="card link" href="#/c/' + c.id + '"><div class="nm">' + esc(c.name) + '</div><div class="ds">' + ls.length + ' location' + (ls.length === 1 ? '' : 's') + ' · ' + tanks + ' tank' + (tanks === 1 ? '' : 's') + '</div></a>';
+      }).join('') + '</div>' +
+      '<div class="tools"><button class="btn light small" data-act="reset">Start the test over</button></div>';
+    return shell('Chemical Field Inventory', '', body);
+  }
+  function searchResults(q) {
+    var k = FI.nameKey(q); if (k.length < 2) return '';
+    var hits = S.locations.filter(function (l) {
+      if (FI.nameKey(l.name).indexOf(k) >= 0) return true;
+      return tanksOf(l.id).some(function (t) { return linksOf(t.id).some(function (w) { return FI.nameKey(w.well).indexOf(k) >= 0; }); });
+    }).slice(0, 12);
+    if (!hits.length) return '<div class="empty">Nothing matches.</div>';
+    return hits.map(function (l) { return locCard(l, true); }).join('');
+  }
+  function locCard(l, withCustomer) {
+    var ts = tanksOf(l.id), worst = null;
+    ts.forEach(function (t) { var st = status(t.id); if (isFinite(st.soon) && (!worst || st.soon < worst.soon)) worst = st; });
+    var flag = ts.some(function (t) { return status(t.id).flag; });
+    return '<a class="card link" href="#/l/' + l.id + '"><div class="nm">' + esc(l.name) + (l.added ? ' <span class="chip blue">New</span>' : '') + '</div><div class="ds">' +
+      (withCustomer ? esc(customer(l.cid).name) + ' · ' : '') + ts.length + ' tank' + (ts.length === 1 ? '' : 's') + '</div><div>' + (worst ? chip({ last: 1, soon: worst.soon, flag: flag ? 'x' : '' }) : '<span class="chip gray">No reading yet</span>') + '</div></a>';
+  }
+  function customerScreen(cid) {
+    var c = customer(cid); if (!c) return home();
+    var ls = locationsOf(cid);
+    var body = (ls.length ? ls.map(function (l) { return locCard(l); }).join('') : '<div class="empty">No locations yet.</div>') +
+      (S.user.canAdd ? '<a class="btn light" href="#/add/' + cid + '">+ Add a location</a>' : '');
+    return shell(c.name, '/', body, 'Pick a location');
+  }
+  function locationScreen(lid) {
+    var l = locationOf(lid); if (!l) return home();
+    var ts = tanksOf(lid);
+    var body = ts.map(function (t) {
+      var st = status(t.id), wells = linksOf(t.id);
+      return '<a class="card link" href="#/t/' + t.id + '"><div class="nm">' + tankName(t) + ' <span class="prod">' + esc(t.product) + '</span></div>' +
+        '<div class="ds">' + wells.length + ' well' + (wells.length === 1 ? '' : 's') + ' · set at ' + n1(st.setQpd) + ' qt/day' +
+        (st.last ? ' · ' + n1(FI.num(st.last.gallons)) + ' gal on ' + dDate(st.last.at) : '') + '</div><div>' + chip(st) + '</div></a>';
+    }).join('') + (S.user.canAdd ? '<a class="btn light" href="#/addtank/' + lid + '">+ Add a tank</a>' : '');
+    return shell(l.name, '/c/' + l.cid, body, esc(customer(l.cid).name) + (l.added ? ' · added by ' + esc(l.added.by) + ' on ' + dDate(l.added.at) : ''));
+  }
+  function summaryCard(t, st) {
+    if (!st.last) return '<div class="card"><div class="lbl">Last reading</div><div class="big">None yet</div><div class="ds">The first reading starts the count.</div></div>';
+    var b = st.b, rows = '';
+    rows += '<div class="pair"><div><div class="lbl">By the rates left set</div><div class="big">' + (isFinite(st.daysSet) ? n1(st.daysSet, 0) + ' days' : '—') + '</div><div class="ds">' + (st.emptySet ? 'empty around ' + dDate(st.emptySet) : 'no rate set') + '</div></div>' +
+      '<div><div class="lbl">By actual usage</div><div class="big">' + (isFinite(st.daysActual) ? n1(st.daysActual, 0) + ' days' : '—') + '</div><div class="ds">' +
+      (st.emptyActual ? 'empty around ' + dDate(st.emptyActual) : b.first ? 'needs a second reading' : b.filled ? 'tank was filled – count restarted' : 'no usage measured') + '</div></div></div>';
+    var use = '';
+    if (!b.first && !b.filled && isFinite(b.usage)) use = '<div class="ds line">Used <b>' + n1(b.usage) + ' gal</b> in ' + n1(b.days, 1) + ' days = <b>' + n1(b.actualQpd) + ' qt/day</b> actual, against ' + n1(b.setQpdBetween) + ' set.</div>';
+    var flag = b.flag === 'over' ? '<div class="warn">Using more than the rates say. Check the pump, the controller and for leaks.</div>' : b.flag === 'under' ? '<div class="warn">Using less than the rates say. Check the pump and the controller.</div>' : '';
+    return '<div class="card"><div class="lbl">Last reading</div><div class="big">' + n1(FI.num(st.last.gallons)) + ' gal</div><div class="ds">' + dTime(st.last.at) + ' (' + ago(st.last.at) + ') by ' + esc(st.last.by) + '</div>' +
+      '<div class="lbl sp">Days until empty, from that reading</div>' + rows + use + flag + '</div>';
+  }
+  function tankScreen(tid) {
+    var t = tankOf(tid); if (!t) return home();
+    var l = locationOf(t.lid), st = status(tid), wells = linksOf(tid), rs = readingsOf(tid);
+    var form = '<div class="card form"><div class="ttl">New reading</div>' +
+      '<label>Tank volume now (gallons)<input id="gal" type="text" inputmode="decimal" autocomplete="off" placeholder="read it off the marks"></label>' +
+      '<label>Reading taken<input id="at" type="datetime-local" value="' + localInput(new Date()) + '"></label>' +
+      '<div class="lbl sp">Rates, quarts per day</div><div class="wells"><div class="wrow head"><span>Well</span><span>Found at</span><span>Left at</span></div>' +
+      wells.map(function (w, i) {
+        return '<div class="wrow"><span class="wn">' + esc(w.well) + '</span><input class="found" data-i="' + i + '" type="text" inputmode="decimal" value="' + esc(n1(FI.num(w.rate), 2).replace(/,/g, '')) + '">' +
+          '<input class="left" data-i="' + i + '" type="text" inputmode="decimal" placeholder="same"></div>';
+      }).join('') + '</div>' +
+      '<div class="ds">Leave "Left at" blank when you did not change the rate.</div>' +
+      '<label>Notes<textarea id="note" rows="2" placeholder="optional"></textarea></label>' +
+      '<div id="preview"></div><div id="err" class="err"></div><button class="btn" data-act="save" data-tid="' + tid + '">Save reading</button></div>';
+    var hist = '<div class="card"><div class="ttl">Readings</div>' + (rs.length ? rs.slice().reverse().slice(0, 8).map(function (r) {
+      var i = rs.indexOf(r), b = FI.between(rs[i - 1] || null, r);
+      return '<div class="hrow"><div><b>' + n1(FI.num(r.gallons)) + ' gal</b> · ' + dTime(r.at) + '</div><div class="ds">' +
+        (b.first ? 'first reading' : b.filled ? 'tank was filled' : 'used ' + n1(b.usage) + ' gal, ' + n1(b.actualQpd) + ' qt/day') + ' · ' + esc(r.by) +
+        (r.sent ? '' : ' · <span class="wait">on this phone</span>') + (r.note ? '<br>' + esc(r.note) : '') + '</div></div>';
+    }).join('') : '<div class="empty">No readings yet.</div>') + '</div>';
+    var add = S.user.canAdd ? '<a class="btn light" href="#/addwell/' + tid + '">+ Add a well to this tank</a>' : '';
+    return shell(tankName(t) + ' · ' + t.product, '/l/' + l.id, summaryCard(t, st) + form + hist + add, esc(l.name) + ' · ' + esc(customer(l.cid).name));
+  }
+
+  /* ---------- the reading form ---------- */
+  function readForm(tid) {
+    var wells = linksOf(tid), gal = FI.num(document.getElementById('gal').value), atVal = document.getElementById('at').value;
+    var at = atVal ? new Date(atVal) : new Date(NaN), bad = '';
+    var rows = wells.map(function (w, i) {
+      var f = document.querySelector('.found[data-i="' + i + '"]').value, lf = document.querySelector('.left[data-i="' + i + '"]').value;
+      var found = FI.clean(f) === '' ? FI.num(w.rate) : FI.num(f), left = FI.clean(lf) === '' ? found : FI.num(lf);
+      if (!(found >= 0) || !(left >= 0)) bad = 'Check the rate for ' + w.well + '.';
+      return { well: w.well, found: found, left: left };
+    });
+    return { gallons: gal, at: at, wells: rows, note: FI.clean(document.getElementById('note').value), bad: bad };
+  }
+  function preview(tid) {
+    var box = document.getElementById('preview'); if (!box) return;
+    var f = readForm(tid), rs = readingsOf(tid), last = rs[rs.length - 1] || null;
+    if (!(f.gallons >= 0) || isNaN(f.at) || f.bad) { box.innerHTML = ''; return; }
+    var cur = { at: f.at.toISOString(), gallons: f.gallons, wells: f.wells }, b = FI.between(last, cur), h = '<div class="pv"><div class="lbl">With this reading</div>';
+    if (b.first) h += '<div>First reading for this tank. Usage starts counting from here.</div>';
+    else if (b.filled) h += '<div><b>Tank was filled</b> (higher than the last reading of ' + n1(FI.num(last.gallons)) + ' gal). Usage starts counting fresh from here.</div>';
+    else if (isFinite(b.usage)) {
+      h += '<div>Used <b>' + n1(b.usage) + ' gal</b> in ' + n1(b.days, 1) + ' days = <b>' + n1(b.actualQpd) + ' qt/day</b> actual (set: ' + n1(b.setQpdBetween) + ').</div>';
+      if (b.split.length > 1) h += '<div class="split">' + b.split.map(function (s) { return '<span>' + esc(s.well) + ': <b>' + n1(s.gallons) + ' gal</b></span>'; }).join('') + '</div>';
+      if (b.flag) h += '<div class="warn">' + (b.flag === 'over' ? 'Using more than the rates say.' : 'Using less than the rates say.') + '</div>';
+    }
+    h += '<div class="pair"><div><div class="lbl">By the rates left set (' + n1(b.setQpdNow) + ' qt/day)</div><div class="big">' + (isFinite(b.daysSet) ? n1(b.daysSet, 0) + ' days' : '—') + '</div></div>' +
+      '<div><div class="lbl">By actual usage</div><div class="big">' + (isFinite(b.daysActual) ? n1(b.daysActual, 0) + ' days' : '—') + '</div></div></div></div>';
+    box.innerHTML = h;
+  }
+  function saveReading(tid) {
+    var f = readForm(tid), rs = readingsOf(tid), last = rs[rs.length - 1] || null, err = document.getElementById('err'), now = Date.now();
+    var msg = '';
+    if (!(f.gallons >= 0)) msg = 'Enter the tank volume in gallons.';
+    else if (isNaN(f.at)) msg = 'Enter when the reading was taken.';
+    else if (f.at.getTime() > now + 5 * 60000) msg = 'The reading time is in the future.';
+    else if (last && f.at.getTime() <= new Date(last.at).getTime()) msg = 'This tank already has a reading at ' + dTime(last.at) + '. The new one has to be later.';
+    else if (f.bad) msg = f.bad;
+    if (msg) { err.textContent = msg; return; }
+    S.readings.push({ id: id('R'), tid: tid, at: f.at.toISOString(), gallons: f.gallons, by: S.user.name, note: f.note, wells: f.wells, offline: !navigator.onLine, sent: false });
+    f.wells.forEach(function (w) { S.links.forEach(function (k) { if (k.tid === tid && FI.nameKey(k.well) === FI.nameKey(w.well)) k.rate = w.left; }); });
+    if (save()) { toast('Saved on this phone.'); render(); window.scrollTo(0, 0); }
+  }
+
+  /* ---------- adding a location, a tank, a well ---------- */
+  function productList() { return '<datalist id="products">' + S.products.map(function (p) { return '<option value="' + esc(p) + '">'; }).join('') + '</datalist>'; }
+  function wellList(cid) { return '<datalist id="wellnames">' + (S.wellNames[cid] || []).map(function (w) { return '<option value="' + esc(w) + '">'; }).join('') + '</datalist>'; }
+  function tankBlock(no) {
+    return '<div class="tankblock" data-no="' + no + '"><div class="ttl">Tank ' + no + '</div><label>Product<input class="prod-in" type="text" list="products" autocomplete="off" placeholder="pick or type"></label>' +
+      '<div class="lbl sp">Wells on this tank</div><div class="newwells">' + wellRow() + '</div><button class="btn light small" data-act="morewell">+ Another well</button></div>';
+  }
+  function wellRow() { return '<div class="nrow"><input class="well-in" type="text" list="wellnames" autocomplete="off" placeholder="well name"><input class="rate-in" type="text" inputmode="decimal" placeholder="qt/day"></div>'; }
+  function addLocationScreen(cid) {
+    var c = customer(cid); if (!c || !S.user.canAdd) return home();
+    var body = productList() + wellList(cid) + '<div class="card form"><label>Location name<input id="locname" type="text" autocomplete="off" placeholder="pad or well site"></label><div id="dup"></div></div>' +
+      '<div id="tanks">' + tankBlock(1) + '</div><button class="btn light" data-act="moretank">+ Another tank</button>' +
+      '<div id="err" class="err"></div><button class="btn" data-act="addloc" data-cid="' + cid + '">Add this location</button>';
+    return shell('Add a location', '/c/' + cid, body, esc(c.name));
+  }
+  function addTankScreen(lid) {
+    var l = locationOf(lid); if (!l || !S.user.canAdd) return home();
+    var next = tanksOf(lid).reduce(function (m, t) { return Math.max(m, t.no); }, 0) + 1;
+    var body = productList() + wellList(l.cid) + '<div id="tanks">' + tankBlock(next) + '</div><div id="err" class="err"></div><button class="btn" data-act="addtank" data-lid="' + lid + '">Add this tank</button>';
+    return shell('Add a tank', '/l/' + lid, body, esc(l.name) + ' · ' + esc(customer(l.cid).name));
+  }
+  function addWellScreen(tid) {
+    var t = tankOf(tid); if (!t || !S.user.canAdd) return home();
+    var l = locationOf(t.lid);
+    var body = wellList(l.cid) + '<div class="card form"><div class="lbl">Well and its starting rate</div><div class="newwells">' + wellRow() + '</div><div id="dup"></div></div>' +
+      '<div id="err" class="err"></div><button class="btn" data-act="addwell" data-tid="' + tid + '">Add this well</button>';
+    return shell('Add a well', '/t/' + tid, body, tankName(t) + ' · ' + esc(t.product) + ' · ' + esc(l.name));
+  }
+  /** The spelling already on file for a well, when what was typed is the same name written differently. */
+  function knownWell(cid, typed) { return FI.findDuplicates(typed, S.wellNames[cid] || []).same || FI.clean(typed); }
+  function readTankBlocks(cid) {
+    var out = { tanks: [], err: '' };
+    Array.prototype.forEach.call(document.querySelectorAll('.tankblock'), function (blk) {
+      var no = Number(blk.getAttribute('data-no')), product = FI.clean(blk.querySelector('.prod-in').value), wells = [], seen = {};
+      Array.prototype.forEach.call(blk.querySelectorAll('.nrow'), function (row) {
+        var w = FI.clean(row.querySelector('.well-in').value), rv = FI.clean(row.querySelector('.rate-in').value);
+        if (!w && !rv) return;
+        if (!w) { out.err = out.err || 'Tank ' + no + ': a rate has no well name.'; return; }
+        w = knownWell(cid, w);
+        var rate = rv === '' ? 0 : FI.num(rv);
+        if (!(rate >= 0)) { out.err = out.err || 'Tank ' + no + ': check the rate for ' + w + '.'; return; }
+        if (seen[FI.nameKey(w)]) { out.err = out.err || 'Tank ' + no + ': ' + w + ' is listed twice.'; return; }
+        seen[FI.nameKey(w)] = 1; wells.push({ well: w, rate: rate });
+      });
+      if (!product) out.err = out.err || 'Tank ' + no + ': pick the product.';
+      else if (!wells.length) out.err = out.err || 'Tank ' + no + ': add at least one well.';
+      out.tanks.push({ no: no, product: product, wells: wells });
+    });
+    return out;
+  }
+  function rememberWells(cid, wells) { var list = S.wellNames[cid] = S.wellNames[cid] || []; wells.forEach(function (w) { if (!FI.findDuplicates(w.well, list).same) list.push(w.well); }); }
+  function dupCheck(cid) {
+    var box = document.getElementById('dup'), name = FI.clean(document.getElementById('locname').value);
+    var d = FI.findDuplicates(name, locationsOf(cid).map(function (l) { return l.name; })), h = '';
+    var find = function (nm) { return locationsOf(cid).filter(function (l) { return l.name === nm; })[0]; };
+    if (d.same) h = '<div class="warn">This location is already on the list: <b>' + esc(d.same) + '</b>. <a href="#/l/' + find(d.same).id + '">Open it</a></div>';
+    else if (d.close.length) h = '<div class="warn">Is it one of these? ' + d.close.map(function (nm) { return '<a href="#/l/' + find(nm).id + '">' + esc(nm) + '</a>'; }).join(', ') +
+      '<label class="check"><input type="checkbox" id="different"> No, this is a different location</label></div>';
+    box.innerHTML = h;
+    return d;
+  }
+  function addLocation(cid) {
+    var err = document.getElementById('err'), name = FI.clean(document.getElementById('locname').value), d = dupCheck(cid), tb = readTankBlocks(cid), diff = document.getElementById('different');
+    var msg = !name ? 'Enter the location name.' : d.same ? 'That location is already on the list.' : (d.close.length && !(diff && diff.checked)) ? 'Check the names above first. Tick the box if this one is different.' : tb.err;
+    if (msg) { err.textContent = msg; return; }
+    var lid = id('L'), stamp = { by: S.user.name, at: new Date().toISOString() };
+    S.locations.push({ id: lid, cid: cid, name: name, added: stamp });
+    tb.tanks.forEach(function (t) { var tid = id('T'); S.tanks.push({ id: tid, lid: lid, no: t.no, product: t.product, added: stamp }); t.wells.forEach(function (w) { S.links.push({ tid: tid, well: w.well, rate: w.rate }); }); rememberWells(cid, t.wells); });
+    S.adds.push({ id: id('A'), type: 'location', at: stamp.at, by: stamp.by, what: name, sent: false });
+    if (save()) { toast('Location added.'); location.hash = '#/l/' + lid; }
+  }
+  function addTank(lid) {
+    var l = locationOf(lid), err = document.getElementById('err'), tb = readTankBlocks(l.cid);
+    if (tb.err) { err.textContent = tb.err; return; }
+    var stamp = { by: S.user.name, at: new Date().toISOString() }, t = tb.tanks[0], tid = id('T');
+    S.tanks.push({ id: tid, lid: lid, no: t.no, product: t.product, added: stamp });
+    t.wells.forEach(function (w) { S.links.push({ tid: tid, well: w.well, rate: w.rate }); }); rememberWells(l.cid, t.wells);
+    S.adds.push({ id: id('A'), type: 'tank', at: stamp.at, by: stamp.by, what: l.name + ' – Tank ' + t.no, sent: false });
+    if (save()) { toast('Tank added.'); location.hash = '#/l/' + lid; }
+  }
+  function addWell(tid) {
+    var t = tankOf(tid), l = locationOf(t.lid), err = document.getElementById('err'), row = document.querySelector('.nrow');
+    var w = FI.clean(row.querySelector('.well-in').value), rv = FI.clean(row.querySelector('.rate-in').value), rate = rv === '' ? 0 : FI.num(rv);
+    if (!w) { err.textContent = 'Enter the well name.'; return; }
+    w = knownWell(l.cid, w);
+    if (!(rate >= 0)) { err.textContent = 'Check the rate.'; return; }
+    if (FI.findDuplicates(w, linksOf(tid).map(function (k) { return k.well; })).same) { err.textContent = w + ' is already on this tank.'; return; }
+    S.links.push({ tid: tid, well: w, rate: rate }); rememberWells(l.cid, [{ well: w }]);
+    S.adds.push({ id: id('A'), type: 'well', at: new Date().toISOString(), by: S.user.name, what: l.name + ' – Tank ' + t.no + ' – ' + w, sent: false });
+    if (save()) { toast('Well added.'); location.hash = '#/t/' + tid; }
+  }
+
+  /* ---------- waiting list and the readings table ---------- */
+  function outScreen() {
+    var rs = S.readings.filter(function (r) { return !r.sent; }), as = S.adds.filter(function (a) { return !a.sent; });
+    var body = '<div class="card"><div class="ds">In the real version, everything here goes to the tank log by itself as soon as the phone has service. In this test it stays on this phone.</div></div>' +
+      (rs.length || as.length ? '' : '<div class="empty">Nothing waiting.</div>') +
+      rs.map(function (r) { var t = tankOf(r.tid), l = locationOf(t.lid); return '<div class="card"><div class="nm">' + n1(FI.num(r.gallons)) + ' gal · ' + esc(l.name) + ' · ' + tankName(t) + '</div><div class="ds">' + dTime(r.at) + ' · ' + (r.offline ? 'taken with no service' : 'taken with service') + '</div></div>'; }).join('') +
+      as.map(function (a) { return '<div class="card"><div class="nm">Added: ' + esc(a.what) + '</div><div class="ds">' + dTime(a.at) + ' by ' + esc(a.by) + '</div></div>'; }).join('');
+    return shell('Waiting to send', '/', body);
+  }
+  function allRows() {
+    var rows = [];
+    S.tanks.forEach(function (t) {
+      var l = locationOf(t.lid), c = customer(l.cid), rs = readingsOf(t.id);
+      rs.forEach(function (r, i) { FI.tableRows({ customer: c.name, location: l.name, tank: tankName(t), product: t.product }, rs[i - 1] || null, r).forEach(function (row) { rows.push(row); }); });
+    });
+    var iDate = FI.TABLE_HEADERS.indexOf('Reading date');
+    return rows.sort(function (a, b) { return a[iDate] < b[iDate] ? -1 : a[iDate] > b[iDate] ? 1 : 0; });
+  }
+  function tableScreen() {
+    var rows = allRows();
+    var body = '<div class="card"><div class="ds">This is the table Power BI would read: one row for each well on each reading. ' + rows.length + ' rows.</div><button class="btn light small" data-act="csv">Download as a spreadsheet file (CSV)</button></div>' +
+      '<div class="scroll"><table><thead><tr>' + FI.TABLE_HEADERS.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      rows.slice().reverse().map(function (r) { return '<tr>' + r.map(function (v, i) { return '<td>' + esc(/date/i.test(FI.TABLE_HEADERS[i]) && v ? dTime(v) : v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+    return shell('Readings table', '/', body);
+  }
+  function downloadCsv() {
+    var csv = FI.toCsv([FI.TABLE_HEADERS].concat(allRows())), blob = new Blob(['﻿' + csv], { type: 'text/csv' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'chemical-field-inventory-test.csv'; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+
+  /* ---------- plumbing ---------- */
+  function toast(msg, bad) {
+    var t = document.getElementById('toast'); t.textContent = msg; t.className = 'show' + (bad ? ' bad' : '');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.className = ''; }, 2600);
+  }
+  function route() { var p = (location.hash || '#/').slice(1).split('/'); return { name: p[1] || '', arg: p[2] || '' }; }
+  function render() {
+    var r = route(), h;
+    if (r.name === 'c') h = customerScreen(r.arg); else if (r.name === 'l') h = locationScreen(r.arg); else if (r.name === 't') h = tankScreen(r.arg);
+    else if (r.name === 'add') h = addLocationScreen(r.arg); else if (r.name === 'addtank') h = addTankScreen(r.arg); else if (r.name === 'addwell') h = addWellScreen(r.arg);
+    else if (r.name === 'out') h = outScreen(); else if (r.name === 'table') h = tableScreen(); else h = home();
+    app.innerHTML = h;
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-act]') : null; if (!b) return;
+    var act = b.getAttribute('data-act'); e.preventDefault();
+    if (act === 'save') saveReading(b.getAttribute('data-tid'));
+    else if (act === 'morewell') b.parentNode.querySelector('.newwells').insertAdjacentHTML('beforeend', wellRow());
+    else if (act === 'moretank') { var n = document.querySelectorAll('.tankblock').length + 1; document.getElementById('tanks').insertAdjacentHTML('beforeend', tankBlock(n)); }
+    else if (act === 'addloc') addLocation(b.getAttribute('data-cid'));
+    else if (act === 'addtank') addTank(b.getAttribute('data-lid'));
+    else if (act === 'addwell') addWell(b.getAttribute('data-tid'));
+    else if (act === 'csv') downloadCsv();
+    else if (act === 'reset') { if (b.getAttribute('data-sure')) { seed(); toast('Test data is back to the start.'); render(); } else { b.setAttribute('data-sure', '1'); b.textContent = 'Tap again to erase what you entered'; } }
+  });
+  document.addEventListener('input', function (e) {
+    var r = route(), el = e.target;
+    if (r.name === 't') preview(r.arg);
+    else if (r.name === 'add' && el.id === 'locname') dupCheck(r.arg);
+    else if (el.id === 'q') document.getElementById('results').innerHTML = searchResults(el.value), document.getElementById('custs').style.display = FI.nameKey(el.value).length >= 2 ? 'none' : '';
+  });
+  window.addEventListener('hashchange', function () { render(); window.scrollTo(0, 0); });
+  function updateNet() { var n = document.querySelector('.net'); if (n) n.innerHTML = netLine(); }      // never redraw the whole screen here: someone may be halfway through a reading
+  window.addEventListener('online', updateNet); window.addEventListener('offline', updateNet);
+  load(); render();
+  if ('serviceWorker' in navigator && /^https:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(function () {});
+  window.__fi = { state: function () { return S; }, render: render, FI: FI };
+})();
+
+</script>
+</body>
+</html>
