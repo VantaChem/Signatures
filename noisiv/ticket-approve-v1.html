@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Approve Tickets</title>
+<!--
+  NoisiV - Approve Tickets, v1
+  A manager sees the field tickets waiting for their approval and approves them or sends them back with a note.
+  Nothing is fetched from anywhere: the Sales Tracker writes the waiting tickets into this field's settings every few
+  minutes (t0, t1, ... = one long base64 text, cut in pieces; tn = how many).
+  This field's value is JSON: { v: 1, decisions: [ { sid, action: "approve" | "back", note } ] }. The form's button sends it;
+  the tracker checks again who sent it before anything changes.
+  Settings (set on the field in Jotform): emailField, nameField (the two fields single sign-on fills in), tn, t0 ... t11.
+-->
+<script src="https://js.jotform.com/JotFormCustomWidget.min.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 15px; color: #222; -webkit-text-size-adjust: 100%; }
+  * { box-sizing: border-box; }
+  #wrap { padding: 1px; }
+  .who { font-size: 13px; color: #5b605c; background: #fff; border: 1px solid #c9cdc2; border-radius: 6px; padding: 8px 12px; margin-bottom: 10px; }
+  .note { background: #fff7e6; border: 1px solid #b96a00; color: #7a4600; border-radius: 6px; padding: 9px 12px; margin-bottom: 10px; font-weight: bold; }
+  .note.none { background: #f6faec; border-color: #799B2C; color: #3F5512; }
+  .card { background: #fff; border: 1px solid #4F5251; border-radius: 8px; padding: 12px; margin-bottom: 10px; }
+  .card.done { border-color: #799B2C; background: #f6faec; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .tk { font-size: 16px; font-weight: bold; }
+  .age { font-size: 12px; color: #5b605c; text-align: right; }
+  .age.late { color: #b42318; font-weight: bold; }
+  .sub { font-size: 13px; color: #4b504c; margin: 2px 0 8px; }
+  .lines { font-size: 14px; line-height: 1.5; white-space: pre-line; }
+  .tot { font-size: 13px; color: #4b504c; margin: 6px 0 10px; }
+  .btns { display: flex; gap: 8px; }
+  .btns button { flex: 1 1 0; min-height: 46px; font: inherit; font-size: 16px; font-weight: bold; border-radius: 6px; border: 1px solid #4F5251; background: #fff; color: #222; cursor: pointer; }
+  .btns button.on.ap { background: #3F5512; border-color: #3F5512; color: #fff; }
+  .btns button.on.bk { background: #b42318; border-color: #b42318; color: #fff; }
+  textarea { width: 100%; font: inherit; font-size: 16px; padding: 10px; border: 1px solid #7d827c; border-radius: 5px; margin-top: 8px; min-height: 70px; }
+  .err { color: #b42318; font-size: 13.5px; font-weight: bold; margin-top: 6px; }
+  .links { margin-top: 10px; font-size: 14px; }
+  .links a { color: #1d4ed8; }
+  .sum { background: #3F5512; color: #fff; border-radius: 6px; padding: 12px; font-weight: bold; margin: 10px 0 0; line-height: 1.4; }
+  .sum.none { background: #5b605c; font-weight: normal; }
+  .h { font-size: 12px; font-weight: bold; letter-spacing: .4px; text-transform: uppercase; color: #4F5251; margin: 16px 0 6px; }
+  .row { font-size: 13.5px; color: #4b504c; padding: 5px 0; border-bottom: 1px solid #e3e6dd; line-height: 1.4; }
+  .row b { color: #222; }
+  .empty { background: #fff; border: 1px dashed #7d827c; border-radius: 6px; padding: 18px 12px; text-align: center; color: #4b504c; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div id="wrap"></div>
+<script>
+(function () {
+  'use strict';
+  var W = window.JFCustomWidget, el = document.getElementById('wrap'), cfg = { emailField: '3', nameField: '2' }, SENT_MIN = 12;
+  var state = { data: null, dataError: '', email: '', name: '', pick: {}, notes: {}, tried: false };
+  function text(v) { return v === null || v === undefined ? '' : String(v); }
+  function unesc(s) { return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&'); }
+  function clean(v) { return unesc(text(v)).replace(/\s+/g, ' ').trim(); }
+  function esc(s) { return text(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function parseMaybeJson(v) { if (typeof v !== 'string') return v; try { return JSON.parse(v); } catch (e) { return v; } }
+  function decodeList(s) {
+    var count = parseInt(text(s.tn), 10), parts = [];
+    for (var i = 0; i < 12 && (!(count >= 0) || i < count); i++) { var p = text(s['t' + i]).replace(/\s+/g, ''); if (!p) break; parts.push(p); }
+    var b64 = parts.join('');
+    if (!b64) return null;
+    b64 = b64.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
+    return JSON.parse(window.TextDecoder ? new TextDecoder('utf-8').decode(bytes) : decodeURIComponent(escape(bin)));
+  }
+  function take(list) { state.data = list && Array.isArray(list.waiting) ? list : null; state.dataError = state.data ? '' : 'empty'; }
+  function readSettings() {
+    var s;
+    try { s = W.getWidgetSettings() || {}; } catch (e) { s = {}; }
+    cfg.emailField = clean(s.emailField).replace(/\D/g, '') || '3';
+    cfg.nameField = clean(s.nameField).replace(/\D/g, '') || '2';
+    try { take(decodeList(s)); } catch (e) { state.data = null; state.dataError = 'unreadable'; }
+  }
+  function nameFrom(v) { v = parseMaybeJson(v); if (v && typeof v === 'object') return clean([v.first, v.middle, v.last].filter(Boolean).join(' ')); return clean(v); }
+  function readWho(done) {
+    try {
+      W.getFieldsValueById([cfg.emailField, cfg.nameField], function (res) {
+        ((res && res.data) || []).forEach(function (f) {
+          var id = text(f && (f.selector || f.id)).replace(/\D/g, '');
+          if (id === cfg.emailField) state.email = clean(f.value).toLowerCase() || state.email;
+          if (id === cfg.nameField) state.name = nameFrom(f.value) || state.name;
+        });
+        if (done) done();
+      });
+    } catch (e) { if (done) done(); }
+  }
+  function sentList() { try { var now = Date.now(); return JSON.parse(window.localStorage.getItem('vc_ta_sent') || '[]').filter(function (x) { return x && now - x.at < SENT_MIN * 60000; }); } catch (e) { return []; } }
+  function rememberSent(list) { try { var l = sentList(); list.forEach(function (d) { l.push({ at: Date.now(), sid: d.sid, action: d.action }); }); window.localStorage.setItem('vc_ta_sent', JSON.stringify(l)); } catch (e) {} }
+
+  function has(list, e) { return (list || []).map(function (x) { return text(x).toLowerCase(); }).indexOf(e) >= 0; }
+  function isExec() { return !!state.data && has(state.data.exec, state.email); }
+  function isMgr() { return !!state.data && (has(state.data.mgr, state.email) || isExec()); }
+  function mine() { return state.data ? state.data.waiting.filter(function (t) { return text(t.repEmail).toLowerCase() !== state.email && (isExec() || has(t.to, state.email)); }) : []; }
+  function own() { return state.data ? state.data.waiting.filter(function (t) { return text(t.repEmail).toLowerCase() === state.email; }) : []; }
+  function age(t) {
+    var h = Math.max(0, (Date.now() - (t.since || Date.now())) / 3600000), auto = (state.data.autoHours || 72) - h;
+    var a = h < 1 ? 'waiting under an hour' : h < 36 ? 'waiting ' + Math.round(h) + ' hour' + (Math.round(h) === 1 ? '' : 's') : 'waiting ' + Math.round(h / 24) + ' days';
+    return { text: a + (auto < 24 ? ' - approves itself in ' + Math.max(0, Math.round(auto)) + ' h' : ''), late: auto < 24 };
+  }
+  function result() {
+    var problems = [], decisions = [];
+    mine().forEach(function (t) {
+      var a = state.pick[t.sid];
+      if (!a) return;
+      var note = clean(state.notes[t.sid]);
+      if (a === 'back' && !note) { problems.push(t.ticket + ': say why you are sending it back.'); return; }
+      decisions.push({ sid: t.sid, action: a, note: a === 'back' ? note.slice(0, 500) : '' });
+    });
+    if (!decisions.length && !problems.length) problems.push('Tap Approve or Send back on at least one ticket first.');
+    return { problems: problems, req: { v: 1, decisions: decisions } };
+  }
+  function draw() {
+    var h = '', d = state.data, sent = {};
+    sentList().forEach(function (x) { sent[x.sid] = x.action; });
+    h += '<div class="who">Signed in as <b>' + esc(state.name || state.email || '...') + '</b></div>';
+    if (!d) { h += '<div class="empty">The list of tickets could not be loaded. Close this screen and open it again in a minute.</div>'; el.innerHTML = h; fit(); return; }
+    if (!state.email) { h += '<div class="empty">Checking who is signed in...</div>'; el.innerHTML = h; fit(); return; }
+    var list = mine().filter(function (t) { return !sent[t.sid]; }), gone = mine().filter(function (t) { return sent[t.sid]; });
+    if (!isMgr()) h += '<div class="empty">Only managers approve field tickets, so there is nothing for you to do here.</div>';
+    else if (!list.length) h += '<div class="note none">Nothing is waiting for you.</div>';
+    else h += '<div class="note">' + list.length + ' ticket' + (list.length === 1 ? ' is' : 's are') + ' waiting for you</div>';
+    list.forEach(function (t) {
+      var a = state.pick[t.sid] || '', g = age(t), sid = esc(t.sid);
+      h += '<div class="card"><div class="top"><span class="tk">' + esc(t.ticket) + '</span><span class="age' + (g.late ? ' late' : '') + '">' + esc(g.text) + '</span></div>' +
+        '<div class="sub">' + esc(t.customer) + (t.district ? ' &middot; ' + esc(t.district) : '') + ' &middot; from ' + esc(t.rep) + '</div>' +
+        '<div class="lines">' + esc(t.lines) + '</div>' + (t.total ? '<div class="tot">Total ' + esc(t.total) + '</div>' : '<div class="tot"></div>') +
+        '<div class="btns"><button type="button" class="ap' + (a === 'approve' ? ' on' : '') + '" data-sid="' + sid + '" data-act="approve">Approve</button>' +
+        '<button type="button" class="bk' + (a === 'back' ? ' on' : '') + '" data-sid="' + sid + '" data-act="back">Send back</button></div>' +
+        (a === 'back' ? '<textarea data-note="' + sid + '" maxlength="500" placeholder="What needs fixing? The rep gets this note.">' + esc(state.notes[t.sid] || '') + '</textarea>' +
+          (state.tried && !clean(state.notes[t.sid]) ? '<div class="err">Say why you are sending it back.</div>' : '') : '') +
+        (t.edit ? '<div class="links"><a href="' + esc(t.edit) + '" target="_blank" rel="noopener">Edit ticket</a> (fix it yourself, then come back and approve)</div>' : '') + '</div>';
+    });
+    gone.forEach(function (t) { h += '<div class="card done"><span class="tk">' + esc(t.ticket) + '</span> &middot; ' + esc(t.customer) + ' &middot; ' + (sent[t.sid] === 'approve' ? 'approved' : 'sent back') + ' &mdash; updating, takes a few minutes</div>'; });
+    if (list.length) h += '<div id="status"></div>';
+    var mineWaiting = own();
+    if (mineWaiting.length) { h += '<div class="h">Your tickets waiting on a manager</div>'; mineWaiting.forEach(function (t) { h += '<div class="row"><b>' + esc(t.ticket) + '</b> &middot; ' + esc(t.customer) + ' &middot; ' + esc(age(t).text) + '</div>'; }); }
+    var rec = (d.recent || []).filter(function (r) { return isExec() || has(r.to, state.email) || text(r.repEmail).toLowerCase() === state.email; }).slice(0, 10);
+    if (rec.length) {
+      h += '<div class="h">Recently decided</div>';
+      rec.forEach(function (r) { h += '<div class="row"><b>' + esc(r.ticket) + '</b> &middot; ' + esc(r.customer) + ' &middot; ' + esc(text(r.status).toLowerCase()) + (r.by ? ' by ' + esc(r.by) : '') + (r.at ? ' &middot; ' + esc(new Date(r.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) : '') + '</div>'; });
+    }
+    el.innerHTML = h;
+    refresh();
+  }
+  function refresh() {
+    var st = document.getElementById('status');
+    if (st) {
+      var r = result(), n = r.req.decisions.length;
+      st.className = 'sum' + (n ? '' : ' none');
+      st.innerHTML = n ? n + ' decision' + (n === 1 ? '' : 's') + ' ready. Tap <u>Send decisions</u> below.' : 'Tap Approve or Send back on a ticket, then Send decisions below.';
+    }
+    fit();
+  }
+  var lastHeight = 0;
+  function fit() { var h = Math.max(200, Math.ceil(el.getBoundingClientRect().height) + 16); if (h !== lastHeight) { lastHeight = h; try { W.requestFrameResize({ height: h }); } catch (e) {} } }
+  var lastSent = null;
+  function publish() { var r = result(), value = r.problems.length ? '' : JSON.stringify(r.req); if (value !== lastSent) { lastSent = value; try { W.sendData({ value: value }); } catch (e) {} } return r; }
+  el.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('button[data-sid]') : null;
+    if (!b) return;
+    var sid = b.getAttribute('data-sid'), act = b.getAttribute('data-act');
+    state.pick[sid] = state.pick[sid] === act ? '' : act;
+    draw(); publish();
+    if (state.pick[sid] === 'back') { var t = el.querySelector('textarea[data-note="' + sid + '"]'); if (t) try { t.focus(); } catch (e) {} }
+  });
+  el.addEventListener('input', function (ev) { var x = ev.target; if (x && x.getAttribute && x.getAttribute('data-note')) { state.notes[x.getAttribute('data-note')] = x.value; refresh(); publish(); } });
+  function boot() {
+    readSettings(); draw();
+    var tries = 0;
+    (function again() { readWho(function () { draw(); if (!state.email && tries++ < 20) setTimeout(again, 700); }); })();
+  }
+  window.__ta = { state: state, take: take, draw: draw, result: result };
+  if (W && W.subscribe) {
+    W.subscribe('ready', boot);
+    W.subscribe('submit', function () {
+      var r = result();
+      if (r.problems.length) { state.tried = true; draw(); try { W.sendSubmit({ valid: false, value: '' }); } catch (e) {} return; }
+      rememberSent(r.req.decisions);
+      try { W.sendSubmit({ valid: true, value: JSON.stringify(r.req) }); } catch (e) {}
+    });
+  } else { draw(); }
+  window.addEventListener('resize', fit);
+})();
+</script>
+</body>
+</html>
