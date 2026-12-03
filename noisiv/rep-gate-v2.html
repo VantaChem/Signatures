@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NoisiV - who may send a field ticket</title>
+<!--
+  NoisiV - "Rep gate" (v2) for the Sales Order Form.
+
+  Only people on the Reps tab of the Master Data sheet may send a field ticket. The tracker refuses anyone else's ticket
+  after it is sent; this field tells them BEFORE they fill the form in, and stops the Submit button for them.
+
+  Settings (set on the field in Jotform):
+    emailField - the id of the field single sign-on fills with the person's email (15 on the Sales Order Form)
+    rl         - written by the tracker: the emails on the Reps tab (lower case), packed as web-safe base64 of a JSON list
+    who        - who to ask (shown in the message); default "Mark Main"
+
+  Safe by design: if the list is missing or unreadable, or the email cannot be read, the form is NOT blocked
+  (the tracker still checks every ticket). It only blocks when it has a list AND an email that is not on it.
+-->
+<script src="https://js.jotform.com/JotFormCustomWidget.min.js"></script>
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  #wrap { box-sizing: border-box; }
+  .no { border: 2px solid #b42318; background: #fef3f2; color: #7a271a; border-radius: 10px; padding: 14px 16px; }
+  .no b { display: block; font-size: 17px; margin-bottom: 6px; }
+  .no p { margin: 0 0 6px; font-size: 14px; line-height: 1.45; }
+  .no p:last-child { margin: 0; }
+  .no .who { font-weight: 600; word-break: break-all; }
+  @media (prefers-color-scheme: dark) { .no { background: #3a1512; color: #fecdca; border-color: #f97066; } }
+</style>
+</head>
+<body>
+<div id="wrap"></div>
+<script>
+(function () {
+  'use strict';
+  var W = window.JFCustomWidget, el = document.getElementById('wrap');
+  var cfg = { emailField: '15', who: 'Mark Main', list: null };
+  var state = { email: '', verdict: 'unknown', tries: 0, lastSent: null, lastHeight: -1 };
+
+  function clean(v) { return String(v === undefined || v === null ? '' : v).replace(/\s+/g, ' ').trim(); }
+  function esc(v) { return clean(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+  // the list arrives packed (web-safe base64 of a JSON list of emails); anything unreadable means "no list"
+  function unpack(v) {
+    try {
+      var b = clean(v).replace(/-/g, '+').replace(/_/g, '/'); if (!b) return null;
+      while (b.length % 4) b += '=';
+      var a = JSON.parse(decodeURIComponent(escape(atob(b))));
+      if (!Array.isArray(a)) return null;
+      var out = {}, n = 0;
+      a.forEach(function (e) { e = clean(e).toLowerCase(); if (/^[^@\s]+@[^@\s]+$/.test(e)) { out[e] = 1; n++; } });
+      return n ? out : null;
+    } catch (e) { return null; }
+  }
+  function readSettings() {
+    var s = {};
+    try { s = W.getWidgetSettings() || {}; } catch (e) { s = {}; }
+    cfg.emailField = clean(s.emailField).replace(/\D/g, '') || '15';
+    cfg.who = clean(s.who) || 'Mark Main';
+    cfg.list = unpack(s.rl);
+  }
+
+  // blocked only with a list AND an email that is not on it; everything else lets the form through
+  function judge() {
+    if (!cfg.list) return 'ok';
+    if (!state.email || !/@/.test(state.email)) return 'unknown';
+    return cfg.list[state.email] ? 'ok' : 'blocked';
+  }
+  // Jotform can miss a height sent the instant the field loads, so the height is sent again while the form settles
+  function fit(again) {
+    var h = state.verdict === 'blocked' ? Math.ceil(el.getBoundingClientRect().height) + 6 : 1;
+    if (again || h !== state.lastHeight) { state.lastHeight = h; try { W.requestFrameResize({ height: h }); } catch (e) {} }
+  }
+  function draw() {
+    state.verdict = judge();
+    el.innerHTML = state.verdict !== 'blocked' ? '' :
+      '<div class="no" role="alert"><b>You are not set up to send field tickets</b>' +
+      '<p>You are signed in as <span class="who">' + esc(state.email) + '</span>, and that address is not on the list of people who can send a field ticket.</p>' +
+      '<p>Please do not fill this form in - it cannot be submitted. Ask ' + esc(cfg.who) + ' to add you, then open the form again.</p></div>';
+    fit();
+    var value = state.verdict === 'blocked' ? 'blocked' : 'ok';
+    if (value !== state.lastSent) { state.lastSent = value; try { W.sendData({ value: value }); } catch (e) {} }
+  }
+  function readEmail(done) {
+    try {
+      W.getFieldsValueById([cfg.emailField], function (res) {
+        var list = (res && res.data) || [];
+        for (var i = 0; i < list.length; i++) {
+          var f = list[i] || {}, id = clean(f.selector || f.id || f.qid).replace(/\D/g, '');
+          if (!id || id === cfg.emailField) { var v = clean(f.value).toLowerCase(); if (v) state.email = v; }
+        }
+        done();
+      });
+    } catch (e) { done(); }
+  }
+  function look() { readEmail(draw); }
+  function boot() {
+    readSettings();
+    draw();
+    look();
+    // single sign-on fills the email a moment after the form opens: look often at first, then now and then
+    var fast = setInterval(function () { state.tries++; look(); fit(true); if (state.tries >= 20) clearInterval(fast); }, 700);
+    setInterval(look, 5000);
+  }
+
+  if (W && W.subscribe) {
+    W.subscribe('ready', boot);
+    W.subscribe('submit', function () {
+      readEmail(function () {
+        draw();
+        try { W.sendSubmit(state.verdict === 'blocked' ? { valid: false, value: '' } : { valid: true, value: 'ok' }); } catch (e) {}
+      });
+    });
+  } else { boot(); }
+  window.addEventListener('resize', function () { fit(true); });
+})();
+</script>
+</body>
+</html>
