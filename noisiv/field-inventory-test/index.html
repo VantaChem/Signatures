@@ -10,7 +10,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t9)
+  NoisiV - Chemical Field Inventory, TEST version (t10)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -80,14 +80,15 @@
   #toast.show { opacity: 1; transform: translate(-50%, 0); } #toast.bad { background: #FF9B93; }
 .hot { color: #ff6b5e; }
 .swrow { display: flex; align-items: center; gap: 12px; margin: 14px 0 4px; } .swl { font-weight: 700; color: #FFFFFF; }
-.sw { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; flex: none; margin: 0; } .sw input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.sw { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; flex: none; margin: 0; min-height: 40px; } .sw input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .sw .knob { width: 46px; height: 26px; border-radius: 13px; background: #5a2a26; position: relative; transition: background .15s; flex: none; }
 .sw .knob::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .15s; }
 .sw input:checked + .knob { background: #799B2C; } .sw input:checked + .knob::after { left: 23px; }
 .sw input:focus-visible + .knob { outline: 2px solid #A6CF45; outline-offset: 2px; }
 .sw .swt::after { content: 'Off'; font-weight: 700; font-size: 13px; color: #ff6b5e; } .sw input:checked ~ .swt::after { content: 'On'; color: #A6CF45; }
 .sw.dim { opacity: .45; }
-.wsub { display: grid; grid-template-columns: 86px 1fr; gap: 8px; align-items: center; margin: -2px 0 12px; } .wsub input[type=text] { margin-top: 0; padding: 9px 8px; font-size: 14px; }
+.wsub { display: grid; grid-template-columns: 86px 1fr; gap: 8px; align-items: start; margin: -2px 0 12px; } .wsub textarea { margin-top: 0; padding: 9px 8px; font-size: 14px; }
+textarea.grow { resize: none; overflow: hidden; line-height: 1.35; min-height: 40px; overflow-wrap: anywhere; }
 .why { margin: 4px 0 6px; } input.need, .why:placeholder-shown { border-color: #ff6b5e; }
 input:disabled { opacity: .5; }
 .offnote { margin-top: 10px; padding: 9px 11px; border-radius: 8px; background: #2a1c1a; border: 1px solid #5a2a26; color: #ffd9d4; font-size: 14px; }
@@ -354,7 +355,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     return '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>' +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<h1>' + esc(title) + '</h1>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>Test version t9' + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>Test version t10' + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     var body = '<div class="who">Signed in as <b>' + esc(S.user.name) + '</b>' + (S.user.canAdd ? ' (account manager)' : '') + '</div>' +
@@ -432,16 +433,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
       '<label>Tank volume now (gallons)<input id="gal" type="text" inputmode="decimal" autocomplete="off" placeholder="read it off the marks"></label>' +
       '<label>Reading taken<input id="at" type="datetime-local" value="' + localInput(new Date()) + '"></label>' +
       '<div class="swrow"><label class="sw"><input type="checkbox" id="tankon"' + (t.off ? '' : ' checked') + '><span class="knob"></span><span class="swt"></span></label><span class="swl">Whole tank</span></div>' +
-      '<input id="tankwhy" class="why" type="text" autocomplete="off" placeholder="Why is the tank off? (required)" value="' + esc(t.off ? t.offWhy || '' : '') + '">' +
+      '<textarea id="tankwhy" class="why grow" rows="1" autocomplete="off" placeholder="Why is the tank off? (required)">' + esc(t.off ? t.offWhy || '' : '') + '</textarea>' +
       '<div class="lbl sp">Rates, quarts per day</div><div class="wells"><div class="wrow head"><span>Well</span><span>Found at</span><span>Left at</span></div>' +
       wells.map(function (w, i) {
         return '<div class="wrow"><span class="wn">' + esc(w.well) + '</span><input class="found" data-i="' + i + '" type="text" inputmode="decimal" value="' + esc(n1(FI.num(w.rate), 2).replace(/,/g, '')) + '">' +
           '<input class="left" data-i="' + i + '" type="text" inputmode="decimal" placeholder="same"></div>' +
           '<div class="wsub"><label class="sw"><input type="checkbox" class="won" data-i="' + i + '"' + (w.off ? '' : ' checked') + '><span class="knob"></span><span class="swt"></span></label>' +
-          '<input class="wnote" data-i="' + i + '" type="text" autocomplete="off" placeholder="comments / maintenance notes (optional)" value="' + esc(w.off ? w.why || '' : '') + '"></div>';
+          '<textarea class="wnote grow" data-i="' + i + '" rows="1" autocomplete="off" placeholder="comments / maintenance notes (optional)">' + esc(w.off ? w.why || '' : '') + '</textarea></div>';
       }).join('') + '<div class="wrow total"><span class="wn">Tank total</span><span id="tf" class="tot"></span><span id="tl" class="tot"></span></div></div>' +
       '<div class="ds">Enter each well\'s rate. The tank total adds them up. Leave "Left at" blank when you did not change the rate. Switching a well off sets its left-at rate to 0 and asks why.</div>' +
-      '<label>Comments / maintenance notes for the whole tank<textarea id="note" rows="2" placeholder="optional"></textarea></label>' +
+      '<label>Comments / maintenance notes for the whole tank<textarea id="note" class="grow" rows="2" placeholder="optional"></textarea></label>' +
       '<div id="preview"></div><div id="err" class="err"></div><button class="btn" data-act="save" data-tid="' + tid + '">Save reading</button></div>';
     var hist = '<div class="card"><div class="ttl">Readings</div>' + (rs.length ? rs.slice().reverse().slice(0, 8).map(function (r) {
       var i = rs.indexOf(r), b = FI.between(rs[i - 1] || null, r, ratioOf(custOfTank(tid)));
@@ -470,10 +471,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     });
     return { gallons: gal, at: at, wells: rows, note: FI.clean(document.getElementById('note').value), tankOn: tankOn, tankWhy: tankWhy, bad: bad, hard: hard };
   }
+  /** Comment boxes get taller as the text wraps, so the whole note shows on a phone. */
+  function growAll() { Array.prototype.forEach.call(document.querySelectorAll('textarea.grow'), function (el) { if (el.offsetParent === null) return; el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px'; }); }
   /** Greys out what a switch turns off: an off well shows 0 for "left at" and its comment box asks why. */
   function syncSwitches() {
     var tk = document.getElementById('tankon'); if (!tk) return;
     document.getElementById('tankwhy').style.display = tk.checked ? 'none' : '';
+    setTimeout(growAll, 0);
     Array.prototype.forEach.call(document.querySelectorAll('.won'), function (c) {
       var i = c.getAttribute('data-i'), on = tk.checked && c.checked, left = document.querySelector('.left[data-i="' + i + '"]'), note = document.querySelector('.wnote[data-i="' + i + '"]');
       c.disabled = !tk.checked; c.parentNode.classList.toggle('dim', !tk.checked);
