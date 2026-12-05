@@ -10,7 +10,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t8)
+  NoisiV - Chemical Field Inventory, TEST version (t9)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -206,7 +206,7 @@ var FI = (function () {
   /* ---- the table Power BI reads: one row per reading per well ---- */
   var TABLE_HEADERS = ['Reading ID', 'Reading date', 'Customer', 'Route', 'Location', 'Tank', 'Product', 'Tank gallons', 'Last gallons', 'Last reading date', 'Days between',
     'Tank filled since last', 'Tank gallons used', 'Tank actual QPD', 'Tank set QPD (between)', 'Tank set QPD (left)', 'Days to empty (set rate)', 'Days to empty (actual)', 'Rate flag',
-    'Well', 'Found at QPD', 'Left at QPD', 'Well gallons used', 'Entered by', 'Notes', 'Entered offline', 'Tank on', 'Tank off reason', 'Well on', 'Well comment'];
+    'Well', 'Found at QPD', 'Left at QPD', 'Well gallons used', 'Entered by', 'Tank comments / maintenance notes', 'Entered offline', 'Tank on', 'Tank off reason', 'Well on', 'Well comments / maintenance notes'];
   function tableRows(ctx, prev, cur) {
     var b = between(prev, cur), r1 = function (v, d) { return isFinite(v) ? round(v, d === undefined ? 1 : d) : ''; };
     var byWell = {}; b.split.forEach(function (s) { byWell[nameKey(s.well)] = s.gallons; });
@@ -354,7 +354,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     return '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>' +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<h1>' + esc(title) + '</h1>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>Test version t8' + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>Test version t9' + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     var body = '<div class="who">Signed in as <b>' + esc(S.user.name) + '</b>' + (S.user.canAdd ? ' (account manager)' : '') + '</div>' +
@@ -438,10 +438,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
         return '<div class="wrow"><span class="wn">' + esc(w.well) + '</span><input class="found" data-i="' + i + '" type="text" inputmode="decimal" value="' + esc(n1(FI.num(w.rate), 2).replace(/,/g, '')) + '">' +
           '<input class="left" data-i="' + i + '" type="text" inputmode="decimal" placeholder="same"></div>' +
           '<div class="wsub"><label class="sw"><input type="checkbox" class="won" data-i="' + i + '"' + (w.off ? '' : ' checked') + '><span class="knob"></span><span class="swt"></span></label>' +
-          '<input class="wnote" data-i="' + i + '" type="text" autocomplete="off" placeholder="comment (optional)" value="' + esc(w.off ? w.why || '' : '') + '"></div>';
+          '<input class="wnote" data-i="' + i + '" type="text" autocomplete="off" placeholder="comments / maintenance notes (optional)" value="' + esc(w.off ? w.why || '' : '') + '"></div>';
       }).join('') + '<div class="wrow total"><span class="wn">Tank total</span><span id="tf" class="tot"></span><span id="tl" class="tot"></span></div></div>' +
       '<div class="ds">Enter each well\'s rate. The tank total adds them up. Leave "Left at" blank when you did not change the rate. Switching a well off sets its left-at rate to 0 and asks why.</div>' +
-      '<label>Comments for the whole tank<textarea id="note" rows="2" placeholder="optional"></textarea></label>' +
+      '<label>Comments / maintenance notes for the whole tank<textarea id="note" rows="2" placeholder="optional"></textarea></label>' +
       '<div id="preview"></div><div id="err" class="err"></div><button class="btn" data-act="save" data-tid="' + tid + '">Save reading</button></div>';
     var hist = '<div class="card"><div class="ttl">Readings</div>' + (rs.length ? rs.slice().reverse().slice(0, 8).map(function (r) {
       var i = rs.indexOf(r), b = FI.between(rs[i - 1] || null, r, ratioOf(custOfTank(tid)));
@@ -479,7 +479,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
       c.disabled = !tk.checked; c.parentNode.classList.toggle('dim', !tk.checked);
       if (!on) { if (!left.disabled) left.setAttribute('data-keep', left.value); left.value = '0'; left.disabled = true; }
       else if (left.disabled) { left.disabled = false; left.value = left.getAttribute('data-keep') || ''; if (left.value === '0') left.value = ''; }
-      note.placeholder = !tk.checked ? 'comment (optional)' : c.checked ? 'comment (optional)' : 'Why is it off? (required)';
+      note.placeholder = !tk.checked ? 'comments / maintenance notes (optional)' : c.checked ? 'comments / maintenance notes (optional)' : 'Why is it off? (required)';
       note.classList.toggle('need', tk.checked && !c.checked && !FI.clean(note.value));
     });
   }
