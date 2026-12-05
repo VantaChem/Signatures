@@ -10,7 +10,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t7)
+  NoisiV - Chemical Field Inventory, TEST version (t8)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -78,7 +78,19 @@
   table { border-collapse: collapse; font-size: 12.5px; white-space: nowrap; } th, td { padding: 6px 9px; border-bottom: 1px solid #262C22; text-align: left; } th { background: #171C14; color: #C9CFC4; position: sticky; top: 0; }
   #toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translate(-50%, 30px); background: #A6CF45; color: #10140B; font-weight: 800; padding: 11px 18px; border-radius: 999px; opacity: 0; pointer-events: none; transition: all .2s; max-width: 90%; text-align: center; }
   #toast.show { opacity: 1; transform: translate(-50%, 0); } #toast.bad { background: #FF9B93; }
-.hot { color: #b42318; }
+.hot { color: #ff6b5e; }
+.swrow { display: flex; align-items: center; gap: 12px; margin: 14px 0 4px; } .swl { font-weight: 700; color: #FFFFFF; }
+.sw { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; flex: none; margin: 0; } .sw input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.sw .knob { width: 46px; height: 26px; border-radius: 13px; background: #5a2a26; position: relative; transition: background .15s; flex: none; }
+.sw .knob::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .15s; }
+.sw input:checked + .knob { background: #799B2C; } .sw input:checked + .knob::after { left: 23px; }
+.sw input:focus-visible + .knob { outline: 2px solid #A6CF45; outline-offset: 2px; }
+.sw .swt::after { content: 'Off'; font-weight: 700; font-size: 13px; color: #ff6b5e; } .sw input:checked ~ .swt::after { content: 'On'; color: #A6CF45; }
+.sw.dim { opacity: .45; }
+.wsub { display: grid; grid-template-columns: 86px 1fr; gap: 8px; align-items: center; margin: -2px 0 12px; } .wsub input[type=text] { margin-top: 0; padding: 9px 8px; font-size: 14px; }
+.why { margin: 4px 0 6px; } input.need, .why:placeholder-shown { border-color: #ff6b5e; }
+input:disabled { opacity: .5; }
+.offnote { margin-top: 10px; padding: 9px 11px; border-radius: 8px; background: #2a1c1a; border: 1px solid #5a2a26; color: #ffd9d4; font-size: 14px; }
 .frow .fpick { display: flex; gap: 10px; align-items: center; }
 .frow .fck { width: 22px; height: 22px; margin: 0; flex: none; }
 .frow .nrow { align-items: center; margin: 8px 0 0; }
@@ -194,14 +206,15 @@ var FI = (function () {
   /* ---- the table Power BI reads: one row per reading per well ---- */
   var TABLE_HEADERS = ['Reading ID', 'Reading date', 'Customer', 'Route', 'Location', 'Tank', 'Product', 'Tank gallons', 'Last gallons', 'Last reading date', 'Days between',
     'Tank filled since last', 'Tank gallons used', 'Tank actual QPD', 'Tank set QPD (between)', 'Tank set QPD (left)', 'Days to empty (set rate)', 'Days to empty (actual)', 'Rate flag',
-    'Well', 'Found at QPD', 'Left at QPD', 'Well gallons used', 'Entered by', 'Notes', 'Entered offline'];
+    'Well', 'Found at QPD', 'Left at QPD', 'Well gallons used', 'Entered by', 'Notes', 'Entered offline', 'Tank on', 'Tank off reason', 'Well on', 'Well comment'];
   function tableRows(ctx, prev, cur) {
     var b = between(prev, cur), r1 = function (v, d) { return isFinite(v) ? round(v, d === undefined ? 1 : d) : ''; };
     var byWell = {}; b.split.forEach(function (s) { byWell[nameKey(s.well)] = s.gallons; });
     return (cur.wells && cur.wells.length ? cur.wells : [{ well: '', found: '', left: '' }]).map(function (w) {
       return [cur.id || '', cur.at, ctx.customer, ctx.route || '', ctx.location, ctx.tank, ctx.product, r1(num(cur.gallons)), prev ? r1(num(prev.gallons)) : '', prev ? prev.at : '', r1(b.days, 2),
         prev ? (b.filled ? 'Yes' : 'No') : '', r1(b.usage), r1(b.actualQpd), prev ? r1(b.setQpdBetween) : '', r1(b.setQpdNow), r1(b.daysSet), r1(b.daysActual), b.flag,
-        w.well, r1(num(w.found)), r1(num(w.left)), r1(byWell[nameKey(w.well)]), cur.by || '', cur.note || '', cur.offline ? 'Yes' : 'No'];
+        w.well, r1(num(w.found)), r1(num(w.left)), r1(byWell[nameKey(w.well)]), cur.by || '', cur.note || '', cur.offline ? 'Yes' : 'No',
+        cur.tankOn === false ? 'No' : 'Yes', cur.tankOn === false ? cur.tankWhy || '' : '', w.well ? (w.on === false ? 'No' : 'Yes') : '', w.note || ''];
     });
   }
   function csvCell(v) { var s = text(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
@@ -313,7 +326,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
   /** Where a tank stands as of its last reading. */
   function status(tid) {
     var rs = readingsOf(tid), last = rs[rs.length - 1] || null, prev = rs[rs.length - 2] || null, links = linksOf(tid);
-    var out = { last: last, prev: prev, setQpd: FI.sumRates(links, 'rate'), b: null, daysSet: NaN, daysActual: NaN, emptySet: '', emptyActual: '', soon: NaN, flag: '' };
+    var out = { last: last, prev: prev, setQpd: FI.sumRates(links, 'rate'), b: null, daysSet: NaN, daysActual: NaN, emptySet: '', emptyActual: '', soon: NaN, flag: '', off: !!(tankOf(tid) || {}).off, offWells: links.filter(function (k) { return k.off; }) };
     if (!last) return out;
     out.b = FI.between(prev, last, ratioOf(custOfTank(tid)));
     out.daysSet = FI.daysToEmpty(last.gallons, out.setQpd);
@@ -327,6 +340,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
   }
   function chip(st) {
     if (!st.last) return '<span class="chip gray">No reading yet</span>';
+    if (st.off) return '<span class="chip gray">Tank off</span>';
     if (!isFinite(st.soon)) return '<span class="chip gray">No rate set</span>';
     var cls = st.soon < 7 ? 'red' : st.soon < 14 ? 'amber' : 'green';
     var label = st.soon <= 0 ? 'May be empty' : 'About ' + Math.max(1, Math.round(st.soon)) + (Math.round(st.soon) <= 1 ? ' day left' : ' days left');
@@ -340,7 +354,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     return '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>' +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<h1>' + esc(title) + '</h1>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>Test version t7' + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>Test version t8' + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     var body = '<div class="who">Signed in as <b>' + esc(S.user.name) + '</b>' + (S.user.canAdd ? ' (account manager)' : '') + '</div>' +
@@ -406,6 +420,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     var use = '';
     if (!b.first && !b.filled && isFinite(b.usage)) use = '<div class="ds line">Used <b>' + n1(b.usage) + ' gal</b> in ' + n1(b.days, 1) + ' days = <b' + (b.flag ? ' class="hot"' : '') + '>' + n1(b.actualQpd) + ' qt/day</b> actual, against ' + n1(b.setQpdBetween) + ' set.</div>';
     var flag = b.flag ? checkNote(b) : '';
+    if (st.off) flag += '<div class="offnote"><b>Tank is OFF.</b> ' + esc(t.offWhy || '') + '</div>';
+    else if (st.offWells.length) flag += '<div class="offnote">' + st.offWells.map(function (k) { return '<b>' + esc(k.well) + ' is off.</b> ' + esc(k.why || ''); }).join('<br>') + '</div>';
     return '<div class="card"><div class="lbl">Last reading</div><div class="big">' + n1(FI.num(st.last.gallons)) + ' gal</div><div class="ds">' + dTime(st.last.at) + ' (' + ago(st.last.at) + ') by ' + esc(st.last.by) + '</div>' +
       '<div class="lbl sp">Days until empty, from that reading</div>' + rows + use + flag + '</div>';
   }
@@ -415,19 +431,23 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     var form = '<div class="card form"><div class="ttl">New reading</div>' +
       '<label>Tank volume now (gallons)<input id="gal" type="text" inputmode="decimal" autocomplete="off" placeholder="read it off the marks"></label>' +
       '<label>Reading taken<input id="at" type="datetime-local" value="' + localInput(new Date()) + '"></label>' +
+      '<div class="swrow"><label class="sw"><input type="checkbox" id="tankon"' + (t.off ? '' : ' checked') + '><span class="knob"></span><span class="swt"></span></label><span class="swl">Whole tank</span></div>' +
+      '<input id="tankwhy" class="why" type="text" autocomplete="off" placeholder="Why is the tank off? (required)" value="' + esc(t.off ? t.offWhy || '' : '') + '">' +
       '<div class="lbl sp">Rates, quarts per day</div><div class="wells"><div class="wrow head"><span>Well</span><span>Found at</span><span>Left at</span></div>' +
       wells.map(function (w, i) {
         return '<div class="wrow"><span class="wn">' + esc(w.well) + '</span><input class="found" data-i="' + i + '" type="text" inputmode="decimal" value="' + esc(n1(FI.num(w.rate), 2).replace(/,/g, '')) + '">' +
-          '<input class="left" data-i="' + i + '" type="text" inputmode="decimal" placeholder="same"></div>';
+          '<input class="left" data-i="' + i + '" type="text" inputmode="decimal" placeholder="same"></div>' +
+          '<div class="wsub"><label class="sw"><input type="checkbox" class="won" data-i="' + i + '"' + (w.off ? '' : ' checked') + '><span class="knob"></span><span class="swt"></span></label>' +
+          '<input class="wnote" data-i="' + i + '" type="text" autocomplete="off" placeholder="comment (optional)" value="' + esc(w.off ? w.why || '' : '') + '"></div>';
       }).join('') + '<div class="wrow total"><span class="wn">Tank total</span><span id="tf" class="tot"></span><span id="tl" class="tot"></span></div></div>' +
-      '<div class="ds">Enter each well\'s rate. The tank total adds them up. Leave "Left at" blank when you did not change the rate.</div>' +
-      '<label>Notes<textarea id="note" rows="2" placeholder="optional"></textarea></label>' +
+      '<div class="ds">Enter each well\'s rate. The tank total adds them up. Leave "Left at" blank when you did not change the rate. Switching a well off sets its left-at rate to 0 and asks why.</div>' +
+      '<label>Comments for the whole tank<textarea id="note" rows="2" placeholder="optional"></textarea></label>' +
       '<div id="preview"></div><div id="err" class="err"></div><button class="btn" data-act="save" data-tid="' + tid + '">Save reading</button></div>';
     var hist = '<div class="card"><div class="ttl">Readings</div>' + (rs.length ? rs.slice().reverse().slice(0, 8).map(function (r) {
       var i = rs.indexOf(r), b = FI.between(rs[i - 1] || null, r, ratioOf(custOfTank(tid)));
       return '<div class="hrow"><div><b>' + n1(FI.num(r.gallons)) + ' gal</b> · ' + dTime(r.at) + '</div><div class="ds">' +
         (b.first ? 'first reading' : b.filled ? 'tank was filled' : 'used ' + n1(b.usage) + ' gal, ' + n1(b.actualQpd) + ' qt/day') + ' · ' + esc(r.by) +
-        (r.sent ? '' : ' · <span class="wait">on this phone</span>') + (r.note ? '<br>' + esc(r.note) : '') + '</div></div>';
+        (r.sent ? '' : ' · <span class="wait">on this phone</span>') + (r.tankOn === false ? '<br><b>Tank off:</b> ' + esc(r.tankWhy || '') : '') + (r.wells || []).filter(function (w) { return w.note || w.on === false; }).map(function (w) { return '<br>' + esc(w.well) + (w.on === false ? ' <b>off</b>' : '') + (w.note ? ': ' + esc(w.note) : ''); }).join('') + (r.note ? '<br>' + esc(r.note) : '') + '</div></div>';
     }).join('') : '<div class="empty">No readings yet.</div>') + '</div>';
     var add = S.user.canAdd ? '<a class="btn light" href="#/addwell/' + tid + '">+ Add a well to this tank</a>' : '';
     return shell(tankName(t) + ' · ' + t.product, '/l/' + l.id, summaryCard(t, st) + form + hist + add, esc(l.name) + ' · ' + esc(customer(l.cid).name));
@@ -436,21 +456,40 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
   /* ---------- the reading form ---------- */
   function readForm(tid) {
     var wells = linksOf(tid), gal = FI.num(document.getElementById('gal').value), atVal = document.getElementById('at').value;
-    var at = atVal ? new Date(atVal) : new Date(NaN), bad = '';
+    var at = atVal ? new Date(atVal) : new Date(NaN), bad = '', hard = false;
+    var tankOn = document.getElementById('tankon').checked, tankWhy = FI.clean(document.getElementById('tankwhy').value);
+    if (!tankOn && !tankWhy) bad = 'Say why the tank is off.';
     var rows = wells.map(function (w, i) {
       var f = document.querySelector('.found[data-i="' + i + '"]').value, lf = document.querySelector('.left[data-i="' + i + '"]').value;
-      var found = FI.clean(f) === '' ? FI.num(w.rate) : FI.num(f), left = FI.clean(lf) === '' ? found : FI.num(lf);
-      if (!(found >= 0) || !(left >= 0)) bad = 'Check the rate for ' + w.well + '.';
-      return { well: w.well, found: found, left: left };
+      var on = tankOn && document.querySelector('.won[data-i="' + i + '"]').checked, note = FI.clean(document.querySelector('.wnote[data-i="' + i + '"]').value);
+      var found = FI.clean(f) === '' ? FI.num(w.rate) : FI.num(f), left = !on ? 0 : FI.clean(lf) === '' ? found : FI.num(lf);
+      if (!(found >= 0) || !(left >= 0)) { bad = bad || 'Check the rate for ' + w.well + '.'; hard = true; }
+      else if (!on && tankOn && !note) bad = bad || 'Say why ' + w.well + ' is off.';
+      else if (on && !(left > 0)) bad = bad || 'Enter the left-at rate for ' + w.well + ', or switch it off.';
+      return { well: w.well, found: found, left: left, on: on, note: note };
     });
-    return { gallons: gal, at: at, wells: rows, note: FI.clean(document.getElementById('note').value), bad: bad };
+    return { gallons: gal, at: at, wells: rows, note: FI.clean(document.getElementById('note').value), tankOn: tankOn, tankWhy: tankWhy, bad: bad, hard: hard };
+  }
+  /** Greys out what a switch turns off: an off well shows 0 for "left at" and its comment box asks why. */
+  function syncSwitches() {
+    var tk = document.getElementById('tankon'); if (!tk) return;
+    document.getElementById('tankwhy').style.display = tk.checked ? 'none' : '';
+    Array.prototype.forEach.call(document.querySelectorAll('.won'), function (c) {
+      var i = c.getAttribute('data-i'), on = tk.checked && c.checked, left = document.querySelector('.left[data-i="' + i + '"]'), note = document.querySelector('.wnote[data-i="' + i + '"]');
+      c.disabled = !tk.checked; c.parentNode.classList.toggle('dim', !tk.checked);
+      if (!on) { if (!left.disabled) left.setAttribute('data-keep', left.value); left.value = '0'; left.disabled = true; }
+      else if (left.disabled) { left.disabled = false; left.value = left.getAttribute('data-keep') || ''; if (left.value === '0') left.value = ''; }
+      note.placeholder = !tk.checked ? 'comment (optional)' : c.checked ? 'comment (optional)' : 'Why is it off? (required)';
+      note.classList.toggle('need', tk.checked && !c.checked && !FI.clean(note.value));
+    });
   }
   function preview(tid) {
     var box = document.getElementById('preview'); if (!box) return;
+    syncSwitches();
     var f = readForm(tid), rs = readingsOf(tid), last = rs[rs.length - 1] || null;
-    document.getElementById('tf').textContent = f.bad ? '\u2014' : n1(FI.sumRates(f.wells, 'found'), 2);
-    document.getElementById('tl').textContent = f.bad ? '\u2014' : n1(FI.sumRates(f.wells, 'left'), 2);
-    if (!(f.gallons >= 0) || isNaN(f.at) || f.bad) { box.innerHTML = ''; return; }
+    document.getElementById('tf').textContent = f.hard ? '\u2014' : n1(FI.sumRates(f.wells, 'found'), 2);
+    document.getElementById('tl').textContent = f.hard ? '\u2014' : n1(FI.sumRates(f.wells, 'left'), 2);
+    if (!(f.gallons >= 0) || isNaN(f.at) || f.hard) { box.innerHTML = ''; return; }
     var cur = { at: f.at.toISOString(), gallons: f.gallons, wells: f.wells }, b = FI.between(last, cur, ratioOf(custOfTank(tid))), h = '<div class="pv"><div class="lbl">With this reading</div>';
     if (b.first) h += '<div>First reading for this tank. Usage starts counting from here.</div>';
     else if (b.filled) h += '<div><b>Tank was filled</b> (higher than the last reading of ' + n1(FI.num(last.gallons)) + ' gal). Usage starts counting fresh from here.</div>';
@@ -472,8 +511,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     else if (last && f.at.getTime() <= new Date(last.at).getTime()) msg = 'This tank already has a reading at ' + dTime(last.at) + '. The new one has to be later.';
     else if (f.bad) msg = f.bad;
     if (msg) { err.textContent = msg; return; }
-    S.readings.push({ id: id('R'), tid: tid, at: f.at.toISOString(), gallons: f.gallons, by: S.user.name, note: f.note, wells: f.wells, offline: !navigator.onLine, sent: false });
-    f.wells.forEach(function (w) { S.links.forEach(function (k) { if (k.tid === tid && FI.nameKey(k.well) === FI.nameKey(w.well)) k.rate = w.left; }); });
+    S.readings.push({ id: id('R'), tid: tid, at: f.at.toISOString(), gallons: f.gallons, by: S.user.name, note: f.note, tankOn: f.tankOn, tankWhy: f.tankOn ? '' : f.tankWhy, wells: f.wells, offline: !navigator.onLine, sent: false });
+    f.wells.forEach(function (w) { S.links.forEach(function (k) { if (k.tid === tid && FI.nameKey(k.well) === FI.nameKey(w.well)) { k.rate = w.left; k.off = !w.on; k.why = w.on ? '' : (w.note || f.tankWhy); } }); });
+    var tk = tankOf(tid); tk.off = !f.tankOn; tk.offWhy = f.tankOn ? '' : f.tankWhy;
     if (save()) { toast('Saved on this phone.'); render(); window.scrollTo(0, 0); }
   }
 
