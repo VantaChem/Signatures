@@ -10,7 +10,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t11)
+  NoisiV - Chemical Field Inventory, TEST version (t12)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -361,7 +361,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     return '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>' +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<h1>' + esc(title) + '</h1>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>Test version t11' + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>Test version t12' + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     var body = '<div class="who">Signed in as <b>' + esc(S.user.name) + '</b>' + (S.user.canAdd ? ' (account manager)' : '') + '</div>' +
@@ -515,10 +515,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
   var okKey = '';
   /** Things about a reading that are worth a second look (typing slips). Only ever asked about, never refused. */
   function looksOdd(tid, f, last) {
-    var out = [], t = tankOf(tid) || {}, size = FI.num(t.size), prevGal = last ? FI.num(last.gallons) : NaN;
+    var out = [], t = tankOf(tid) || {}, size = FI.num(t.size);
     if (size > 0 && f.gallons > size) out.push(n1(f.gallons) + ' gal is more than this tank holds (' + n1(size, 0) + ' gal).');
     if (f.gallons === 0) out.push('The tank volume is 0 gal (empty).');
-    if (last && f.gallons > prevGal + FI.FILL_TOLERANCE_GAL) out.push('The volume went up from ' + n1(prevGal) + ' to ' + n1(f.gallons) + ' gal. That is right if the tank was filled.');
+    // a volume that went UP is a fill - never asked about (Mark, 12/5)
     var b = last ? FI.between(last, { at: f.at.toISOString(), gallons: f.gallons, wells: f.wells }, ratioOf(custOfTank(tid))) : null;
     if (b && b.flag && isFinite(b.actualQpd)) out.push('Actual use works out to ' + n1(b.actualQpd) + ' qt/day, but the rates were set to ' + n1(b.setQpdBetween) + '.');
     var was = {}; linksOf(tid).forEach(function (k) { was[FI.nameKey(k.well)] = FI.num(k.rate); });
