@@ -10,7 +10,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t10)
+  NoisiV - Chemical Field Inventory, TEST version (t11)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -67,6 +67,8 @@
   .split { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 13.5px; }
   .warn { background: #3D2A05; border: 1px solid #6B4A0C; color: #FFD98A; border-radius: 9px; padding: 9px 11px; margin-top: 10px; font-size: 14px; }
   .warn a { color: #FFFFFF; font-weight: 700; }
+  .ask { background: #3D2A05; border: 1px solid #6B4A0C; color: #FFD98A; border-radius: 9px; padding: 10px 12px; font-size: 14px; text-align: left; }
+  .ask b { color: #FFFFFF; font-size: 15px; } .ask ul { margin: 6px 0 10px 18px; padding: 0; } .ask .ds { margin-top: 8px; }
   .check { margin: 10px 0 0; font-weight: 600; color: #FFE2A8; } .check input { width: 20px; height: 20px; vertical-align: -4px; margin-right: 8px; }
   .err { color: #FF9B93; font-weight: 700; font-size: 14.5px; margin: 0 0 10px; min-height: 0; }
   .hrow { border-top: 1px solid #262C22; padding: 9px 0 4px; } .hrow:first-of-type { border-top: 0; }
@@ -262,7 +264,7 @@ function fiSampleData(nowMs) {
   return {
     v: 1, seededAt: new Date(nowMs).toISOString(),
     user: { name: 'Test User', email: 'test.user@example.com', canAdd: true },
-    customers: [{ id: 'C1', name: 'TEST Customer A (made up)', warnPct: 25, lowDays: 14, lowGal: 50 }, { id: 'C2', name: 'TEST Customer B (made up)', warnPct: 15, lowDays: 10, lowGal: 40 }],
+    customers: [{ id: 'C1', name: 'TEST Customer A (made up)', warnPct: 25, lowDays: 14, lowGal: 50, staleDays: 10 }, { id: 'C2', name: 'TEST Customer B (made up)', warnPct: 15, lowDays: 10, lowGal: 40, staleDays: 7 }],
     locations: L, tanks: T, links: K, readings: R, adds: [],
     wellNames: { C1: ['Demo 6-24H', 'Demo 6-25H', 'Demo 6-26H', 'Demo 6-27H', 'Demo 6-28H', 'Demo Miller 1-12H', 'Demo Miller 1-13H'].concat(nb), C2: ['Demo Ranch 2-8H', 'Demo Ranch 2-9H', 'Demo Ranch 2-10H', 'Demo Ranch 2-11H'] },
     products: ['VC-CIW133W', 'VC-CIW239', 'VC-DFO661', 'VC-EBO325', 'VC-HSW460', 'VC-PCO733', 'VC-PSO700X', 'VC-SCW193', 'VC-SFW621', 'VC-WAW075', 'VC-WSI3730']
@@ -318,9 +320,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
   }
   function inRoute(cid, key) { return locationsOf(cid).filter(function (l) { return FI.nameKey(routeOf(l)) === key; }); }
   function worstChip(ls) {
-    var worst = null, flag = false, any = false;
-    ls.forEach(function (l) { tanksOf(l.id).forEach(function (t) { var st = status(t.id); if (st.last) any = true; if (st.flag) flag = true; if (isFinite(st.soon) && (!worst || st.soon < worst.soon)) worst = st; }); });
-    return worst ? chip({ last: 1, soon: worst.soon, flag: flag ? 'x' : '' }) : '<span class="chip gray">' + (any ? 'No rate set' : 'No reading yet') + '</span>';
+    var worst = null, flag = false, any = false, stale = 0;
+    ls.forEach(function (l) { tanksOf(l.id).forEach(function (t) { var st = status(t.id); if (st.last) any = true; if (st.flag) flag = true; if (st.stale > stale) stale = st.stale; if (isFinite(st.soon) && (!worst || st.soon < worst.soon)) worst = st; }); });
+    return worst ? chip({ last: 1, soon: worst.soon, flag: flag ? 'x' : '', stale: stale }) : '<span class="chip gray">' + (any ? 'No rate set' : 'No reading yet') + '</span>';
   }
   function waiting() { return S.readings.filter(function (r) { return !r.sent; }).length + S.adds.filter(function (a) { return !a.sent; }).length; }
 
@@ -329,6 +331,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     var rs = readingsOf(tid), last = rs[rs.length - 1] || null, prev = rs[rs.length - 2] || null, links = linksOf(tid);
     var out = { last: last, prev: prev, setQpd: FI.sumRates(links, 'rate'), b: null, daysSet: NaN, daysActual: NaN, emptySet: '', emptyActual: '', soon: NaN, flag: '', off: !!(tankOf(tid) || {}).off, offWells: links.filter(function (k) { return k.off; }) };
     if (!last) return out;
+    var c0 = custOfTank(tid), sd = c0 ? FI.num(c0.staleDays) : NaN, age = FI.daysBetween(last.at, new Date().toISOString());
+    if (!(sd >= 0)) sd = 14;                                           // the customer's own "not read in" days; blank = 14, 0 = off
+    out.stale = sd > 0 && age > sd ? Math.floor(age) : 0;
     out.b = FI.between(prev, last, ratioOf(custOfTank(tid)));
     out.daysSet = FI.daysToEmpty(last.gallons, out.setQpd);
     out.daysActual = out.b.daysActual;
@@ -341,12 +346,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
   }
   function chip(st) {
     if (!st.last) return '<span class="chip gray">No reading yet</span>';
-    if (st.off) return '<span class="chip gray">Tank off</span>';
-    if (!isFinite(st.soon)) return '<span class="chip gray">No rate set</span>';
+    if (st.off) return '<span class="chip gray">Tank off</span>' + staleChip(st);
+    if (!isFinite(st.soon)) return '<span class="chip gray">No rate set</span>' + staleChip(st);
     var cls = st.soon < 7 ? 'red' : st.soon < 14 ? 'amber' : 'green';
     var label = st.soon <= 0 ? 'May be empty' : 'About ' + Math.max(1, Math.round(st.soon)) + (Math.round(st.soon) <= 1 ? ' day left' : ' days left');
-    return '<span class="chip ' + cls + '">' + label + '</span>' + (st.flag ? ' <span class="chip amber">Check rate</span>' : '');
+    return '<span class="chip ' + cls + '">' + label + '</span>' + (st.flag ? ' <span class="chip amber">Check rate</span>' : '') + staleChip(st);
   }
+  function staleChip(st) { return st.stale ? ' <span class="chip amber">Not read in ' + st.stale + ' days</span>' : ''; }
 
   /* ---------- screens ---------- */
   function netLine() { return navigator.onLine ? '<span class="dot on"></span>Service' : '<span class="dot off"></span>No service \u2013 still works'; }
@@ -355,7 +361,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     return '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>' +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<h1>' + esc(title) + '</h1>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>Test version t10' + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>Test version t11' + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     var body = '<div class="who">Signed in as <b>' + esc(S.user.name) + '</b>' + (S.user.canAdd ? ' (account manager)' : '') + '</div>' +
@@ -506,6 +512,22 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
       '<div><div class="lbl">By actual usage</div><div class="big">' + (isFinite(b.daysActual) ? n1(b.daysActual, 0) + ' days' : '—') + '</div></div></div></div>';
     box.innerHTML = h;
   }
+  var okKey = '';
+  /** Things about a reading that are worth a second look (typing slips). Only ever asked about, never refused. */
+  function looksOdd(tid, f, last) {
+    var out = [], t = tankOf(tid) || {}, size = FI.num(t.size), prevGal = last ? FI.num(last.gallons) : NaN;
+    if (size > 0 && f.gallons > size) out.push(n1(f.gallons) + ' gal is more than this tank holds (' + n1(size, 0) + ' gal).');
+    if (f.gallons === 0) out.push('The tank volume is 0 gal (empty).');
+    if (last && f.gallons > prevGal + FI.FILL_TOLERANCE_GAL) out.push('The volume went up from ' + n1(prevGal) + ' to ' + n1(f.gallons) + ' gal. That is right if the tank was filled.');
+    var b = last ? FI.between(last, { at: f.at.toISOString(), gallons: f.gallons, wells: f.wells }, ratioOf(custOfTank(tid))) : null;
+    if (b && b.flag && isFinite(b.actualQpd)) out.push('Actual use works out to ' + n1(b.actualQpd) + ' qt/day, but the rates were set to ' + n1(b.setQpdBetween) + '.');
+    var was = {}; linksOf(tid).forEach(function (k) { was[FI.nameKey(k.well)] = FI.num(k.rate); });
+    f.wells.forEach(function (w) {
+      var p = was[FI.nameKey(w.well)], l = FI.num(w.left);
+      if (p > 0 && l > 0 && (l >= p * 4 || l <= p / 4)) out.push(w.well + ': left at ' + n1(l, 2) + ' qt/day. It was ' + n1(p, 2) + '.');
+    });
+    return out;
+  }
   function saveReading(tid) {
     var f = readForm(tid), rs = readingsOf(tid), last = rs[rs.length - 1] || null, err = document.getElementById('err'), now = Date.now();
     var msg = '';
@@ -515,6 +537,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     else if (last && f.at.getTime() <= new Date(last.at).getTime()) msg = 'This tank already has a reading at ' + dTime(last.at) + '. The new one has to be later.';
     else if (f.bad) msg = f.bad;
     if (msg) { err.textContent = msg; return; }
+    // "Does this look correct?" - never blocks: the person can fix the entry or save it as it is
+    var odd = looksOdd(tid, f, last), key = JSON.stringify([tid, f.gallons, f.at.getTime(), f.wells.map(function (w) { return [w.well, w.found, w.left, w.on]; })]);
+    if (odd.length && okKey !== key) {
+      err.innerHTML = '<div class="ask"><b>Does this look correct?</b><ul>' + odd.map(function (o) { return '<li>' + esc(o) + '</li>'; }).join('') + '</ul>' +
+        '<button class="btn small" type="button" data-act="saveok" data-tid="' + esc(tid) + '" data-key="' + esc(key) + '">Yes, save it</button>' +
+        '<div class="ds">Or fix it above and press Save reading again.</div></div>';
+      return;
+    }
+    okKey = '';
     S.readings.push({ id: id('R'), tid: tid, at: f.at.toISOString(), gallons: f.gallons, by: S.user.name, note: f.note, tankOn: f.tankOn, tankWhy: f.tankOn ? '' : f.tankWhy, wells: f.wells, offline: !navigator.onLine, sent: false });
     f.wells.forEach(function (w) { S.links.forEach(function (k) { if (k.tid === tid && FI.nameKey(k.well) === FI.nameKey(w.well)) { k.rate = w.left; k.off = !w.on; k.why = w.on ? '' : (w.note || f.tankWhy); } }); });
     var tk = tankOf(tid); tk.off = !f.tankOn; tk.offWhy = f.tankOn ? '' : f.tankWhy;
@@ -720,6 +751,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     var b = e.target.closest ? e.target.closest('[data-act]') : null; if (!b) return;
     var act = b.getAttribute('data-act'); e.preventDefault();
     if (act === 'save') saveReading(b.getAttribute('data-tid'));
+    if (act === 'saveok') { okKey = b.getAttribute('data-key'); saveReading(b.getAttribute('data-tid')); }
     else if (act === 'morewell') b.parentNode.querySelector('.newwells').insertAdjacentHTML('beforeend', wellRow());
     else if (act === 'moretank') { var n = document.querySelectorAll('.tankblock').length + 1; document.getElementById('tanks').insertAdjacentHTML('beforeend', tankBlock(n)); }
     else if (act === 'addloc') addLocation(b.getAttribute('data-cid'));
