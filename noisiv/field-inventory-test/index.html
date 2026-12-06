@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t15)
+  NoisiV - Chemical Field Inventory, TEST version (t16)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -433,7 +433,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version t15' : 'Test version t15') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version t16' : 'Test version t16') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -483,9 +483,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     var c = customer(cid); if (!c || !canManage(c)) return home();
     var ls = allLocationsOf(cid), off = 0;
     var body = '<div class="card"><div class="ds">Switch a tank to Inactive when the well is lost or the tank is pulled. Its readings are kept, and it stops showing in the lists and the fill planner. Switch it back to Active any time.' + (LIVE ? ' This needs service.' : '') + '</div></div>' +
+      '<input class="search" id="mq" type="search" placeholder="Find a location, well or product" autocomplete="off"><div id="mnone" class="empty" style="display:none">Nothing matches.</div>' +
       ls.map(function (l) {
         var ts = allTanksOf(l.id); if (!ts.length) return '';
-        return '<div class="card"><div class="nm">' + esc(l.name) + '</div>' + ts.map(function (t) {
+        var key = FI.nameKey(l.name + ' ' + routeOf(l) + ' ' + ts.map(function (t) { return t.product + ' ' + linksOf(t.id).map(function (w) { return w.well; }).join(' '); }).join(' '));
+        return '<div class="card mcard" data-k="' + esc(key) + '"><div class="nm">' + esc(l.name) + '</div>' + ts.map(function (t) {
           if (t.inactive) off++;
           return '<div class="mrow"><span class="wn">' + tankName(t) + ' <span class="prod">' + esc(t.product) + '</span>' + (t.batch ? ' · batch' : '') + '</span>' +
             '<label class="sw ai"><input type="checkbox" class="tact" data-tid="' + esc(t.id) + '"' + (t.inactive ? '' : ' checked') + '><span class="knob"></span><span class="swt"></span></label></div>';
@@ -890,6 +892,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     if (r.name === 't') preview(r.arg);
     else if (r.name === 'fill' && (el.id === 'fd' || el.id === 'fg')) fillList.last = fillList(r.arg);
     else if (r.name === 'add' && el.id === 'locname') dupCheck(r.arg);
+    else if (el.id === 'mq') { var k = FI.nameKey(el.value), hit = 0; Array.prototype.forEach.call(document.querySelectorAll('.mcard'), function (c) { var on = !k || c.getAttribute('data-k').indexOf(k) >= 0; c.style.display = on ? '' : 'none'; if (on) hit++; }); document.getElementById('mnone').style.display = hit ? 'none' : ''; }
     else if (el.id === 'q') document.getElementById('results').innerHTML = searchResults(el.value), document.getElementById('custs').style.display = FI.nameKey(el.value).length >= 2 ? 'none' : '';
   });
   window.addEventListener('hashchange', function () { render(); window.scrollTo(0, 0); });
