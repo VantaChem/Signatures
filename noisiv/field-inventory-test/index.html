@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t14)
+  NoisiV - Chemical Field Inventory, TEST version (t15)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -57,7 +57,7 @@
   .search { margin: 0 0 12px; }
   .wells { margin-top: 6px; }
   .wrow { display: grid; grid-template-columns: 1fr 84px 84px; gap: 8px; align-items: center; margin-bottom: 8px; }
-  .wblock { border: 1px solid #2F3A22; border-radius: 10px; background: #12160F; padding: 10px 10px 4px; margin: 0 0 10px; }
+  .wblock { border-top: 2px solid #3A4A1E; padding: 12px 0 6px; }                 /* a line between wells; no side padding so the well name keeps its room */
   .h1row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; } .h1row h1 { flex: 1; min-width: 0; }
   .back.tool { margin-top: 10px; font-size: 13px; padding: 6px 12px; white-space: nowrap; flex: none; color: #A6CF45; border-color: #3A4A1E; }
   .mrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid #2B3326; padding: 6px 0; } .mrow .wn { font-weight: 600; color: #FFFFFF; }
@@ -433,7 +433,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version t14' : 'Test version t14') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version t15' : 'Test version t15') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
