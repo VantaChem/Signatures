@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, version (r3)
+  NoisiV - Chemical Field Inventory, version (r4)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -424,7 +424,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<h1>' + esc(title) + '</h1>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version r3' : 'Test version r3') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version r4' : 'Test version r4') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -479,7 +479,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     var body = ts.map(function (t) {
       var st = status(t.id), wells = linksOf(t.id);
       return '<a class="card link" href="#/t/' + t.id + '"><div class="nm">' + tankName(t) + ' <span class="prod">' + esc(t.product) + '</span></div>' +
-        '<div class="ds">' + wells.length + ' well' + (wells.length === 1 ? '' : 's') + ' · set at ' + n1(st.setQpd) + ' qt/day' +
+        '<div class="ds">' + (t.batch ? 'Batch tank' : wells.length + ' well' + (wells.length === 1 ? '' : 's') + ' · set at ' + n1(st.setQpd) + ' qt/day') +
         (st.last ? ' · ' + n1(FI.num(st.last.gallons)) + ' gal on ' + dDate(st.last.at) : '') + '</div><div>' + chip(st) + '</div></a>';
     }).join('') + (S.user.canAdd ? '<a class="btn light" href="#/addtank/' + lid + '">+ Add a tank</a>' +
       '<div class="card form"><label>Route (leave blank for none)<input id="routeedit" type="text" list="routes" autocomplete="off" value="' + esc(routeOf(l)) + '"></label>' + routeList(l.cid) + '<button class="btn light small" data-act="setroute" data-lid="' + lid + '">Save route</button></div>' : '');
@@ -512,8 +512,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     var form = '<div class="card form"><div class="ttl">New reading</div>' +
       '<label>Tank volume now (gallons)<input id="gal" type="text" inputmode="decimal" autocomplete="off" placeholder="read it off the marks"></label>' +
       '<label>Reading taken<input id="at" type="datetime-local" value="' + localInput(new Date()) + '"></label>' +
-      '<div class="swrow"><label class="sw"><input type="checkbox" id="tankon"' + (t.off ? '' : ' checked') + '><span class="knob"></span><span class="swt"></span></label><span class="swl">Whole tank</span></div>' +
-      '<textarea id="tankwhy" class="why grow" rows="1" autocomplete="off" placeholder="Why is the tank off? (required)">' + esc(t.off ? t.offWhy || '' : '') + '</textarea>' +
+      (t.batch ? '' : '<div class="swrow"><label class="sw"><input type="checkbox" id="tankon"' + (t.off ? '' : ' checked') + '><span class="knob"></span><span class="swt"></span></label><span class="swl">Whole tank</span></div>' +
+      '<textarea id="tankwhy" class="why grow" rows="1" autocomplete="off" placeholder="Why is the tank off? (required)">' + esc(t.off ? t.offWhy || '' : '') + '</textarea>') +
       (t.batch ? '<div class="ds">Batch / consignment tank: chemical is pulled out by truck, so there are no rates to enter. Just read the volume.</div>' : '<div class="lbl sp">Rates, quarts per day</div><div class="wells"><div class="wrow head"><span>Well</span><span>Found at</span><span>Left at</span></div>' +
       wells.map(function (w, i) {
         return '<div class="wrow"><span class="wn">' + esc(w.well) + '</span><input class="found" data-i="' + i + '" type="text" inputmode="decimal" value="' + esc(n1(FI.num(w.rate), 2).replace(/,/g, '')) + '">' +
@@ -538,7 +538,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
   function readForm(tid) {
     var wells = linksOf(tid), gal = FI.num(document.getElementById('gal').value), atVal = document.getElementById('at').value;
     var at = atVal ? new Date(atVal) : new Date(NaN), bad = '', hard = false;
-    var tankOn = document.getElementById('tankon').checked, tankWhy = FI.clean(document.getElementById('tankwhy').value);
+    var onEl = document.getElementById('tankon'), whyEl = document.getElementById('tankwhy');                // a batch tank has no on/off switch
+    var tankOn = onEl ? onEl.checked : true, tankWhy = whyEl ? FI.clean(whyEl.value) : '';
     if (!tankOn && !tankWhy) bad = 'Say why the tank is off.';
     var rows = wells.map(function (w, i) {
       var f = document.querySelector('.found[data-i="' + i + '"]').value, lf = document.querySelector('.left[data-i="' + i + '"]').value;
