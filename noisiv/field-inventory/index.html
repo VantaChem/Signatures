@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, version (r17)
+  NoisiV - Chemical Field Inventory, version (r18)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -298,13 +298,15 @@ var FI_PDF = (function () {
   function esc(s) { return clean(s).replace(/([\\()])/g, '\\$1'); }
   function n(v) { return (Math.round(v * 100) / 100).toString(); }
 
-  function Page() { this.ops = []; }
+  function Page() { this.ops = []; this.fields = []; }
   Page.prototype = {
     text: function (s, x, y, size, o) { o = o || {}; s = o.max ? fit(s, size, o.bold, o.max) : clean(s); var w = width(s, size, o.bold);
       if (o.align === 'right') x -= w; else if (o.align === 'center') x -= w / 2;
       this.ops.push((o.color || '0.13 0.13 0.13') + ' rg BT /' + (o.bold ? 'F2' : 'F1') + ' ' + n(size) + ' Tf ' + n(x) + ' ' + n(y) + ' Td (' + esc(s) + ') Tj ET'); return w; },
     line: function (x1, y1, x2, y2, w, color) { this.ops.push((color || '0.55 0.55 0.55') + ' RG ' + n(w || 0.5) + ' w ' + n(x1) + ' ' + n(y1) + ' m ' + n(x2) + ' ' + n(y2) + ' l S'); },
     rect: function (x, y, w, h, fill, stroke, lw) { this.ops.push((fill ? fill + ' rg ' : '') + (stroke ? stroke + ' RG ' + n(lw || 0.5) + ' w ' : '') + n(x) + ' ' + n(y) + ' ' + n(w) + ' ' + n(h) + ' re ' + (fill && stroke ? 'B' : fill ? 'f' : 'S')); },
+    /** a box the person can type in when the PDF is opened (a form field) */
+    field: function (name, x, y, w, h, align, size) { this.fields.push({ name: name, x: x, y: y, w: w, h: h, q: align === 'left' ? 0 : align === 'right' ? 2 : 1, size: size || 10 }); },
     image: function (x, y, w, h) { this.ops.push('q ' + n(w) + ' 0 0 ' + n(h) + ' ' + n(x) + ' ' + n(y) + ' cm /Im1 Do Q'); }
   };
 
@@ -315,9 +317,11 @@ var FI_PDF = (function () {
     function bin(a) { parts.push(a); len += a.length; }
     function obj(id, body) { offs[id] = len; put(id + ' 0 obj\n' + body + '\nendobj\n'); }
     var jpg = null; if (logo && logo.b64) { var raw = atob(logo.b64); jpg = new Uint8Array(raw.length); for (var i = 0; i < raw.length; i++) jpg[i] = raw.charCodeAt(i); }
-    var first = 6, kids = pages.map(function (p, i) { return (first + i * 2) + ' 0 R'; }), total = first + pages.length * 2 - 1;
+    var first = 6, kids = pages.map(function (p, i) { return (first + i * 2) + ' 0 R'; }), fid = first + pages.length * 2, frefs = [];
+    pages.forEach(function (p) { p.fields.forEach(function (fl) { fl.id = fid++; frefs.push(fl.id + ' 0 R'); }); });
+    var total = fid - 1;
     put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
-    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(1, '<< /Type /Catalog /Pages 2 0 R' + (frefs.length ? ' /AcroForm << /Fields [' + frefs.join(' ') + '] /NeedAppearances true /DA (/Helv 10 Tf 0 g) /DR << /Font << /Helv 3 0 R >> >> >>' : '') + ' >>');
     obj(2, '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + pages.length + ' >>');
     obj(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
     obj(4, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
@@ -325,9 +329,12 @@ var FI_PDF = (function () {
     else obj(5, '<< >>');
     pages.forEach(function (p, i) {
       var c = p.ops.join('\n');
-      obj(first + i * 2, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>' + (jpg ? ' /XObject << /Im1 5 0 R >>' : '') + ' >> /Contents ' + (first + i * 2 + 1) + ' 0 R >>');
+      obj(first + i * 2, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>' + (jpg ? ' /XObject << /Im1 5 0 R >>' : '') + ' >> /Contents ' + (first + i * 2 + 1) + ' 0 R' + (p.fields.length ? ' /Annots [' + p.fields.map(function (fl) { return fl.id + ' 0 R'; }).join(' ') + ']' : '') + ' >>');
       obj(first + i * 2 + 1, '<< /Length ' + c.length + ' >>\nstream\n' + c + '\nendstream');
     });
+    pages.forEach(function (p, i) { p.fields.forEach(function (fl) {
+      obj(fl.id, '<< /Type /Annot /Subtype /Widget /FT /Tx /T (' + esc(fl.name) + ') /Rect [' + n(fl.x) + ' ' + n(fl.y) + ' ' + n(fl.x + fl.w) + ' ' + n(fl.y + fl.h) + '] /F 4 /Q ' + fl.q + ' /DA (/Helv ' + n(fl.size) + ' Tf 0 g) /P ' + (first + i * 2) + ' 0 R >>');
+    }); });
     var xref = len, x = 'xref\n0 ' + (total + 1) + '\n0000000000 65535 f \n';
     for (var k = 1; k <= total; k++) x += ('0000000000' + offs[k]).slice(-10) + ' 00000 n \n';
     put(x + 'trailer\n<< /Size ' + (total + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
@@ -343,6 +350,7 @@ var FI_PDF = (function () {
     var perFirst = 15, perNext = 22, chunks = [], i = 0;
     do { var take = chunks.length ? perNext : perFirst; chunks.push(rows.slice(i, i + take)); i += take; } while (i < rows.length);
     var sum = rows.reduce(function (t, r) { return t + (isFinite(r.deliver) ? r.deliver : 0); }, 0);
+    var rowNo = [0, 0];
     chunks.forEach(function (chunk, pi) {
       var p = new Page(), y; pages.push(p);
       if (pi === 0) {
@@ -377,7 +385,7 @@ var FI_PDF = (function () {
         var vals = [r.route, r.location, r.tank, r.product, isFinite(r.gallons) ? n(Math.round(r.gallons * 10) / 10) : '', isFinite(r.size) ? String(r.size) : '', isFinite(r.days) ? String(Math.max(0, Math.round(r.days))) : '', r.read, isFinite(r.deliver) ? String(r.deliver) : '', '', ''];
         var cx = M;
         cols.forEach(function (c, ci) {
-          if (ci > SUG) p.rect(cx + 6, y - RH + 8, c[1] - 12, RH - 6, '1 1 1', '0.35 0.35 0.35', 0.7);                        // blank boxes: what the account manager wants delivered, and what was really delivered
+          if (ci > SUG) { p.rect(cx + 6, y - RH + 8, c[1] - 12, RH - 6, '1 1 1', '0.35 0.35 0.35', 0.7); p.field((ci === SUG + 1 ? 'Requested ' : 'Delivered ') + (++rowNo[ci - SUG - 1]), cx + 7, y - RH + 9, c[1] - 14, RH - 8); }                        // blank boxes: what the account manager wants delivered, and what was really delivered
           else { var tx = c[2] === 'r' ? cx + c[1] - 5 : cx + 5; var fs = ci === 1 && width(vals[ci], 9.5) > c[1] - 9 ? 8.2 : 9.5; p.text(vals[ci], tx, y - 8, fs, { align: c[2] === 'r' ? 'right' : '', max: c[1] - 9, bold: ci === SUG }); }   // a long location name gets slightly smaller type before it is cut
           cx += c[1];
         });
@@ -387,11 +395,11 @@ var FI_PDF = (function () {
       if (pi === chunks.length - 1) {
         var tx2 = M; cols.slice(0, SUG).forEach(function (c) { tx2 += c[1]; });
         p.text('Total', tx2 - 5, y - 9, 10, { bold: true, align: 'right' }); p.text(Math.round(sum).toLocaleString('en-US'), tx2 + cols[SUG][1] - 5, y - 9, 10, { bold: true, align: 'right' });
-        var bx2 = tx2 + cols[SUG][1]; cols.slice(SUG + 1).forEach(function (c) { p.rect(bx2 + 6, y - RH + 8, c[1] - 12, RH - 6, '1 1 1', '0.35 0.35 0.35', 0.7); bx2 += c[1]; });
+        var bx2 = tx2 + cols[SUG][1]; cols.slice(SUG + 1).forEach(function (c, k) { p.rect(bx2 + 6, y - RH + 8, c[1] - 12, RH - 6, '1 1 1', '0.35 0.35 0.35', 0.7); p.field(k ? 'Delivered total' : 'Requested total', bx2 + 7, y - RH + 9, c[1] - 14, RH - 8); bx2 += c[1]; });
         y -= RH + 22;
         if (y < M + 40) y = M + 40;
-        [['Account manager', 110], ['Delivered by', 110], ['Date delivered', 70], ['Signature', 100]].reduce(function (sx, f) { p.text(f[0], sx, y, 9, { color: '0.4 0.4 0.4' }); var lx = sx + width(f[0], 9) + 6; p.line(lx, y - 2, lx + f[1], y - 2, 0.7, '0.35 0.35 0.35'); return lx + f[1] + 22; }, M);
-        p.text('Notes', M, y - 24, 9, { color: '0.4 0.4 0.4' }); p.line(M + 34, y - 26, PW - M, y - 26, 0.7, '0.35 0.35 0.35');
+        [['Account manager', 110], ['Delivered by', 110], ['Date delivered', 70], ['Signature', 100]].reduce(function (sx, f) { p.text(f[0], sx, y, 9, { color: '0.4 0.4 0.4' }); var lx = sx + width(f[0], 9) + 6; p.line(lx, y - 2, lx + f[1], y - 2, 0.7, '0.35 0.35 0.35'); if (f[0] !== 'Signature') p.field(f[0], lx, y - 1, f[1], 14, 'left'); return lx + f[1] + 22; }, M);
+        p.text('Notes', M, y - 24, 9, { color: '0.4 0.4 0.4' }); p.line(M + 34, y - 26, PW - M, y - 26, 0.7, '0.35 0.35 0.35'); p.field('Notes', M + 34, y - 25, PW - M - M - 34, 14, 'left');
       }
       p.text('VantaChem - Oilfield Chemical Solutions - Chemical Field Inventory', M, M - 14, 8, { color: '0.5 0.5 0.5' });
       p.text('Page ' + (pi + 1) + ' of ' + chunks.length, PW - M, M - 14, 8, { align: 'right', color: '0.5 0.5 0.5' });
@@ -588,7 +596,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version r17' : 'Test version r17') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version r18' : 'Test version r18') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -1070,8 +1078,7 @@ var FI_PDF = (function () {
       '<div class="ds">The numbers come from the master file. Change them here for this look only. A tank shows when it meets either one.</div></div>' +
       '<div id="fills"></div>' +
       '<button class="btn" type="button" data-act="fillpdf" data-cid="' + esc(cid) + '">Download the fill sheet (PDF)</button>' +
-      '<button class="btn light" type="button" data-act="fillcsv" data-cid="' + esc(cid) + '">Download as a spreadsheet</button>' +
-      '<div class="ds line">' + (LIVE ? 'The fill sheet downloads to this device. It has blank boxes beside each tank for what the account manager wants delivered and what was really delivered.' : 'In this test the fill sheet downloads to this device. Emailing it, sending it to the person delivering, and turning it into a field ticket come when sign-in is connected.') + '</div>';
+      '<div class="ds line">' + (LIVE ? 'The fill sheet downloads to this device. Open it and type in the boxes beside each tank: what the account manager wants delivered, and what was really delivered. It can also be printed and filled in by hand.' : 'In this test the fill sheet downloads to this device. Emailing it, sending it to the person delivering, and turning it into a field ticket come when sign-in is connected.') + '</div>';
     return shell('Fill planner', '/c/' + cid, body, c.name);
   }
   function fillList(cid) {
