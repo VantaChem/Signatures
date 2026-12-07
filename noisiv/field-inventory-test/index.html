@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t25)
+  NoisiV - Chemical Field Inventory, TEST version (t26)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -338,7 +338,7 @@ var FI_PDF = (function () {
   /** The fill sheet. info: { customer, by, email, requested, shown }, rows: [{ route, location, tank, product, gallons, size, days, read, deliver }] */
   function fillSheet(info, rows, logo) {
     var PW = 792, PH = 612, M = 36, RH = 20, pages = [];
-    var cols = [['Route', 42, 'l'], ['Location', 222, 'l'], ['Tank', 44, 'l'], ['Product', 70, 'l'], ['In tank (gal)', 56, 'r'], ['Tank size', 48, 'r'], ['Days left', 46, 'r'], ['Last read', 50, 'l'], ['To deliver (gal)', 68, 'r'], ['Delivered (gal)', 74, 'c']];
+    var cols = [['Route', 36, 'l'], ['Location', 212, 'l'], ['Tank', 40, 'l'], ['Product', 58, 'l'], ['In tank|(gal)', 46, 'r'], ['Tank|size', 42, 'r'], ['Days|left', 40, 'r'], ['Last|read', 46, 'l'], ['Suggested|delivery (gal)', 68, 'r'], ['Requested|(gal)', 66, 'c'], ['Delivered|(gal)', 66, 'c']], HH = 28, SUG = 8;
     var totalW = cols.reduce(function (t, c) { return t + c[1]; }, 0), GREEN = '0.45 0.62 0.15', DARK = '0.2 0.2 0.2';
     var perFirst = 15, perNext = 22, chunks = [], i = 0;
     do { var take = chunks.length ? perNext : perFirst; chunks.push(rows.slice(i, i + take)); i += take; } while (i < rows.length);
@@ -358,7 +358,7 @@ var FI_PDF = (function () {
         y = PH - M - lh - 30;
         p.text('Customer', M, y, 9, { color: '0.4 0.4 0.4' }); p.text(info.customer, M + 56, y, 11, { bold: true, max: 240 });
         p.text('Tanks on this sheet', M + 320, y, 9, { color: '0.4 0.4 0.4' }); p.text(String(rows.length), M + 412, y, 11, { bold: true });
-        p.text('Total to deliver', M + 470, y, 9, { color: '0.4 0.4 0.4' }); p.text(Math.round(sum).toLocaleString('en-US') + ' gal', M + 545, y, 11, { bold: true });
+        p.text('Total suggested', M + 470, y, 9, { color: '0.4 0.4 0.4' }); p.text(Math.round(sum).toLocaleString('en-US') + ' gal', M + 548, y, 11, { bold: true });
         if (info.shown) p.text(info.shown, M, y - 15, 8.5, { color: '0.4 0.4 0.4', max: totalW });
         y -= 32;
       } else {
@@ -367,29 +367,30 @@ var FI_PDF = (function () {
         y = PH - M - 30;
       }
       // table header
-      p.rect(M, y - RH + 5, totalW, RH, '0.2 0.2 0.2');
+      p.rect(M, y - HH + 5, totalW, HH, '0.2 0.2 0.2');
       var x = M;
-      cols.forEach(function (c) { var tx = c[2] === 'r' ? x + c[1] - 5 : c[2] === 'c' ? x + c[1] / 2 : x + 5; p.text(c[0], tx, y - 8, 8.5, { bold: true, color: '1 1 1', align: c[2] === 'r' ? 'right' : c[2] === 'c' ? 'center' : '' }); x += c[1]; });
-      y -= RH;
+      cols.forEach(function (c) { var tx = c[2] === 'r' ? x + c[1] - 5 : c[2] === 'c' ? x + c[1] / 2 : x + 5, ls = c[0].split('|'), al = c[2] === 'r' ? 'right' : c[2] === 'c' ? 'center' : '';
+        ls.forEach(function (t, k) { p.text(t, tx, y - (ls.length === 1 ? 12 : 7 + k * 10), 8.5, { bold: true, color: '1 1 1', align: al }); }); x += c[1]; });
+      y -= HH;
       chunk.forEach(function (r, k) {
         if (k % 2) p.rect(M, y - RH + 5, totalW, RH, '0.95 0.96 0.93');
-        var vals = [r.route, r.location, r.tank, r.product, isFinite(r.gallons) ? n(Math.round(r.gallons * 10) / 10) : '', isFinite(r.size) ? String(r.size) : '', isFinite(r.days) ? String(Math.max(0, Math.round(r.days))) : '', r.read, isFinite(r.deliver) ? String(r.deliver) : '', ''];
+        var vals = [r.route, r.location, r.tank, r.product, isFinite(r.gallons) ? n(Math.round(r.gallons * 10) / 10) : '', isFinite(r.size) ? String(r.size) : '', isFinite(r.days) ? String(Math.max(0, Math.round(r.days))) : '', r.read, isFinite(r.deliver) ? String(r.deliver) : '', '', ''];
         var cx = M;
         cols.forEach(function (c, ci) {
-          if (ci === cols.length - 1) p.rect(cx + 6, y - RH + 8, c[1] - 12, RH - 6, '1 1 1', '0.35 0.35 0.35', 0.7);          // the blank box for what was really delivered
-          else { var tx = c[2] === 'r' ? cx + c[1] - 5 : cx + 5; p.text(vals[ci], tx, y - 8, 9.5, { align: c[2] === 'r' ? 'right' : '', max: c[1] - 9, bold: ci === 8 }); }
+          if (ci > SUG) p.rect(cx + 6, y - RH + 8, c[1] - 12, RH - 6, '1 1 1', '0.35 0.35 0.35', 0.7);                        // blank boxes: what the account manager wants delivered, and what was really delivered
+          else { var tx = c[2] === 'r' ? cx + c[1] - 5 : cx + 5; var fs = ci === 1 && width(vals[ci], 9.5) > c[1] - 9 ? 8.2 : 9.5; p.text(vals[ci], tx, y - 8, fs, { align: c[2] === 'r' ? 'right' : '', max: c[1] - 9, bold: ci === SUG }); }   // a long location name gets slightly smaller type before it is cut
           cx += c[1];
         });
         p.line(M, y - RH + 5, M + totalW, y - RH + 5, 0.4, '0.8 0.8 0.8');
         y -= RH;
       });
       if (pi === chunks.length - 1) {
-        var tx2 = M; cols.slice(0, 8).forEach(function (c) { tx2 += c[1]; });
-        p.text('Total', tx2 - 5, y - 9, 10, { bold: true, align: 'right' }); p.text(Math.round(sum).toLocaleString('en-US'), tx2 + cols[8][1] - 5, y - 9, 10, { bold: true, align: 'right' });
-        p.rect(tx2 + cols[8][1] + 6, y - RH + 8, cols[9][1] - 12, RH - 6, '1 1 1', '0.35 0.35 0.35', 0.7);
+        var tx2 = M; cols.slice(0, SUG).forEach(function (c) { tx2 += c[1]; });
+        p.text('Total', tx2 - 5, y - 9, 10, { bold: true, align: 'right' }); p.text(Math.round(sum).toLocaleString('en-US'), tx2 + cols[SUG][1] - 5, y - 9, 10, { bold: true, align: 'right' });
+        var bx2 = tx2 + cols[SUG][1]; cols.slice(SUG + 1).forEach(function (c) { p.rect(bx2 + 6, y - RH + 8, c[1] - 12, RH - 6, '1 1 1', '0.35 0.35 0.35', 0.7); bx2 += c[1]; });
         y -= RH + 22;
         if (y < M + 40) y = M + 40;
-        [['Delivered by', 190], ['Date delivered', 120], ['Signature', 210]].reduce(function (sx, f) { p.text(f[0], sx, y, 9, { color: '0.4 0.4 0.4' }); var lx = sx + width(f[0], 9) + 6; p.line(lx, y - 2, lx + f[1], y - 2, 0.7, '0.35 0.35 0.35'); return lx + f[1] + 22; }, M);
+        [['Account manager', 110], ['Delivered by', 110], ['Date delivered', 70], ['Signature', 100]].reduce(function (sx, f) { p.text(f[0], sx, y, 9, { color: '0.4 0.4 0.4' }); var lx = sx + width(f[0], 9) + 6; p.line(lx, y - 2, lx + f[1], y - 2, 0.7, '0.35 0.35 0.35'); return lx + f[1] + 22; }, M);
         p.text('Notes', M, y - 24, 9, { color: '0.4 0.4 0.4' }); p.line(M + 34, y - 26, PW - M, y - 26, 0.7, '0.35 0.35 0.35');
       }
       p.text('VantaChem - Oilfield Chemical Solutions - Chemical Field Inventory', M, M - 14, 8, { color: '0.5 0.5 0.5' });
@@ -587,7 +588,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version t25' : 'Test version t25') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version t26' : 'Test version t26') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -1070,7 +1071,7 @@ var FI_PDF = (function () {
       '<div id="fills"></div>' +
       '<button class="btn" type="button" data-act="fillpdf" data-cid="' + esc(cid) + '">Download the fill sheet (PDF)</button>' +
       '<button class="btn light" type="button" data-act="fillcsv" data-cid="' + esc(cid) + '">Download as a spreadsheet</button>' +
-      '<div class="ds line">' + (LIVE ? 'The fill sheet downloads to this device. It has a blank box beside each tank for what was really delivered.' : 'In this test the fill sheet downloads to this device. Emailing it, sending it to the person delivering, and turning it into a field ticket come when sign-in is connected.') + '</div>';
+      '<div class="ds line">' + (LIVE ? 'The fill sheet downloads to this device. It has blank boxes beside each tank for what the account manager wants delivered and what was really delivered.' : 'In this test the fill sheet downloads to this device. Emailing it, sending it to the person delivering, and turning it into a field ticket come when sign-in is connected.') + '</div>';
     return shell('Fill planner', '/c/' + cid, body, c.name);
   }
   function fillList(cid) {
@@ -1094,7 +1095,7 @@ var FI_PDF = (function () {
     });
     if (!out.length) { toast('Tick at least one tank.', true); return; }
     var fd = FI.num(document.getElementById('fd').value), fg = FI.num(document.getElementById('fg').value), now = new Date();
-    var shown = 'Tanks at or below ' + [fd > 0 ? fd + ' days until empty' : '', fg > 0 ? fg + ' gallons in the tank' : ''].filter(Boolean).join(' or ') + '. "To deliver" is the room left in the tank unless it was changed.';
+    var shown = 'Tanks at or below ' + [fd > 0 ? fd + ' days until empty' : '', fg > 0 ? fg + ' gallons in the tank' : ''].filter(Boolean).join(' or ') + '. "Suggested delivery" is the room left in the tank unless it was changed.';
     var pdf = FI_PDF.fillSheet({ customer: c.name, by: S.user.name || '', email: S.user.email || '', requested: dTime(now.toISOString()), shown: fd > 0 || fg > 0 ? shown : '' }, out, typeof FI_LOGO === 'undefined' ? null : FI_LOGO);
     var day = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
     var blob = new Blob([pdf], { type: 'application/pdf' }), a = document.createElement('a');
@@ -1102,11 +1103,11 @@ var FI_PDF = (function () {
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
   }
   function fillCsv(cid) {
-    var c = customer(cid), rows = fillList.last || [], out = [['Customer', 'Route', 'Location', 'Tank', 'Product', 'Gallons in tank', 'Tank size', 'Days until empty', 'Gallons to deliver', 'Last reading']];
+    var c = customer(cid), rows = fillList.last || [], out = [['Customer', 'Route', 'Location', 'Tank', 'Product', 'Gallons in tank', 'Tank size', 'Days until empty', 'Suggested delivery (gal)', 'Requested (gal)', 'Delivered (gal)', 'Last reading']];
     Array.prototype.forEach.call(document.querySelectorAll('.frow'), function (el) {
       if (!el.querySelector('.fck').checked) return;
       var r = rows.filter(function (x) { return x.tid === el.getAttribute('data-tid'); })[0]; if (!r) return;
-      out.push([c.name, r.route, r.location, r.tank, r.product, FI.round(r.gallons, 1), isFinite(r.size) ? r.size : '', isFinite(r.days) ? Math.max(0, FI.round(r.days, 0)) : '', el.querySelector('.fgal').value, dTime(r.read)]);
+      out.push([c.name, r.route, r.location, r.tank, r.product, FI.round(r.gallons, 1), isFinite(r.size) ? r.size : '', isFinite(r.days) ? Math.max(0, FI.round(r.days, 0)) : '', el.querySelector('.fgal').value, '', '', dTime(r.read)]);
     });
     if (out.length < 2) { toast('Tick at least one tank.', true); return; }
     var blob = new Blob(['﻿' + FI.toCsv(out)], { type: 'text/csv' }), a = document.createElement('a');
