@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t21)
+  NoisiV - Chemical Field Inventory, TEST version (t22)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -463,7 +463,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version t21' : 'Test version t21') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version t22' : 'Test version t22') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -527,10 +527,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
   /* account manager: change a tank's product or size, or a location's name */
   function editLocScreen(lid) {
     var l = locationOf(lid), c = l && customer(l.cid); if (!l || !canManage(c)) return home();
-    var body = '<div class="card form"><label>Location name<input type="text" id="ename" autocomplete="off" value="' + esc(l.name) + '"></label>' +
+    var body = '<div class="card form"><label>Location name<input type="text" id="ename" autocomplete="off" data-was="' + esc(l.name) + '" value="' + esc(l.name) + '"></label>' +
       '<div class="ds">The tanks and all their past readings move with the name. Well names stay as they are.</div></div>' +
       allTanksOf(lid).map(function (t) {
-        return '<div class="card form etank" data-tid="' + esc(t.id) + '"><div class="mrow first"><span class="nm">' + tankName(t) + (t.batch ? ' · batch' : '') + '</span>' +
+        return '<div class="card form etank" data-tid="' + esc(t.id) + '" data-prod="' + esc(t.product) + '" data-size="' + esc(String(t.size)) + '" data-on="' + (t.inactive ? '0' : '1') + '"><div class="mrow first"><span class="nm">' + tankName(t) + (t.batch ? ' · batch' : '') + '</span>' +
           '<label class="sw ai"><input type="checkbox" class="eact"' + (t.inactive ? '' : ' checked') + '><span class="knob"></span><span class="swt"></span></label></div>' +
           '<label>Product<input type="text" class="eprod" autocomplete="off" value="' + esc(t.product) + '"></label>' +
           '<label>Tank size (gallons)<input type="text" class="esize" inputmode="decimal" autocomplete="off" value="' + esc(String(t.size)) + '"></label></div>';
@@ -550,11 +550,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
       var prod = FI.clean(box.querySelector('.eprod').value), size = FI.num(box.querySelector('.esize').value), active = box.querySelector('.eact').checked;
       if (!prod) bad = bad || tankName(t) + ': enter the product.';
       if (!(size > 0)) bad = bad || tankName(t) + ': enter the tank size in gallons.';
-      if (prod !== t.product || Number(size) !== Number(t.size)) ops.push({ body: { act: 'edit', tid: t.id, product: prod, size: size }, local: function () { t.product = prod; t.size = size; } });
-      if (active === !!t.inactive) ops.push({ body: { act: 'tank', tid: t.id, active: active }, local: function () { if (active) delete t.inactive; else t.inactive = true; } });
+      var prodChanged = prod !== box.getAttribute('data-prod'), sizeChanged = Number(size) !== Number(FI.num(box.getAttribute('data-size')));
+      if (prodChanged || sizeChanged) { if (!prodChanged) prod = t.product; if (!sizeChanged) size = t.size; }   // an untouched field keeps the newest value on file
+      if (prodChanged || sizeChanged) ops.push({ body: { act: 'edit', tid: t.id, product: prod, size: size }, local: function () { t.product = prod; t.size = size; } });
+      if (active !== (box.getAttribute('data-on') === '1')) ops.push({ body: { act: 'tank', tid: t.id, active: active }, local: function () { if (active) delete t.inactive; else t.inactive = true; } });
     });
     if (bad) { err.textContent = bad; return; }
-    if (name !== l.name) ops.push({ body: { act: 'rename', lid: lid, name: name }, local: function () { l.name = name; }, rename: true });
+    if (name !== document.getElementById('ename').getAttribute('data-was')) ops.push({ body: { act: 'rename', lid: lid, name: name }, local: function () { l.name = name; }, rename: true });
     err.textContent = '';
     if (!ops.length) { location.hash = '#/manage/' + cid; return; }
     function finish(n) { save(); toast(n + ' change' + (n === 1 ? '' : 's') + ' saved.'); location.hash = '#/manage/' + cid; if (LIVE) sync(); }
