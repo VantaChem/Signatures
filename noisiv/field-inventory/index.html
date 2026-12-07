@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, version (r21)
+  NoisiV - Chemical Field Inventory, version (r22)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -618,13 +618,14 @@ var FI_PDF = (function () {
   function staleChip(st) { return st.stale ? ' <span class="chip amber">Not read in ' + st.stale + ' days</span>' : ''; }
 
   /* ---------- screens ---------- */
+  function syncedLine() { if (!S.syncedAt) return 'Not synced yet'; var d = new Date(S.syncedAt); return 'Last synced: ' + MON[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() + ', ' + dTime(S.syncedAt).split(', ').pop(); }
   function netLine() { return syncing ? '<span class="dot on"></span>Sending\u2026' : navigator.onLine ? '<span class="dot on"></span>Service' : '<span class="dot off"></span>No service \u2013 still works'; }
   function shell(title, back, body, sub, tool) {
     var net = netLine();
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version r21' : 'Test version r21') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version r22' : 'Test version r22') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -1200,7 +1201,7 @@ var FI_PDF = (function () {
     else if (el.id === 'q') document.getElementById('results').innerHTML = searchResults(el.value), document.getElementById('custs').style.display = FI.nameKey(el.value).length >= 2 ? 'none' : '';
   });
   window.addEventListener('hashchange', function () { render(); window.scrollTo(0, 0); });
-  function updateNet() { var n = document.querySelector('.net'); if (n) n.innerHTML = netLine(); }      // never redraw the whole screen here: someone may be halfway through a reading
+  function updateNet() { var n = document.querySelector('.net'); if (n) n.innerHTML = netLine(); var sy = document.getElementById('synced'); if (sy && LIVE) sy.textContent = syncedLine(); }      // never redraw the whole screen here: someone may be halfway through a reading
   window.addEventListener('online', function () { updateNet(); sync(); }); window.addEventListener('offline', updateNet);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) sync(); });
   load(); render(); sync(); loadLogos();
