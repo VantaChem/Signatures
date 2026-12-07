@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t32)
+  NoisiV - Chemical Field Inventory, TEST version (t33)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -628,7 +628,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t32' : 'Test version t32') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t33' : 'Test version t33') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -699,6 +699,7 @@ var FI_PDF = (function () {
   function editLocScreen(lid) {
     var l = locationOf(lid), c = l && customer(l.cid); if (!l || !canManage(c)) return home();
     var body = '<div class="card form"><label>Location name<input type="text" id="ename" autocomplete="off" data-was="' + esc(l.name) + '" value="' + esc(l.name) + '"></label>' +
+      '<label>Route (leave blank for none)<input type="text" id="eroute" list="routes" autocomplete="off" data-was="' + esc(routeOf(l)) + '" value="' + esc(routeOf(l)) + '" placeholder="East, West, 1, 2 ..."></label>' + routeList(l.cid) +
       '<div class="ds">The tanks and all their past readings move with the name. Well names stay as they are.</div></div>' +
       allTanksOf(lid).map(function (t) {
         return '<div class="card form etank" data-tid="' + esc(t.id) + '" data-prod="' + esc(t.product) + '" data-size="' + esc(String(t.size)) + '" data-on="' + (t.inactive ? '0' : '1') + '"><div class="mrow first"><span class="nm">' + tankName(t) + (t.batch ? ' · batch' : '') + '</span>' +
@@ -758,6 +759,8 @@ var FI_PDF = (function () {
       if (active !== (box.getAttribute('data-on') === '1')) ops.push({ body: { act: 'tank', tid: t.id, active: active }, local: function () { if (active) delete t.inactive; else t.inactive = true; } });
     });
     if (bad) { err.textContent = bad; return; }
+    var rEl = document.getElementById('eroute'), route = rEl ? knownRoute(cid, rEl.value) : '';
+    if (rEl && FI.nameKey(route) !== FI.nameKey(rEl.getAttribute('data-was')) ) ops.push({ body: { act: 'route', lid: lid, route: route }, local: function () { l.route = route; } });
     if (name !== document.getElementById('ename').getAttribute('data-was')) ops.push({ body: { act: 'rename', lid: lid, name: name }, local: function () { l.name = name; }, rename: true });
     err.textContent = '';
     if (!ops.length) { location.hash = '#/manage/' + cid; return; }
