@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t23)
+  NoisiV - Chemical Field Inventory, TEST version (t24)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -475,7 +475,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version t23' : 'Test version t23') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version t24' : 'Test version t24') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -1031,7 +1031,20 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
   window.addEventListener('online', function () { updateNet(); sync(); }); window.addEventListener('offline', updateNet);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) sync(); });
   load(); render(); sync(); loadLogos();
-  if ('serviceWorker' in navigator && /^https:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(function () {});
+  /* keep the page itself up to date: look for a newer version on every open and when the phone comes back to the page; when one has been
+     put on the phone, load it - but never while someone is in the middle of a reading or an edit */
+  if ('serviceWorker' in navigator && /^https:/.test(location.protocol)) {
+    var hadWorker = !!navigator.serviceWorker.controller, wantReload = false;
+    var safeNow = function () { var r = route().name; return !(r === 't' || r === 'add' || r === 'addtank' || r === 'addwell' || r === 'fill' || r === 'edit' || r === 'editloc' || r === 'fix'); };
+    var reloadIfSafe = function () { if (wantReload && safeNow()) { wantReload = false; location.reload(); } };
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (!hadWorker) { hadWorker = true; return; } wantReload = true; reloadIfSafe(); });
+    window.addEventListener('hashchange', reloadIfSafe);
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      var check = function () { if (navigator.onLine) reg.update().catch(function () {}); };
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+      window.addEventListener('online', check);
+    }).catch(function () {});
+  }
   window.__fi = { state: function () { return S; }, render: render, FI: FI, sync: sync };
 })();
 
