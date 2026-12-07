@@ -116,7 +116,7 @@
   var W = window.JFCustomWidget;
   var el = document.getElementById('wrap');
   var cfg = { repEmailField: '15', repNameField: '62', fields: { action: '', ticket: '', customer: '', district: '', reason: '', data: '' } };
-  var state = { data: null, dataError: '', email: '', name: '', view: 'list', ticket: null, action: '', search: '', edit: null, tried: false };
+  var state = { data: null, dataError: '', email: '', name: '', view: 'list', ticket: null, action: '', search: '', edit: null, tried: false, adminOn: true };   // adminOn only matters for people on the admins list; they can switch it off
 
   /* ---------- helpers ---------- */
   function text(v) { return v === null || v === undefined ? '' : String(v); }
