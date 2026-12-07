@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, version (r9)
+  NoisiV - Chemical Field Inventory, version (r10)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -62,7 +62,7 @@
   .h1row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; } .h1row h1 { flex: 1; min-width: 0; }
   .back.tool { margin-top: 10px; font-size: 13px; padding: 6px 12px; white-space: nowrap; flex: none; color: #A6CF45; border-color: #3A4A1E; }
   .mrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid #2B3326; padding: 6px 0; } .mrow .wn { font-weight: 600; color: #FFFFFF; }
-  .mrow.first { border-top: 0; padding-top: 0; } .elink { color: #A6CF45; font-size: 13px; font-weight: 600; text-decoration: underline; white-space: nowrap; }
+  .mrow.first { border-top: 0; padding-top: 0; } .ebtn { flex: none; display: inline-block; background: #A6CF45; color: #0B0D0B; font-size: 14px; font-weight: 700; text-decoration: none; border-radius: 8px; padding: 7px 14px; white-space: nowrap; } .mrow .wn { flex: 1; min-width: 0; } .mrow .nm { flex: 1; min-width: 0; }
   .sw.ai .swt::after { content: 'Inactive'; } .sw.ai input:checked ~ .swt::after { content: 'Active'; }
   .wrow.head span { color: #9AA394; font-size: 12px; font-weight: 700; text-transform: uppercase; }
   .wrow .wn { font-weight: 600; color: #FFFFFF; font-size: 15px; overflow-wrap: anywhere; }
@@ -463,7 +463,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version r9' : 'Test version r9') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version r10' : 'Test version r10') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -505,25 +505,25 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     if (!routes.length && !loose.length) body += '<div class="empty">No locations yet.</div>';
     body += '<a class="btn light" href="#/fill/' + cid + '">Fill planner</a>';
     body += S.user.canAdd ? '<a class="btn light" href="#/add/' + cid + '">+ Add a location</a>' : '';
-    return shell(c.name, '/', body, routes.length ? 'Pick a route or a location' : 'Pick a location', canManage(c) ? '<a class="back tool" href="#/manage/' + cid + '">Active / inactive tanks</a>' : '');
+    return shell(c.name, '/', body, routes.length ? 'Pick a route or a location' : 'Pick a location', canManage(c) ? '<a class="back tool" href="#/manage/' + cid + '">Edit tank information</a>' : '');
   }
 
   /* ---------- account manager: put a tank inactive (kept, but out of the lists) or active again ---------- */
   function manageScreen(cid) {
     var c = customer(cid); if (!c || !canManage(c)) return home();
     var ls = allLocationsOf(cid), off = 0;
-    var body = '<div class="card"><div class="ds">Switch a tank to Inactive when the well is lost or the tank is pulled. Its readings are kept, and it stops showing in the lists and the fill planner. Switch it back to Active any time.' + (LIVE ? ' This needs service.' : '') + '</div></div>' +
+    var body = '<div class="card"><div class="ds">Use Edit name to change a location\'s name, and Edit to change a tank\'s product or size. Switch a tank to Inactive when the well is lost or the tank is pulled: its readings are kept, and it stops showing in the lists and the fill planner. Switch it back to Active any time.' + (LIVE ? ' This needs service.' : '') + '</div></div>' +
       '<input class="search" id="mq" type="search" placeholder="Find a location, well or product" autocomplete="off"><div id="mnone" class="empty" style="display:none">Nothing matches.</div>' +
       ls.map(function (l) {
         var ts = allTanksOf(l.id); if (!ts.length) return '';
         var key = FI.nameKey(l.name + ' ' + routeOf(l) + ' ' + ts.map(function (t) { return t.product + ' ' + linksOf(t.id).map(function (w) { return w.well; }).join(' '); }).join(' '));
-        return '<div class="card mcard" data-k="' + esc(key) + '"><div class="mrow first"><span class="nm">' + esc(l.name) + '</span><a class="elink" href="#/editloc/' + l.id + '">Rename</a></div>' + ts.map(function (t) {
+        return '<div class="card mcard" data-k="' + esc(key) + '"><div class="mrow first"><span class="nm">' + esc(l.name) + '</span><a class="ebtn" href="#/editloc/' + l.id + '">Edit name</a></div>' + ts.map(function (t) {
           if (t.inactive) off++;
-          return '<div class="mrow"><span class="wn">' + tankName(t) + ' <span class="prod">' + esc(t.product) + '</span>' + (t.batch ? ' · batch' : '') + ' <span class="prod">' + n1(FI.num(t.size)) + ' gal</span><br><a class="elink" href="#/edit/' + encodeURIComponent(t.id) + '">Edit</a></span>' +
+          return '<div class="mrow"><span class="wn">' + tankName(t) + ' <span class="prod">' + esc(t.product) + '</span>' + (t.batch ? ' · batch' : '') + ' <span class="prod">' + n1(FI.num(t.size)) + ' gal</span></span><a class="ebtn" href="#/edit/' + encodeURIComponent(t.id) + '">Edit</a>' +
             '<label class="sw ai"><input type="checkbox" class="tact" data-tid="' + esc(t.id) + '"' + (t.inactive ? '' : ' checked') + '><span class="knob"></span><span class="swt"></span></label></div>';
         }).join('') + '</div>';
       }).join('');
-    return shell('Active / inactive tanks', '/c/' + cid, body, esc(c.name) + ' · ' + off + ' inactive');
+    return shell('Edit tank information', '/c/' + cid, body, esc(c.name) + ' · ' + off + ' inactive');
   }
   /* account manager: change a tank's product or size, or a location's name */
   function editTankScreen(tid) {
@@ -540,7 +540,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     var body = '<div class="card form"><label>Location name<input type="text" id="ename" autocomplete="off" value="' + esc(l.name) + '"></label>' +
       '<div class="ds">The tanks and all their past readings move to the new name. Well names stay as they are.' + (LIVE ? ' This needs service.' : '') + '</div></div>' +
       '<div id="err" class="err"></div><button class="btn" data-act="editloc" data-lid="' + esc(lid) + '">Save</button>';
-    return shell('Rename location', '/manage/' + c.id, body, esc(c.name));
+    return shell('Edit location name', '/manage/' + c.id, body, esc(c.name));
   }
   function manageCall(btn, body, done) {
     var err = document.getElementById('err'); err.textContent = '';
