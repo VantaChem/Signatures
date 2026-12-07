@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, version (r8)
+  NoisiV - Chemical Field Inventory, version (r9)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -62,6 +62,7 @@
   .h1row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; } .h1row h1 { flex: 1; min-width: 0; }
   .back.tool { margin-top: 10px; font-size: 13px; padding: 6px 12px; white-space: nowrap; flex: none; color: #A6CF45; border-color: #3A4A1E; }
   .mrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid #2B3326; padding: 6px 0; } .mrow .wn { font-weight: 600; color: #FFFFFF; }
+  .mrow.first { border-top: 0; padding-top: 0; } .elink { color: #A6CF45; font-size: 13px; font-weight: 600; text-decoration: underline; white-space: nowrap; }
   .sw.ai .swt::after { content: 'Inactive'; } .sw.ai input:checked ~ .swt::after { content: 'Active'; }
   .wrow.head span { color: #9AA394; font-size: 12px; font-weight: 700; text-transform: uppercase; }
   .wrow .wn { font-weight: 600; color: #FFFFFF; font-size: 15px; overflow-wrap: anywhere; }
@@ -361,7 +362,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     }).then(function () {
       syncing = false;
       var r = route().name;
-      if (r === 't' || r === 'add' || r === 'addtank' || r === 'addwell' || r === 'fill') updateNet(); else render();   // never redraw under someone who is halfway through a reading
+      if (r === 't' || r === 'add' || r === 'addtank' || r === 'addwell' || r === 'fill' || r === 'edit' || r === 'editloc') updateNet(); else render();   // never redraw under someone who is halfway through a reading
     });
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { toast('This phone could not save. Free up space and try again.', true); return false; } }
@@ -462,7 +463,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version r8' : 'Test version r8') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version r9' : 'Test version r9') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -516,13 +517,57 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
       ls.map(function (l) {
         var ts = allTanksOf(l.id); if (!ts.length) return '';
         var key = FI.nameKey(l.name + ' ' + routeOf(l) + ' ' + ts.map(function (t) { return t.product + ' ' + linksOf(t.id).map(function (w) { return w.well; }).join(' '); }).join(' '));
-        return '<div class="card mcard" data-k="' + esc(key) + '"><div class="nm">' + esc(l.name) + '</div>' + ts.map(function (t) {
+        return '<div class="card mcard" data-k="' + esc(key) + '"><div class="mrow first"><span class="nm">' + esc(l.name) + '</span><a class="elink" href="#/editloc/' + l.id + '">Rename</a></div>' + ts.map(function (t) {
           if (t.inactive) off++;
-          return '<div class="mrow"><span class="wn">' + tankName(t) + ' <span class="prod">' + esc(t.product) + '</span>' + (t.batch ? ' · batch' : '') + '</span>' +
+          return '<div class="mrow"><span class="wn">' + tankName(t) + ' <span class="prod">' + esc(t.product) + '</span>' + (t.batch ? ' · batch' : '') + ' <span class="prod">' + n1(FI.num(t.size)) + ' gal</span><br><a class="elink" href="#/edit/' + encodeURIComponent(t.id) + '">Edit</a></span>' +
             '<label class="sw ai"><input type="checkbox" class="tact" data-tid="' + esc(t.id) + '"' + (t.inactive ? '' : ' checked') + '><span class="knob"></span><span class="swt"></span></label></div>';
         }).join('') + '</div>';
       }).join('');
     return shell('Active / inactive tanks', '/c/' + cid, body, esc(c.name) + ' · ' + off + ' inactive');
+  }
+  /* account manager: change a tank's product or size, or a location's name */
+  function editTankScreen(tid) {
+    var t = tankOf(tid), c = t && custOfTank(tid); if (!t || !canManage(c)) return home();
+    var l = locationOf(t.lid);
+    var body = '<div class="card form"><label>Product<input type="text" id="eprod" autocomplete="off" value="' + esc(t.product) + '"></label>' +
+      '<label>Tank size (gallons)<input type="text" id="esize" inputmode="decimal" autocomplete="off" value="' + esc(String(t.size)) + '"></label>' +
+      '<div class="ds">Past readings keep the product they were taken with.' + (LIVE ? ' This needs service.' : '') + '</div></div>' +
+      '<div id="err" class="err"></div><button class="btn" data-act="edittank" data-tid="' + esc(tid) + '">Save</button>';
+    return shell('Edit ' + tankName(t), '/manage/' + c.id, body, esc(l.name) + ' · ' + esc(c.name));
+  }
+  function editLocScreen(lid) {
+    var l = locationOf(lid), c = l && customer(l.cid); if (!l || !canManage(c)) return home();
+    var body = '<div class="card form"><label>Location name<input type="text" id="ename" autocomplete="off" value="' + esc(l.name) + '"></label>' +
+      '<div class="ds">The tanks and all their past readings move to the new name. Well names stay as they are.' + (LIVE ? ' This needs service.' : '') + '</div></div>' +
+      '<div id="err" class="err"></div><button class="btn" data-act="editloc" data-lid="' + esc(lid) + '">Save</button>';
+    return shell('Rename location', '/manage/' + c.id, body, esc(c.name));
+  }
+  function manageCall(btn, body, done) {
+    var err = document.getElementById('err'); err.textContent = '';
+    if (!navigator.onLine || !pass()) { err.textContent = 'This needs service. Try again when you have it.'; return; }
+    btn.disabled = true; body.t = pass();
+    fetch(LIVE.api + '?fi=save', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(jsonOf).then(function (a) {
+      btn.disabled = false;
+      if (a && a.ok && (a.tank || a.loc)) return done(a);
+      err.textContent = a && a.why === 'pass' ? 'Your sign-in has run out. Open this page from NoisiV again.' : (a && a.msg) || 'That could not be changed right now.';
+    }).catch(function () { btn.disabled = false; err.textContent = 'Could not reach the tracker. Try again in a minute.'; });
+  }
+  function saveTankEdit(btn) {
+    var tid = btn.getAttribute('data-tid'), t = tankOf(tid), c = custOfTank(tid), err = document.getElementById('err'); if (!t) return;
+    var prod = FI.clean(document.getElementById('eprod').value), size = FI.num(document.getElementById('esize').value);
+    if (!prod) { err.textContent = 'Enter the product.'; return; }
+    if (!(size > 0)) { err.textContent = 'Enter the tank size in gallons.'; return; }
+    function done(a) { t.product = a ? a.product : prod; t.size = a ? a.size : size; save(); toast('Saved.'); location.hash = '#/manage/' + c.id; }
+    if (!LIVE) return done();
+    manageCall(btn, { act: 'edit', tid: tid, product: prod, size: size }, done);
+  }
+  function saveLocEdit(btn) {
+    var lid = btn.getAttribute('data-lid'), l = locationOf(lid), err = document.getElementById('err'); if (!l) return;
+    var name = FI.clean(document.getElementById('ename').value), cid = l.cid;
+    if (!name) { err.textContent = 'Enter the location name.'; return; }
+    if (S.locations.some(function (x) { return x.cid === cid && x.id !== lid && FI.nameKey(x.name) === FI.nameKey(name); })) { err.textContent = 'There is already a location called ' + name + '.'; return; }
+    if (!LIVE) { l.name = name; save(); toast('Saved.'); location.hash = '#/manage/' + cid; return; }
+    manageCall(btn, { act: 'rename', lid: lid, name: name }, function () { toast('Saved. Refreshing the tanks\u2026'); location.hash = '#/manage/' + cid; sync(true); });
   }
   function setActive(box) {
     var tid = box.getAttribute('data-tid'), t = tankOf(tid), active = box.checked; if (!t) return;
@@ -894,7 +939,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     var r = route(), h;
     if (r.name === 'c') h = customerScreen(r.arg); else if (r.name === 'l') h = locationScreen(r.arg); else if (r.name === 't') h = tankScreen(r.arg);
     else if (r.name === 'add') h = addLocationScreen(r.arg, r.arg2); else if (r.name === 'r') h = routeScreen(r.arg, r.arg2); else if (r.name === 'addtank') h = addTankScreen(r.arg); else if (r.name === 'addwell') h = addWellScreen(r.arg);
-    else if (r.name === 'manage') h = manageScreen(r.arg); else if (r.name === 'fill') h = fillScreen(r.arg); else if (r.name === 'out') h = outScreen(); else if (r.name === 'table') h = tableScreen(); else h = home();
+    else if (r.name === 'manage') h = manageScreen(r.arg); else if (r.name === 'edit') h = editTankScreen(decodeURIComponent(r.arg)); else if (r.name === 'editloc') h = editLocScreen(r.arg); else if (r.name === 'fill') h = fillScreen(r.arg); else if (r.name === 'out') h = outScreen(); else if (r.name === 'table') h = tableScreen(); else h = home();
     app.innerHTML = h;
     if (r.name === 't' && document.getElementById('tf')) preview(r.arg);
     if (r.name === 'fill') fillList.last = fillList(r.arg);
@@ -912,6 +957,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = fiSampleDa
     else if (act === 'addwell') addWell(b.getAttribute('data-tid'));
     else if (act === 'csv') downloadCsv();
     else if (act === 'sync') sync(true);
+    else if (act === 'edittank') saveTankEdit(b); else if (act === 'editloc') saveLocEdit(b);
     else if (act === 'fillcsv') fillCsv(b.getAttribute('data-cid'));
     else if (act === 'reset') { if (b.getAttribute('data-sure')) { seed(); toast('Test data is back to the start.'); render(); } else { b.setAttribute('data-sure', '1'); b.textContent = 'Tap again to erase what you entered'; } }
   });
