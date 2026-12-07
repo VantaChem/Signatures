@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, version (r18)
+  NoisiV - Chemical Field Inventory, version (r19)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -535,7 +535,8 @@ var FI_PDF = (function () {
   function readingsOf(tid) { return S.readings.filter(function (r) { return r.tid === tid; }).sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }); }
   function custOfTank(tid) { var t = tankOf(tid), l = t && locationOf(t.lid); return l ? customer(l.cid) : null; }
   function ratioOf(c) { var p = c ? FI.num(c.warnPct) : NaN; return p > 0 ? p / 100 : FI.FLAG_RATIO; }      // the customer's own warning percentage (blank = 25)
-  function checkNote(b) { return '<div class="warn"><b>Something might be wrong. Please check the tank.</b> Actual use is ' + n1(b.actualQpd) + ' qt/day; the rates add up to ' + n1(b.setQpdBetween) + '.</div>'; }
+  function checkNote(b) { var over = b.flag === 'over';      // over = used more than the rates say; under = used less
+    return '<div class="warn"><b>' + (over ? 'This tank might have over pumped.' : 'This tank might have under pumped.') + ' Please check it.</b> Actual use is ' + n1(b.actualQpd) + ' qt/day; the rates add up to ' + n1(b.setQpdBetween) + '.</div>'; }
   function tankName(t) { return 'Tank ' + t.no; }
   function routeOf(l) { return FI.clean(l.route); }
   /** The routes a customer has, each once, in order (1, 2, 10 ... East, West). Spelling = the first one on file. */
@@ -585,7 +586,7 @@ var FI_PDF = (function () {
     if (!isFinite(st.soon)) return '<span class="chip gray">No rate set</span>' + staleChip(st);
     var cls = st.soon < 7 ? 'red' : st.soon < 14 ? 'amber' : 'green';
     var label = st.soon <= 0 ? 'May be empty' : 'About ' + Math.max(1, Math.round(st.soon)) + (Math.round(st.soon) <= 1 ? ' day left' : ' days left');
-    return '<span class="chip ' + cls + '">' + label + '</span>' + (st.flag ? ' <span class="chip amber">Check rate</span>' : '') + staleChip(st);
+    return '<span class="chip ' + cls + '">' + label + '</span>' + (st.flag ? ' <span class="chip amber">' + (st.flag === 'over' ? 'Over pumped?' : 'Under pumped?') + '</span>' : '') + staleChip(st);
   }
   function staleChip(st) { return st.stale ? ' <span class="chip amber">Not read in ' + st.stale + ' days</span>' : ''; }
 
@@ -596,7 +597,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version r18' : 'Test version r18') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version r19' : 'Test version r19') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
