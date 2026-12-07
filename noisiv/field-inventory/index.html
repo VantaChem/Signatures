@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, version (r19)
+  NoisiV - Chemical Field Inventory, version (r20)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -448,6 +448,24 @@ var FI_PDF = (function () {
     S.passBad = false;
     try { history.replaceState(null, '', location.pathname + '#/'); } catch (e) { location.hash = '#/'; }
   }
+  /* the home screen icon keeps its own storage on an iPhone, so the sign-in is carried over by copy and paste */
+  function copyPass() {
+    var p = pass(); if (!p) return;
+    var ok = function () { toast('Copied. Now open the Field Inventory icon and press Paste my sign-in.'); };
+    var old = function () { try { var ta = document.createElement('textarea'); ta.value = p; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, p.length); var done = document.execCommand('copy'); ta.remove(); if (done) ok(); else toast('Could not copy on this phone.', true); } catch (e) { toast('Could not copy on this phone.', true); } };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(p).then(ok, old); else old();
+  }
+  function usePass(text) {
+    var err = document.getElementById('err'), m = /[A-Za-z0-9_-]{40,}\.[A-Za-z0-9_-]{20,}/.exec(String(text || ''));
+    if (!m) { if (err) err.textContent = 'That is not a sign-in. Open the page from NoisiV, press Copy my sign-in, then paste here.'; return; }
+    try { localStorage.setItem(PASSKEY, m[0]); } catch (e) { if (err) err.textContent = 'This phone would not save the sign-in.'; return; }
+    S.passBad = false; save(); toast('Signed in. Getting your tanks\u2026'); render(); sync(true);
+  }
+  function pastePass() {
+    var err = document.getElementById('err');
+    if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(usePass, function () { if (err) err.textContent = 'This phone did not allow Paste. Press and hold in the box below, choose Paste, then press Sign in.'; });
+    else if (err) err.textContent = 'Press and hold in the box below, choose Paste, then press Sign in.';
+  }
   /** What a reading does to the tank and its wells (the rates it was left at, what is switched off). */
   function applyReading(r) {
     (r.wells || []).forEach(function (w) { S.links.forEach(function (k) { if (k.tid === r.tid && FI.nameKey(k.well) === FI.nameKey(w.well)) { k.rate = FI.num(w.left) >= 0 ? FI.num(w.left) : k.rate; k.off = w.on === false; k.why = w.on === false ? (w.note || r.tankWhy || '') : ''; } }); });
@@ -597,11 +615,15 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version r19' : 'Test version r19') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? (S.syncedAt ? 'Tanks last updated ' + dTime(S.syncedAt) + ' \u00b7 ' : '') + 'Version r20' : 'Test version r20') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
-      return shell('Chemical Field Inventory', '', '<div class="card"><div class="nm">' + (S.passBad ? 'Your sign-in has run out' : 'Sign in from NoisiV') + '</div><div class="ds">Open NoisiV, go to Customer Area and press Chemical Field Inventory. That opens this page signed in as you. After that it works from this phone, with or without service.</div></div>');
+      return shell('Chemical Field Inventory', '', '<div class="card"><div class="nm">' + (S.passBad ? 'Your sign-in has run out' : 'Sign in from NoisiV') + '</div><div class="ds">Open NoisiV, go to Customer Area and press Chemical Field Inventory. That opens this page signed in as you. After that it works from this phone, with or without service.</div></div>' +
+        '<div class="card form"><div class="nm">Using the home screen icon?</div><div class="ds">The icon keeps its own sign-in. Open the page from NoisiV first, press <b>Copy my sign-in</b> at the bottom of that page, then come back here and press Paste.</div>' +
+        '<button class="btn" data-act="pastepass">Paste my sign-in</button>' +
+        '<label>Or paste it here<input type="text" id="passbox" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="press and hold, then Paste"></label>' +
+        '<div id="err" class="err"></div><button class="btn light" data-act="usepass">Sign in</button></div>');
     }
     var pd = LIVE ? passDays() : NaN;
     var notice = !LIVE ? '' : (!S.passBad && pd >= 0 && pd <= 7 ? '<div class="warn">Your sign-in runs out ' + (pd < 1 ? 'today' : 'in ' + pd + ' day' + (pd === 1 ? '' : 's')) + '. While you have service, open NoisiV \u2192 Customer Area \u2192 Chemical Field Inventory once to renew it. Readings keep saving on this phone either way.</div>' : '') + (S.passBad ? '<div class="warn">Your sign-in has run out. Open this page from NoisiV again to send readings.</div>' : '') +
@@ -612,7 +634,7 @@ var FI_PDF = (function () {
         var ls = locationsOf(c.id), tanks = ls.reduce(function (t, l) { return t + tanksOf(l.id).length; }, 0);
         return '<a class="card link" href="#/c/' + c.id + '">' + logoOf(c.id) + '<div class="nm">' + esc(c.name) + '</div><div class="ds">' + ls.length + ' location' + (ls.length === 1 ? '' : 's') + ' · ' + tanks + ' tank' + (tanks === 1 ? '' : 's') + '</div></a>';
       }).join('') + '</div>' +
-      (LIVE ? '<div class="tools"><button class="btn light small" data-act="sync">Send and refresh now</button></div>' : '<div class="tools"><button class="btn light small" data-act="reset">Start the test over</button></div>');
+      (LIVE ? '<div class="tools"><button class="btn light small" data-act="sync">Send and refresh now</button>' + (pass() && !S.passBad ? ' <button class="btn light small" data-act="copypass">Copy my sign-in</button>' : '') + '</div>' + (pass() && !S.passBad ? '<div class="ds">Copy my sign-in is for the home screen icon: copy here, open the icon, press Paste my sign-in.</div>' : '') : '<div class="tools"><button class="btn light small" data-act="reset">Start the test over</button></div>');
     return shell('Chemical Field Inventory', '', body);
   }
   function searchResults(q) {
@@ -1151,6 +1173,7 @@ var FI_PDF = (function () {
     else if (act === 'addwell') addWell(b.getAttribute('data-tid'));
     else if (act === 'csv') downloadCsv();
     else if (act === 'sync') sync(true);
+    else if (act === 'copypass') copyPass(); else if (act === 'pastepass') pastePass(); else if (act === 'usepass') usePass((document.getElementById('passbox') || {}).value);
     else if (act === 'editloc') saveLocEdit(b);
     else if (act === 'fixsave') fixReading(b, false); else if (act === 'fixdel') fixReading(b, true);
     else if (act === 'fillcsv') fillCsv(b.getAttribute('data-cid'));
