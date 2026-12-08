@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t34)
+  NoisiV - Chemical Field Inventory, TEST version (t35)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -47,6 +47,7 @@
   .pair { display: flex; gap: 12px; margin-top: 6px; } .pair > div { flex: 1 1 0; background: #10140E; border: 1px solid #262C22; border-radius: 10px; padding: 9px 10px; }
   .chip { display: inline-block; font-size: 12.5px; font-weight: 700; border-radius: 999px; padding: 3px 10px; margin: 2px 4px 0 0; }
   .chip.green { background: #22330F; color: #B9E060; } .chip.amber { background: #4A3306; color: #FFCB6B; } .chip.red { background: #4D1512; color: #FF9B93; }
+  .rdot { display: inline-block; width: 13px; height: 13px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; } .rdot.g { background: #4CC24A; } .rdot.y { background: #F2C230; } .rdot.r { background: #E5483D; } .rdot.none { border: 2px solid #6F7869; width: 9px; height: 9px; }
   .chip.gray { background: #23281F; color: #A9B1A3; } .chip.blue { background: #10304A; color: #8CC8FF; }
   .btn { display: block; width: 100%; text-align: center; background: #A6CF45; color: #10140B; text-decoration: none; font-weight: 800; padding: 14px; border-radius: 10px; border: 1px solid #A6CF45; font-size: 16px; cursor: pointer; margin: 0 0 12px; font-family: inherit; }
   .btn.light { background: transparent; color: #E9EBE6; border-color: #4B5544; font-weight: 700; }
@@ -618,6 +619,12 @@ var FI_PDF = (function () {
     var label = st.soon <= 0 ? 'May be empty' : 'About ' + Math.max(1, Math.round(st.soon)) + (Math.round(st.soon) <= 1 ? ' day left' : ' days left');
     return '<span class="chip ' + cls + '">' + label + '</span>' + (st.flag ? ' <span class="chip amber">' + (st.flag === 'over' ? 'Over pumped?' : 'Under pumped?') + '</span>' : '') + staleChip(st);
   }
+  /* Dot on each tank's banner: how long since the last inventory. 0-7 days green, 8-21 yellow, 22+ red (Mark, 12/8). No reading yet = gray ring. */
+  function readDot(st) {
+    if (!st.last) return '<span class="rdot none" title="No reading yet"></span>';
+    var d = Math.max(0, Math.floor(FI.daysBetween(st.last.at, new Date().toISOString())));
+    return '<span class="rdot ' + (d <= 7 ? 'g' : d <= 21 ? 'y' : 'r') + '" title="Last inventory ' + d + ' day' + (d === 1 ? '' : 's') + ' ago"></span>';
+  }
   function staleChip(st) { return st.stale ? ' <span class="chip amber">Not read in ' + st.stale + ' days</span>' : ''; }
 
   /* ---------- screens ---------- */
@@ -628,7 +635,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t34' : 'Test version t34') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t35' : 'Test version t35') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -804,7 +811,7 @@ var FI_PDF = (function () {
     var ts = tanksOf(lid);
     var body = ts.map(function (t) {
       var st = status(t.id), wells = linksOf(t.id);
-      return '<a class="card link" href="#/t/' + t.id + '"><div class="nm">' + tankName(t) + ' <span class="prod">' + esc(t.product) + '</span></div>' +
+      return '<a class="card link" href="#/t/' + t.id + '"><div class="nm">' + readDot(st) + tankName(t) + ' <span class="prod">' + esc(t.product) + '</span></div>' +
         '<div class="ds">' + (t.batch ? 'Batch tank' : wells.length + ' well' + (wells.length === 1 ? '' : 's') + ' · set at ' + n1(st.setQpd) + ' qt/day') +
         (st.last ? ' · ' + n1(FI.num(st.last.gallons)) + ' gal on ' + dDate(st.last.at) : '') + '</div><div>' + chip(st) + '</div></a>';
     }).join('') + (mayAdd(l.cid) ? '<a class="btn light" href="#/addtank/' + lid + '">+ Add a tank</a>' : '') + (!LIVE && S.user.canAdd ?
