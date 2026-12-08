@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t39)
+  NoisiV - Chemical Field Inventory, TEST version (t40)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -656,7 +656,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t39' : 'Test version t39') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t40' : 'Test version t40') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -753,7 +753,8 @@ var FI_PDF = (function () {
     var all = S.tanks.filter(function (t) { var l = locationOf(t.lid); return l && l.cid === cid && (!t.inactive || t.id === x.now); });
     var rank = function (t) { var k = FI.nameKey(locationOf(t.lid).name); return (x.cands.indexOf(t.id) >= 0 ? 0 : prodKey(t.product) === pk ? 10 : 20) + (k === lk ? 0 : word && k.indexOf(word) === 0 ? 1 : 2); };
     all.sort(function (a, b) { return rank(a) - rank(b) || locationOf(a.lid).name.localeCompare(locationOf(b.lid).name, 'en', { numeric: true }) || a.no - b.no; });
-    var top = all.filter(function (t) { return rank(t) < 20; }), rest = all.filter(function (t) { return rank(t) >= 20; });
+    var same = all.filter(function (t) { return rank(t) < 20; }), near = all.filter(function (t) { return rank(t) < 12; });      // same product; and of those, the ones at the billed location or sharing its first word
+    var top = same.length > 8 && near.length ? near : same, rest = all.filter(function (t) { return top.indexOf(t) < 0; });   // a common product: show the nearby tanks, the others wait under "Show every tank"
     var own = all.some(function (t) { return !t.inactive && FI.nameKey(locationOf(t.lid).name) === lk && prodKey(t.product) === pk; });
     var row = function (t) {
       var l = locationOf(t.lid), st = status(t.id);
