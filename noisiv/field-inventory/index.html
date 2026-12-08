@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, version (r29)
+  NoisiV - Chemical Field Inventory, version (r30)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -48,6 +48,8 @@
   .chip { display: inline-block; font-size: 12.5px; font-weight: 700; border-radius: 999px; padding: 3px 10px; margin: 2px 4px 0 0; }
   .chip.green { background: #22330F; color: #B9E060; } .chip.amber { background: #4A3306; color: #FFCB6B; } .chip.red { background: #4D1512; color: #FF9B93; }
   .card.lc { display: flex; align-items: center; gap: 10px; } .lcm { flex: 1; min-width: 0; } .lcd { flex: none; display: flex; flex-direction: column; gap: 6px; min-width: 118px; margin-right: 6px; } .offtag { font-size: 11px; font-weight: 800; letter-spacing: .04em; color: #FFCB6B; background: #4A3306; border-radius: 6px; padding: 1px 6px; } .lcr { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #C9D0C3; white-space: nowrap; } .lcd .rdot { margin: 0; flex: none; width: 14px; height: 14px; } .lcd .rdot.none { width: 10px; height: 10px; }
+  .prow { display: flex; align-items: flex-start; gap: 10px; border-top: 1px solid #262C22; padding: 11px 0; margin: 0; font-weight: 400; color: #E9EBE6; font-size: 15px; } .prow input { width: 22px; height: 22px; flex: none; margin: 2px 0 0; accent-color: #A6CF45; } .prow > span { flex: 1; min-width: 0; }
+  .wlink { display: block; text-decoration: none; margin: 0 0 12px; } .flink.more { display: inline-block; margin: 10px 0 6px; } #pnote { margin-top: 10px; } #prest .search { margin: 8px 0 0; }
   .rdot { display: inline-block; width: 13px; height: 13px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; } .rdot.g { background: #4CC24A; } .rdot.y { background: #F2C230; } .rdot.r { background: #E5483D; } .rdot.none { border: 2px solid #6F7869; width: 9px; height: 9px; }
   .chip.gray { background: #23281F; color: #A9B1A3; } .chip.blue { background: #10304A; color: #8CC8FF; }
   .btn { display: block; width: 100%; text-align: center; background: #A6CF45; color: #10140B; text-decoration: none; font-weight: 800; padding: 14px; border-radius: 10px; border: 1px solid #A6CF45; font-size: 16px; cursor: pointer; margin: 0 0 12px; font-family: inherit; }
@@ -282,6 +284,11 @@ function fiSampleData(nowMs) {
     user: { name: 'Test User', email: 'test.user@example.com', canAdd: true },
     customers: [{ id: 'C1', name: 'TEST Customer A (made up)', warnPct: 25, lowDays: 14, lowGal: 50, staleDays: 10 }, { id: 'C2', name: 'TEST Customer B (made up)', warnPct: 15, lowDays: 10, lowGal: 40, staleDays: 7 }],
     locations: L, tanks: T, links: K, readings: R, adds: [],
+    // made-up tank deliveries: one placed on its own, one billed to a well that has no tank of that product, one that two tanks could have taken
+    assign: true, rules: [], skipped: [],
+    deliveries: [{ id: 'DEMO-1#1', tid: 'T1', at: ago(5), gallons: 55, ticket: 'DEMO-1', n: 1, date: ago(5).slice(0, 10), loc: 'Demo Pad 6', product: 'VC-SCW193', how: 'loc' }],
+    todo: [{ cid: 'C1', id: 'DEMO-2#1', ticket: 'DEMO-2', n: 1, date: ago(3).slice(0, 10), gallons: 60, product: 'VC-WAW075', loc: 'Demo NB 1H', cands: [] },
+           { cid: 'C1', id: 'DEMO-3#2', ticket: 'DEMO-3', n: 2, date: ago(2).slice(0, 10), gallons: 45, product: 'VC-SCW193', loc: 'Demo North Battery', cands: ['T5', 'T1'] }],
     wellNames: { C1: ['Demo 6-24H', 'Demo 6-25H', 'Demo 6-26H', 'Demo 6-27H', 'Demo 6-28H', 'Demo Miller 1-12H', 'Demo Miller 1-13H'].concat(nb), C2: ['Demo Ranch 2-8H', 'Demo Ranch 2-9H', 'Demo Ranch 2-10H', 'Demo Ranch 2-11H'] },
     products: ['VC-CIW133W', 'VC-CIW239', 'VC-DFO661', 'VC-EBO325', 'VC-HSW460', 'VC-PCO733', 'VC-PSO700X', 'VC-SCW193', 'VC-SFW621', 'VC-WAW075', 'VC-WSI3730']
   };
@@ -431,7 +438,7 @@ var FI_PDF = (function () {
 
   /* ---------- storage ---------- */
   function seed() { S = fiSampleData(Date.now()); save(); }
-  function blank() { return { v: 1, live: true, user: { name: '', email: '', canAdd: false }, customers: [], locations: [], tanks: [], links: [], readings: [], deliveries: [], adds: [], wellNames: {}, products: [], syncedAt: '', passBad: false }; }
+  function blank() { return { v: 1, live: true, user: { name: '', email: '', canAdd: false }, customers: [], locations: [], tanks: [], links: [], readings: [], deliveries: [], todo: null, rules: [], skipped: [], assign: false, adds: [], wellNames: {}, products: [], syncedAt: '', passBad: false }; }
   function load() {
     try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
     if (LIVE) { if (!S || S.v !== 1 || !S.customers) S = blank(); takePass(); return; }
@@ -505,7 +512,7 @@ var FI_PDF = (function () {
       var mine = S.readings.filter(function (r) { return !r.sent; }), have = {};
       d.readings.forEach(function (r) { have[r.id] = 1; });
       S.user = { name: d.user.name, email: d.user.email, canAdd: false };
-      S.customers = d.customers; S.locations = d.locations; S.tanks = d.tanks; S.links = d.links; S.deliveries = d.deliveries || [];
+      S.customers = d.customers; S.locations = d.locations; S.tanks = d.tanks; S.links = d.links; S.deliveries = d.deliveries || []; S.todo = d.todo || null; S.rules = d.rules || []; S.skipped = d.skipped || []; S.assign = d.assign === true;
       var pr = {}; S.products = []; d.tanks.forEach(function (t) { var k = FI.nameKey(t.product); if (k && !pr[k]) { pr[k] = 1; S.products.push(t.product); } }); S.products.sort();
       S.wellNames = {}; d.links.forEach(function (k) { var c0 = custOfTank(k.tid); if (!c0) return; var list = S.wellNames[c0.id] = S.wellNames[c0.id] || []; if (list.indexOf(k.well) < 0) list.push(k.well); });
       S.readings = d.readings.concat(mine.filter(function (r) { return !have[r.id] && tankOf(r.tid); }));
@@ -519,7 +526,7 @@ var FI_PDF = (function () {
     }).then(function () {
       syncing = false;
       var r = route().name;
-      if (r === 't' || r === 'add' || r === 'addtank' || r === 'addwell' || r === 'fill' || r === 'edit' || r === 'editloc' || r === 'fix') updateNet(); else render();   // never redraw under someone who is halfway through a reading
+      if (r === 't' || r === 'add' || r === 'addtank' || r === 'addwell' || r === 'fill' || r === 'edit' || r === 'editloc' || r === 'fix' || r === 'dpick') updateNet(); else render();   // never redraw under someone who is halfway through a reading
     });
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { toast('This phone could not save. Free up space and try again.', true); return false; } }
@@ -591,6 +598,19 @@ var FI_PDF = (function () {
   function delivered(tid, fromIso, toIso) { return deliveriesOf(tid).reduce(function (t, d) { return d.at > fromIso && d.at <= toIso ? t + FI.num(d.gallons) : t; }, 0); }
   function withDel(tid, prev, cur) { var g = prev ? delivered(tid, prev.at, cur.at) : 0; if (!(g > 0)) return cur; var o = {}; for (var k in cur) o[k] = cur[k]; o.delivered = g; return o; }
   function btw(tid, prev, cur) { return FI.between(prev, withDel(tid, prev, cur), ratioOf(custOfTank(tid))); }
+  /* deliveries the tracker could not place on its own (billed to one location, pumped into a tank at another): the account manager says where they went */
+  function prodKey(p) { return FI.nameKey(p).replace(/^vc/, ''); }                                            // "VC-SCW193" on a ticket = "SCW-193" on a tank
+  function dDay(day) { return dDate(day + 'T12:00:00'); }                                                    // a plain day (2026-12-07), the same on every phone
+  function todoOf(cid) { return S.assign ? (S.todo || []).filter(function (x) { return x.cid === cid; }) : []; }
+  function needText(n) { return n + (n === 1 ? ' delivery needs a tank' : ' deliveries need a tank'); }
+  function delivItem(cid, id) {
+    var pick = function (list) { return (list || []).filter(function (q) { return q.cid === cid && q.id === id; })[0]; }, x = pick(S.todo), o;
+    if (x) return x;
+    x = pick(S.skipped);
+    if (x) { o = JSON.parse(JSON.stringify(x)); o.cands = []; o.aside = true; return o; }
+    x = (S.deliveries || []).filter(function (q) { var c0 = custOfTank(q.tid); return q.id === id && q.n && c0 && c0.id === cid; })[0];
+    return x ? { cid: cid, id: x.id, ticket: x.ticket, n: x.n, date: x.date, gallons: x.gallons, product: x.product, loc: x.loc, cands: [], now: x.tid, how: x.how } : null;
+  }
   function status(tid) {
     var rs = readingsOf(tid), last = rs[rs.length - 1] || null, prev = rs[rs.length - 2] || null, links = linksOf(tid);
     var out = { last: last, prev: prev, setQpd: FI.sumRates(links, 'rate'), b: null, daysSet: NaN, daysActual: NaN, emptySet: '', emptyActual: '', soon: NaN, flag: '', off: !!(tankOf(tid) || {}).off, batch: !!(tankOf(tid) || {}).batch, low: false, offWells: links.filter(function (k) { return k.off; }) };
@@ -636,7 +656,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version r29' : 'Test version r29') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version r30' : 'Test version r30') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -653,7 +673,7 @@ var FI_PDF = (function () {
       '<input class="search" id="q" type="search" placeholder="Find a location or well" autocomplete="off"><div id="results"></div><div id="custs">' +
       S.customers.map(function (c) {
         var ls = locationsOf(c.id), tanks = ls.reduce(function (t, l) { return t + tanksOf(l.id).length; }, 0);
-        return '<a class="card link" href="#/c/' + c.id + '">' + logoOf(c.id) + '<div class="nm">' + esc(c.name) + '</div><div class="ds">' + ls.length + ' location' + (ls.length === 1 ? '' : 's') + ' · ' + tanks + ' tank' + (tanks === 1 ? '' : 's') + '</div></a>';
+        return '<a class="card link" href="#/c/' + c.id + '">' + logoOf(c.id) + '<div class="nm">' + esc(c.name) + '</div><div class="ds">' + ls.length + ' location' + (ls.length === 1 ? '' : 's') + ' · ' + tanks + ' tank' + (tanks === 1 ? '' : 's') + '</div>' + (canManage(c) && todoOf(c.id).length ? '<div><span class="chip amber">' + needText(todoOf(c.id).length) + '</span></div>' : '') + '</a>';
       }).join('') + '</div>' +
       (LIVE ? '<div class="tools"><button class="btn light small" data-act="sync">Send and refresh now</button>' + (pass() && !S.passBad ? ' <button class="btn light small" data-act="copypass">Copy my sign-in</button>' : '') + '</div>' + (pass() && !S.passBad ? '<div class="ds">Copy my sign-in is for the home screen icon: copy here, open the icon, press Paste my sign-in.</div>' +
         '<div id="copybox" class="card form" style="display:none"><div class="ds cmsg"></div><textarea readonly rows="3" style="font-size:12px;word-break:break-all"></textarea>' + (navigator.share ? '<button class="btn light small" data-act="sharepass">Send it another way (Share)</button>' : '') + '</div>' : '') : '<div class="tools"><button class="btn light small" data-act="reset">Start the test over</button></div>');
@@ -677,7 +697,8 @@ var FI_PDF = (function () {
   }
   function customerScreen(cid) {
     var c = customer(cid); if (!c) return home();
-    var routes = routesOf(cid), loose = inRoute(cid, ''), body = logoOf(cid);
+    var routes = routesOf(cid), loose = inRoute(cid, ''), body = logoOf(cid), td = canManage(c) ? todoOf(cid) : [];
+    if (td.length) body += '<a class="warn wlink" href="#/deliv/' + cid + '"><b>' + needText(td.length) + '.</b> Tap here to say which tank got ' + (td.length === 1 ? 'it' : 'them') + '.</a>';
     if (routes.length) body += '<div class="lbl sec">Routes</div>' + routes.map(function (r) {
       var ls = inRoute(cid, FI.nameKey(r));
       return '<a class="card link route" href="#/r/' + cid + '/' + encodeURIComponent(FI.nameKey(r)) + '"><div class="nm">Route ' + esc(r) + '</div><div class="ds">' + ls.length + ' location' + (ls.length === 1 ? '' : 's') + '</div><div>' + worstChip(ls) + '</div></a>';
@@ -692,8 +713,8 @@ var FI_PDF = (function () {
   /* ---------- account manager: put a tank inactive (kept, but out of the lists) or active again ---------- */
   function manageScreen(cid) {
     var c = customer(cid); if (!c || !canManage(c)) return home();
-    var ls = allLocationsOf(cid), off = 0, probs = (S.problems || []).filter(function (x) { return typeof x === 'string' && x.length > 20; });
-    var body = (probs.length ? '<div class="warn">' + probs.map(esc).join('<br>') + '</div>' : '') + '<a class="btn" href="#/add/' + cid + '">+ Add a location</a>' + '<div class="card"><div class="ds">Press Edit on a location to change its name, its tanks\' products and sizes, and which tanks are active. An inactive tank keeps its readings but stops showing in the lists and the fill planner.' + (LIVE ? ' This needs service.' : '') + '</div></div>' +
+    var ls = allLocationsOf(cid), off = 0, probs = (S.problems || []).filter(function (x) { return typeof x === 'string' && x.length > 20 && !(S.assign && /^Delivery not matched/.test(x)); }), nd = todoOf(cid).length;
+    var body = (probs.length ? '<div class="warn">' + probs.map(esc).join('<br>') + '</div>' : '') + '<a class="btn" href="#/add/' + cid + '">+ Add a location</a>' + (S.assign ? '<a class="btn light" href="#/deliv/' + cid + '">Deliveries' + (nd ? ' (' + needText(nd) + ')' : '') + '</a>' : '') + '<div class="card"><div class="ds">Press Edit on a location to change its name, its tanks\' products and sizes, and which tanks are active. An inactive tank keeps its readings but stops showing in the lists and the fill planner.' + (LIVE ? ' This needs service.' : '') + '</div></div>' +
       '<input class="search" id="mq" type="search" placeholder="Find a location, well or product" autocomplete="off"><div id="mnone" class="empty" style="display:none">Nothing matches.</div>' +
       ls.map(function (l) {
         var ts = allTanksOf(l.id); if (!ts.length) return '';
@@ -704,6 +725,95 @@ var FI_PDF = (function () {
         }).join('') + '</div>';
       }).join('');
     return shell('Edit tank information', '/c/' + cid, body, esc(c.name) + ' · ' + off + ' inactive');
+  }
+  /* ---------- account manager: deliveries that need a tank, and what the tracker was told to remember ---------- */
+  function tankLine(tid) { var t = tankOf(tid), l = t && locationOf(t.lid); return t && l ? esc(l.name) + ' · ' + tankName(t) : 'a tank that is no longer listed'; }
+  function delivScreen(cid) {
+    var c = customer(cid); if (!c || !canManage(c)) return home();
+    var td = todoOf(cid), rules = (S.rules || []).filter(function (x) { return x.cid === cid; }), sk = (S.skipped || []).filter(function (x) { return x.cid === cid; });
+    var body = '<div class="card"><div class="ds">Tank deliveries come from field tickets. When a ticket is billed to a location that is not where the tank is, say here which tank got it. Until then it is not counted in any tank.' + (LIVE ? ' This needs service.' : '') + '</div></div>' +
+      '<div id="err" class="err"></div><div class="lbl sec">Need a tank</div>' + (td.length ? td.map(function (x) {
+        return '<div class="card"><div class="nm">' + n1(FI.num(x.gallons)) + ' gal of ' + esc(x.product) + '</div><div class="ds">Billed to ' + esc(x.loc) + ' · ' + dDay(x.date) + ' · field ticket ' + esc(x.ticket) + '<br>' +
+          (x.cands.length ? x.cands.length + ' tanks could have taken it.' : 'No ' + esc(x.product) + ' tank at that location.') + '</div><a class="btn" href="#/dpick/' + cid + '/' + encodeURIComponent(x.id) + '">' + (x.cands.length ? 'Pick the tank' : 'Assign to a tank') + '</a></div>';
+      }).join('') : '<div class="empty">Every delivery has a tank.</div>');
+    if (rules.length) body += '<div class="lbl sec">Remembered</div>' + rules.map(function (r, i) {
+      return '<div class="card"><div class="nm">' + esc(r.product) + ' billed to ' + esc(r.loc) + '</div><div class="ds">' + (r.ask ? 'Asks each time. One of the choices: ' : 'Goes to ') + tankLine(r.tid) + (r.ask ? '' : ', every time') + '.</div>' +
+        '<button class="btn light" data-act="drulestop" data-cid="' + cid + '" data-i="' + i + '">Stop doing this</button></div>';
+    }).join('') + '<div class="ds">Stopping keeps the deliveries already placed where they are.</div>';
+    if (sk.length) body += '<div class="lbl sec">Set aside (not a tank fill)</div>' + sk.map(function (x) {
+      return '<div class="card"><div class="nm">' + n1(FI.num(x.gallons)) + ' gal of ' + esc(x.product) + '</div><div class="ds">Billed to ' + esc(x.loc) + ' · ' + dDay(x.date) + ' · field ticket ' + esc(x.ticket) + '</div>' +
+        '<button class="btn light" data-act="dunpick" data-cid="' + cid + '" data-id="' + esc(x.id) + '">Put it back</button></div>';
+    }).join('');
+    return shell('Deliveries', '/c/' + cid, body, esc(c.name));
+  }
+  function pickScreen(cid, id) {
+    var c = customer(cid), x = c && canManage(c) && S.assign ? delivItem(cid, id) : null;
+    if (!x) return c && canManage(c) && S.assign ? delivScreen(cid) : home();
+    var pk = prodKey(x.product), lk = FI.nameKey(x.loc), word = FI.nameKey(String(x.loc).split(/[\s\-]/)[0]);
+    var all = S.tanks.filter(function (t) { var l = locationOf(t.lid); return l && l.cid === cid && (!t.inactive || t.id === x.now); });
+    var rank = function (t) { var k = FI.nameKey(locationOf(t.lid).name); return (x.cands.indexOf(t.id) >= 0 ? 0 : prodKey(t.product) === pk ? 10 : 20) + (k === lk ? 0 : word && k.indexOf(word) === 0 ? 1 : 2); };
+    all.sort(function (a, b) { return rank(a) - rank(b) || locationOf(a.lid).name.localeCompare(locationOf(b.lid).name, 'en', { numeric: true }) || a.no - b.no; });
+    var top = all.filter(function (t) { return rank(t) < 20; }), rest = all.filter(function (t) { return rank(t) >= 20; });
+    var own = all.some(function (t) { return !t.inactive && FI.nameKey(locationOf(t.lid).name) === lk && prodKey(t.product) === pk; });
+    var row = function (t) {
+      var l = locationOf(t.lid), st = status(t.id);
+      return '<label class="prow" data-k="' + esc(FI.nameKey(l.name + ' ' + t.product)) + '"><input type="radio" name="pt" value="' + esc(t.id) + '" data-same="' + (prodKey(t.product) === pk ? 1 : 0) + '" data-here="' + (FI.nameKey(l.name) === lk ? 1 : 0) + '" data-prod="' + esc(t.product) + '"' + (x.now === t.id ? ' checked' : '') + '>' +
+        '<span><b>' + esc(l.name) + '</b> · ' + tankName(t) + ' <span class="prod">' + esc(t.product) + '</span>' + (x.now === t.id ? ' <span class="chip gray">it is here now</span>' : '') +
+        '<br><span class="ds">' + (st.last ? n1(FI.num(st.last.gallons)) + ' gal on ' + dDate(st.last.at) : 'no reading yet') + (t.size > 0 ? ' · holds ' + n1(FI.num(t.size), 0) + ' gal' : '') + '</span></span></label>';
+    };
+    var body = '<div class="card"><div class="nm">' + n1(FI.num(x.gallons)) + ' gal of ' + esc(x.product) + '</div><div class="ds">Billed to ' + esc(x.loc) + ' · delivered ' + dDay(x.date) + ' · field ticket ' + esc(x.ticket) + '</div></div>' +
+      '<div class="card form"><div class="ttl">' + (x.cands.length ? 'Which tank got it?' : top.length ? 'Tanks that hold ' + esc(x.product) : 'No tank on file holds ' + esc(x.product)) + '</div>' + top.map(row).join('') +
+      (rest.length ? '<a class="flink more" href="#" data-act="pmore">Show every tank</a><div id="prest" style="display:none"><input class="search" id="pq" type="search" placeholder="Find a location or product" autocomplete="off">' + rest.map(row).join('') + '</div>' : '') +
+      '<label class="prow"><input type="radio" name="pt" value="none"' + (x.aside ? ' checked' : '') + '><span><b>It did not go into a tank</b><br><span class="ds">Set it aside. It will not count in any tank.</span></span></label>' +
+      '<div id="pnote" data-own="' + (own ? 1 : 0) + '"></div></div>' +
+      '<div id="err" class="err"></div><button class="btn" data-act="dplace" data-cid="' + cid + '" data-id="' + esc(x.id) + '">Save</button>' +
+      (x.how === 'pick' || x.aside ? '<button class="btn light" data-act="dunpick" data-cid="' + cid + '" data-id="' + esc(x.id) + '">Put it back to automatic</button>' : '');
+    return shell(x.now ? 'Wrong tank?' : x.cands.length ? 'Pick the tank' : 'Assign to a tank', x.now ? '/t/' + x.now : '/deliv/' + cid, body, esc(c.name));
+  }
+  /** Under the list: what picking this tank will do next time. A rule is only offered for the same product in a tank at another location. */
+  function pickNote() {
+    var box = document.getElementById('pnote'), sel = document.querySelector('input[name="pt"]:checked'), r = route(), x = box && delivItem(r.arg, r.arg2), h = '';
+    if (!box) return;
+    if (sel && x && sel.value !== 'none') {
+      var what = esc(x.product) + ' is billed to ' + esc(x.loc);
+      if (sel.value === x.now) h = '';
+      else if (sel.getAttribute('data-same') !== '1') h = '<div class="warn">This tank holds ' + esc(sel.getAttribute('data-prod')) + '. The ticket says ' + esc(x.product) + '. It will be used for this delivery only.</div>';
+      else if (sel.getAttribute('data-here') === '1' || x.cands.indexOf(sel.value) >= 0) h = '<div class="ds">This delivery only.</div>';
+      else if (box.getAttribute('data-own') !== '1') h = '<label class="check"><input type="checkbox" id="rem" data-mode="every"' + (x.now ? '' : ' checked') + '> Do this every time ' + what + '</label>' + (x.how === 'rule' ? '<div class="ds">Ticking this replaces what was remembered before.</div>' : '');
+      else h = '<label class="check"><input type="checkbox" id="rem" data-mode="ask"> From now on, ask me which tank each time ' + what + '</label><div class="ds">' + esc(x.loc) + ' has its own ' + esc(x.product) + ' tank, so a ticket cannot tell the two apart.</div>';
+    }
+    box.innerHTML = h;
+  }
+  function placeDelivery(btn) {
+    var cid = btn.getAttribute('data-cid'), x = delivItem(cid, btn.getAttribute('data-id')), err = document.getElementById('err'), sel = document.querySelector('input[name="pt"]:checked'); if (!x) return;
+    err.textContent = '';
+    if (!sel) { err.textContent = 'Pick the tank first.'; return; }
+    var none = sel.value === 'none', tid = none ? '' : sel.value, rem = document.getElementById('rem'), remember = !none && rem && rem.checked ? rem.getAttribute('data-mode') : '', back = x.now && !none ? '#/t/' + tid : '#/deliv/' + cid;
+    if (!none && tid === x.now && !remember) { location.hash = back; return; }                            // nothing changed
+    if (LIVE) return liveAdd(btn, { act: 'dassign', cid: cid, ticket: x.ticket, n: x.n, tid: tid, none: none, remember: remember }, function () { return back; }, none ? 'Set aside.' : 'Delivery placed.');
+    var keep = function (q) { return q.id !== x.id; };                                                       // the test version just shows what would happen
+    S.todo = (S.todo || []).filter(keep); S.skipped = (S.skipped || []).filter(keep); S.deliveries = (S.deliveries || []).filter(keep);
+    var item = { cid: cid, id: x.id, ticket: x.ticket, n: x.n, date: x.date, gallons: x.gallons, product: x.product, loc: x.loc };
+    if (none) S.skipped.push(item);
+    else S.deliveries.push({ id: x.id, tid: tid, at: new Date(x.date + 'T02:00:00').toISOString(), gallons: x.gallons, ticket: x.ticket, n: x.n, date: x.date, loc: x.loc, product: x.product, how: remember === 'every' ? 'rule' : 'pick' });
+    if (remember) { S.rules = (S.rules || []).filter(function (q) { return !(q.cid === cid && FI.nameKey(q.loc) === FI.nameKey(x.loc) && prodKey(q.product) === prodKey(x.product) && !q.ask); }); S.rules.push({ cid: cid, loc: x.loc, product: x.product, tid: tid, ask: remember === 'ask', from: '' }); }
+    if (remember === 'every') { S.todo.filter(function (q) { return q.cid === cid && FI.nameKey(q.loc) === FI.nameKey(x.loc) && prodKey(q.product) === prodKey(x.product); }).forEach(function (q) { S.deliveries.push({ id: q.id, tid: tid, at: new Date(q.date + 'T02:00:00').toISOString(), gallons: q.gallons, ticket: q.ticket, n: q.n, date: q.date, loc: q.loc, product: q.product, how: 'rule' }); });
+      S.todo = S.todo.filter(function (q) { return !(q.cid === cid && FI.nameKey(q.loc) === FI.nameKey(x.loc) && prodKey(q.product) === prodKey(x.product)); }); }
+    save(); toast(none ? 'Set aside.' : 'Delivery placed.'); location.hash = back;
+  }
+  function unpickDelivery(btn) {
+    var cid = btn.getAttribute('data-cid'), x = delivItem(cid, btn.getAttribute('data-id')); if (!x) return;
+    if (LIVE) return liveAdd(btn, { act: 'dunpick', cid: cid, ticket: x.ticket, n: x.n }, function () { return '#/deliv/' + cid; }, 'Put back.');
+    var keep = function (q) { return q.id !== x.id; };
+    S.skipped = (S.skipped || []).filter(keep); S.deliveries = (S.deliveries || []).filter(keep);
+    S.todo = (S.todo || []).filter(keep).concat([{ cid: cid, id: x.id, ticket: x.ticket, n: x.n, date: x.date, gallons: x.gallons, product: x.product, loc: x.loc, cands: [] }]);
+    save(); toast('Put back.'); location.hash = '#/deliv/' + cid; render();
+  }
+  function stopRule(btn) {
+    var cid = btn.getAttribute('data-cid'), r = (S.rules || []).filter(function (x) { return x.cid === cid; })[+btn.getAttribute('data-i')]; if (!r) return;
+    if (btn.getAttribute('data-sure') !== '1') { btn.setAttribute('data-sure', '1'); btn.textContent = 'Press again to stop it'; return; }
+    if (LIVE) return liveAdd(btn, { act: 'drulestop', cid: cid, loc: r.loc, product: r.product, tid: r.tid }, function () { return '#/deliv/' + cid; }, 'Stopped.');
+    S.rules = S.rules.filter(function (x) { return x !== r; }); save(); toast('Stopped.'); render();
   }
   /* account manager: change a tank's product or size, or a location's name */
   function editLocScreen(lid) {
@@ -864,7 +974,8 @@ var FI_PDF = (function () {
     var items = rs.map(function (r) { return { at: r.at, r: r }; }).concat(dl.map(function (d) { return { at: d.at, d: d }; })).sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; }).slice(0, 10);
     var hist = '<div class="card"><div class="ttl">Readings' + (dl.length ? ' and deliveries' : '') + '</div>' +
       (st.since > 0 ? '<div class="ds">' + n1(st.since) + ' gal delivered since the last reading. It is counted in the days until empty.</div>' : '') + (items.length ? items.map(function (it) {
-      if (it.d) return '<div class="hrow"><div><b>+' + n1(FI.num(it.d.gallons)) + ' gal delivered</b> · ' + dDate(it.d.at) + '</div><div class="ds">field ticket ' + esc(it.d.ticket) + '</div></div>';
+      if (it.d) return '<div class="hrow"><div><b>+' + n1(FI.num(it.d.gallons)) + ' gal delivered</b> · ' + (it.d.date ? dDay(it.d.date) : dDate(it.d.at)) + (mgr && S.assign && it.d.n ? ' <a class="flink" href="#/dpick/' + l.cid + '/' + encodeURIComponent(it.d.id) + '">Wrong tank?</a>' : '') + '</div><div class="ds">field ticket ' + esc(it.d.ticket) +
+        (it.d.loc && FI.nameKey(it.d.loc) !== FI.nameKey(l.name) ? ' · billed to ' + esc(it.d.loc) : '') + (it.d.how === 'pick' ? ' · placed by hand' : '') + '</div></div>';
       var r = it.r, i = rs.indexOf(r), b = btw(tid, rs[i - 1] || null, r);
       return '<div class="hrow"><div><b>' + n1(FI.num(r.gallons)) + ' gal</b> · ' + dTime(r.at) + (mgr && r.sent !== false && !/^START/.test(r.id) ? ' <a class="flink" href="#/fix/' + encodeURIComponent(r.id) + '">Fix</a>' : '') + '</div><div class="ds">' +
         (b.first ? 'first reading' : b.filled ? 'tank was filled' : t.batch ? n1(b.usage) + ' gal pulled' : 'used ' + n1(b.usage) + ' gal, ' + n1(b.actualQpd) + ' qt/day') + (b.delivered > 0 ? ' (after ' + n1(b.delivered) + ' gal delivered)' : '') + ' · ' + esc(r.by) +
@@ -1200,10 +1311,11 @@ var FI_PDF = (function () {
     var r = route(), h;
     if (r.name === 'c') h = customerScreen(r.arg); else if (r.name === 'l') h = locationScreen(r.arg); else if (r.name === 't') h = tankScreen(r.arg);
     else if (r.name === 'add') h = addLocationScreen(r.arg, r.arg2); else if (r.name === 'r') h = routeScreen(r.arg, r.arg2); else if (r.name === 'addtank') h = addTankScreen(r.arg); else if (r.name === 'addwell') h = addWellScreen(r.arg);
-    else if (r.name === 'manage') h = manageScreen(r.arg); else if (r.name === 'fix') h = fixScreen(decodeURIComponent(r.arg)); else if (r.name === 'editloc') h = editLocScreen(r.arg); else if (r.name === 'fill') h = fillScreen(r.arg); else if (r.name === 'out') h = outScreen(); else if (r.name === 'table') h = tableScreen(); else h = home();
+    else if (r.name === 'manage') h = manageScreen(r.arg); else if (r.name === 'fix') h = fixScreen(decodeURIComponent(r.arg)); else if (r.name === 'editloc') h = editLocScreen(r.arg); else if (r.name === 'fill') h = fillScreen(r.arg); else if (r.name === 'deliv') h = delivScreen(r.arg); else if (r.name === 'dpick') h = pickScreen(r.arg, r.arg2); else if (r.name === 'out') h = outScreen(); else if (r.name === 'table') h = tableScreen(); else h = home();
     app.innerHTML = h;
     if (r.name === 't' && document.getElementById('tf')) preview(r.arg);
     if (r.name === 'fill') fillList.last = fillList(r.arg);
+    if (r.name === 'dpick') pickNote();
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('[data-act]') : null; if (!b) return;
@@ -1221,17 +1333,20 @@ var FI_PDF = (function () {
     else if (act === 'copypass') copyPass(); else if (act === 'sharepass') sharePass(); else if (act === 'pastepass') pastePass(); else if (act === 'usepass') usePass((document.getElementById('passbox') || {}).value);
     else if (act === 'editloc') saveLocEdit(b);
     else if (act === 'fixsave') fixReading(b, false); else if (act === 'fixdel') fixReading(b, true);
+    else if (act === 'dplace') placeDelivery(b); else if (act === 'dunpick') unpickDelivery(b); else if (act === 'drulestop') stopRule(b);
+    else if (act === 'pmore') { b.style.display = 'none'; document.getElementById('prest').style.display = ''; }
     else if (act === 'fillcsv') fillCsv(b.getAttribute('data-cid'));
     else if (act === 'fillpdf') fillPdf(b.getAttribute('data-cid'));
     else if (act === 'reset') { if (b.getAttribute('data-sure')) { seed(); toast('Test data is back to the start.'); render(); } else { b.setAttribute('data-sure', '1'); b.textContent = 'Tap again to erase what you entered'; } }
   });
-  document.addEventListener('change', function (e) { if (e.target && e.target.classList && e.target.classList.contains('tact')) setActive(e.target); });
+  document.addEventListener('change', function (e) { if (e.target && e.target.classList && e.target.classList.contains('tact')) setActive(e.target); else if (e.target && e.target.name === 'pt') pickNote(); });
   document.addEventListener('input', function (e) {
     var r = route(), el = e.target;
     if (r.name === 't') preview(r.arg);
     else if (r.name === 'fill' && (el.id === 'fd' || el.id === 'fg')) fillList.last = fillList(r.arg);
     else if (r.name === 'add' && el.id === 'locname') dupCheck(r.arg);
     else if (el.id === 'mq') { var k = FI.nameKey(el.value), hit = 0; Array.prototype.forEach.call(document.querySelectorAll('.mcard'), function (c) { var on = !k || c.getAttribute('data-k').indexOf(k) >= 0; c.style.display = on ? '' : 'none'; if (on) hit++; }); document.getElementById('mnone').style.display = hit ? 'none' : ''; }
+    else if (el.id === 'pq') { var pk2 = FI.nameKey(el.value); Array.prototype.forEach.call(document.querySelectorAll('#prest .prow'), function (c) { c.style.display = !pk2 || c.getAttribute('data-k').indexOf(pk2) >= 0 ? '' : 'none'; }); }
     else if (el.id === 'q') document.getElementById('results').innerHTML = searchResults(el.value), document.getElementById('custs').style.display = FI.nameKey(el.value).length >= 2 ? 'none' : '';
   });
   window.addEventListener('hashchange', function () { render(); window.scrollTo(0, 0); });
@@ -1243,7 +1358,7 @@ var FI_PDF = (function () {
      put on the phone, load it - but never while someone is in the middle of a reading or an edit */
   if ('serviceWorker' in navigator && /^https:/.test(location.protocol)) {
     var hadWorker = !!navigator.serviceWorker.controller, wantReload = false;
-    var safeNow = function () { var r = route().name; return !(r === 't' || r === 'add' || r === 'addtank' || r === 'addwell' || r === 'fill' || r === 'edit' || r === 'editloc' || r === 'fix'); };
+    var safeNow = function () { var r = route().name; return !(r === 't' || r === 'add' || r === 'addtank' || r === 'addwell' || r === 'fill' || r === 'edit' || r === 'editloc' || r === 'fix' || r === 'dpick'); };
     var reloadIfSafe = function () { if (wantReload && safeNow()) { wantReload = false; location.reload(); } };
     navigator.serviceWorker.addEventListener('controllerchange', function () { if (!hadWorker) { hadWorker = true; return; } wantReload = true; reloadIfSafe(); });
     window.addEventListener('hashchange', reloadIfSafe);
