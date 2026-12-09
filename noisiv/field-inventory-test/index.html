@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t48)
+  NoisiV - Chemical Field Inventory, TEST version (t49)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -693,7 +693,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t48' : 'Test version t48') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t49' : 'Test version t49') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -1377,34 +1377,35 @@ var FI_PDF = (function () {
   }
 
   /* ---------- fill planner: the account manager asks for it (nothing is emailed on its own) ---------- */
-  function fillRows(cid, lowDays, lowGal) {
+  function fillRows(cid, lowDays, lowGal, minRoom) {
     var rows = [];
     locationsOf(cid).forEach(function (l) { tanksOf(l.id).forEach(function (t) {
       var st = status(t.id); if (!st.last) return;
-      var gal = FI.num(st.last.gallons), why = FI.fillCheck(gal, st.soon, lowDays, lowGal); if (!why) return;
-      var room = t.size > 0 ? Math.max(0, FI.round(t.size - gal, 0)) : NaN;
+      var gal = FI.num(st.last.gallons), room = t.size > 0 ? Math.max(0, FI.round(t.size - gal, 0)) : NaN;
+      var why = FI.fillCheck(gal, st.soon, lowDays, lowGal) || (minRoom > 0 && room >= minRoom ? 'room' : ''); if (!why) return;   // 'room' = it can take at least that many gallons
       rows.push({ tid: t.id, route: routeOf(l), location: l.name, tank: tankName(t), product: t.product || '', gallons: gal, days: st.soon, size: t.size > 0 ? t.size : NaN, room: room, why: why, read: st.last.at });
     }); });
     return rows.sort(function (a, b) { return (isFinite(a.days) ? a.days : 1e9) - (isFinite(b.days) ? b.days : 1e9); });
   }
   function fillScreen(cid) {
     var c = customer(cid); if (!c) return home();
-    var body = '<div class="card"><div class="lbl">Show tanks at or below</div><div class="pair">' +
+    var body = '<button class="btn" type="button" data-act="fillpdf" data-cid="' + esc(cid) + '">Download the fill sheet (PDF)</button>' +
+      '<div class="ds line">' + (LIVE ? 'The fill sheet downloads to this device. Open it and type in the boxes beside each tank: what the account manager wants delivered, and what was really delivered. It can also be printed and filled in by hand.' : 'In this test the fill sheet downloads to this device. Emailing it, sending it to the person delivering, and turning it into a field ticket come when sign-in is connected.') + '</div>' +
+      '<div class="card"><div class="lbl">Show tanks at or below</div><div class="pair">' +
       '<div><label class="ds" for="fd">Days until empty</label><input id="fd" type="text" inputmode="decimal" value="' + esc(c.lowDays > 0 ? c.lowDays : '') + '" placeholder="off"></div>' +
       '<div><label class="ds" for="fg">Gallons in tank</label><input id="fg" type="text" inputmode="decimal" value="' + esc(c.lowGal > 0 ? c.lowGal : '') + '" placeholder="off"></div></div>' +
-      '<div class="ds">The numbers come from the master file. Change them here for this look only. A tank shows when it meets either one.</div></div>' +
-      '<div id="fills"></div>' +
-      '<button class="btn" type="button" data-act="fillpdf" data-cid="' + esc(cid) + '">Download the fill sheet (PDF)</button>' +
-      '<div class="ds line">' + (LIVE ? 'The fill sheet downloads to this device. Open it and type in the boxes beside each tank: what the account manager wants delivered, and what was really delivered. It can also be printed and filled in by hand.' : 'In this test the fill sheet downloads to this device. Emailing it, sending it to the person delivering, and turning it into a field ticket come when sign-in is connected.') + '</div>';
+      '<div class="lbl sp">Or with room for at least</div><label class="ds" for="fr">Gallons of empty space in the tank</label><input id="fr" type="text" inputmode="decimal" placeholder="off (for example 100)">' +
+      '<div class="ds">The first two numbers come from the master file. Change any of them here for this look only. A tank shows when it meets any one of them.</div></div>' +
+      '<div id="fills"></div>';
     return shell('Fill planner', '/c/' + cid, body, c.name);
   }
   function fillList(cid) {
     var box = document.getElementById('fills'); if (!box) return [];
-    var rows = fillRows(cid, FI.num(document.getElementById('fd').value), FI.num(document.getElementById('fg').value));
+    var rows = fillRows(cid, FI.num(document.getElementById('fd').value), FI.num(document.getElementById('fg').value), FI.num((document.getElementById('fr') || {}).value));
     box.innerHTML = rows.length ? '<div class="lbl sec">' + rows.length + ' tank' + (rows.length === 1 ? '' : 's') + ' to fill</div>' + rows.map(function (r) {
       return '<div class="card frow" data-tid="' + esc(r.tid) + '"><label class="fpick"><input type="checkbox" class="fck" checked> <span class="nm">' + esc(r.location) + ' · ' + esc(r.tank) + '</span></label>' +
         '<div class="ds">' + esc(r.product || 'no product on file') + (r.route ? ' · Route ' + esc(r.route) : '') + '</div>' +
-        '<div class="ds line"><b' + (r.why !== 'days' ? ' class="hot"' : '') + '>' + n1(r.gallons) + ' gal</b> in the tank' + (isFinite(r.size) ? ' of ' + n1(r.size, 0) : '') + ' · <b' + (r.why !== 'gallons' ? ' class="hot"' : '') + '>' + (isFinite(r.days) ? (r.days <= 0 ? 'may be empty' : 'about ' + Math.max(1, Math.round(r.days)) + ' days left') : 'no rate set') + '</b> · read ' + ago(r.read) + '</div>' +
+        '<div class="ds line"><b' + (r.why === 'gallons' || r.why === 'both' ? ' class="hot"' : '') + '>' + n1(r.gallons) + ' gal</b> in the tank' + (isFinite(r.size) ? ' of ' + n1(r.size, 0) : '') + ' · <b' + (r.why === 'days' || r.why === 'both' ? ' class="hot"' : '') + '>' + (isFinite(r.days) ? (r.days <= 0 ? 'may be empty' : 'about ' + Math.max(1, Math.round(r.days)) + ' days left') : 'no rate set') + '</b>' + (isFinite(r.room) ? ' · <b' + (r.why === 'room' ? ' class="hot"' : '') + '>room for ' + n1(r.room, 0) + ' gal</b>' : '') + ' · read ' + ago(r.read) + '</div>' +
         '<div class="nrow"><span class="ds">Gallons to deliver</span><input class="fgal" type="text" inputmode="decimal" value="' + (isFinite(r.room) ? r.room : '') + '" placeholder="gal"></div></div>';
     }).join('') : '<div class="empty">No tank is at or below those numbers.</div>';
     return rows;
@@ -1419,8 +1420,9 @@ var FI_PDF = (function () {
     });
     if (!out.length) { toast('Tick at least one tank.', true); return; }
     var fd = FI.num(document.getElementById('fd').value), fg = FI.num(document.getElementById('fg').value), now = new Date();
-    var shown = 'Tanks at or below ' + [fd > 0 ? fd + ' days until empty' : '', fg > 0 ? fg + ' gallons in the tank' : ''].filter(Boolean).join(' or ') + '. "Suggested delivery" is the room left in the tank unless it was changed.';
-    var pdf = FI_PDF.fillSheet({ customer: c.name, by: S.user.name || '', email: S.user.email || '', requested: dTime(now.toISOString()), shown: fd > 0 || fg > 0 ? shown : '' }, out, typeof FI_LOGO === 'undefined' ? null : FI_LOGO);
+    var fr = FI.num((document.getElementById('fr') || {}).value);
+    var shown = 'Tanks ' + [fd > 0 || fg > 0 ? 'at or below ' + [fd > 0 ? fd + ' days until empty' : '', fg > 0 ? fg + ' gallons in the tank' : ''].filter(Boolean).join(' or ') : '', fr > 0 ? 'with room for at least ' + fr + ' gallons' : ''].filter(Boolean).join(', or ') + '. "Suggested delivery" is the room left in the tank unless it was changed.';
+    var pdf = FI_PDF.fillSheet({ customer: c.name, by: S.user.name || '', email: S.user.email || '', requested: dTime(now.toISOString()), shown: fd > 0 || fg > 0 || fr > 0 ? shown : '' }, out, typeof FI_LOGO === 'undefined' ? null : FI_LOGO);
     var day = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
     var blob = new Blob([pdf], { type: 'application/pdf' }), a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = 'Fill sheet - ' + c.name.replace(/[^A-Za-z0-9 &.-]+/g, ' ').trim() + ' - ' + day + '.pdf'; document.body.appendChild(a); a.click();
@@ -1484,7 +1486,7 @@ var FI_PDF = (function () {
   document.addEventListener('input', function (e) {
     var r = route(), el = e.target;
     if (r.name === 't') preview(r.arg);
-    else if (r.name === 'fill' && (el.id === 'fd' || el.id === 'fg')) fillList.last = fillList(r.arg);
+    else if (r.name === 'fill' && (el.id === 'fd' || el.id === 'fg' || el.id === 'fr')) fillList.last = fillList(r.arg);
     else if (r.name === 'add' && el.id === 'locname') dupCheck(r.arg);
     else if (el.id === 'mq') { var k = FI.nameKey(el.value), hit = 0; Array.prototype.forEach.call(document.querySelectorAll('.mcard'), function (c) { var on = !k || c.getAttribute('data-k').indexOf(k) >= 0; c.style.display = on ? '' : 'none'; if (on) hit++; }); document.getElementById('mnone').style.display = hit ? 'none' : ''; }
     else if (el.id === 'pq') { var pk2 = FI.nameKey(el.value); Array.prototype.forEach.call(document.querySelectorAll('#prest .prow'), function (c) { c.style.display = !pk2 || c.getAttribute('data-k').indexOf(pk2) >= 0 ? '' : 'none'; }); }
