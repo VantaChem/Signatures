@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t50)
+  NoisiV - Chemical Field Inventory, TEST version (t51)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -693,7 +693,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t50' : 'Test version t50') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t51' : 'Test version t51') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -707,7 +707,7 @@ var FI_PDF = (function () {
     var notice = !LIVE ? '' : (!S.passBad && pd >= 0 && pd <= 7 ? '<div class="warn">Your sign-in runs out ' + (pd < 1 ? 'today' : 'in ' + pd + ' day' + (pd === 1 ? '' : 's')) + '. While you have service, open NoisiV \u2192 Customer Area \u2192 Chemical Field Inventory once to renew it. Readings keep saving on this phone either way.</div>' : '') + (S.passBad ? '<div class="warn">Your sign-in has run out. Open this page from NoisiV again to send readings.</div>' : '') +
       (!S.customers.length ? '<div class="card"><div class="ds">' + (S.syncedAt ? 'No customers are assigned to you yet. Ask Mark to add you on the customer\'s inventory file.' : 'Getting your tanks\u2026 this needs service the first time.') + '</div></div>' : '');
     var body = '<div class="who">Signed in as <b>' + esc(S.user.name || 'you') + '</b>' + (S.user.canAdd ? ' (account manager)' : '') + '</div>' + notice +
-      '<input class="search" id="q" type="search" placeholder="Find a location or well" autocomplete="off"><div id="results"></div><div id="custs">' +
+      '<div id="custs">' +
       S.customers.map(function (c) {
         var ls = locationsOf(c.id), tanks = ls.reduce(function (t, l) { return t + tanksOf(l.id).length; }, 0);
         return '<a class="card link" href="#/c/' + c.id + '">' + logoOf(c.id) + '<div class="nm">' + esc(c.name) + '</div><div class="ds">' + ls.length + ' location' + (ls.length === 1 ? '' : 's') + ' · ' + tanks + ' tank' + (tanks === 1 ? '' : 's') + '</div>' + (canManage(c) && todoOf(c.id).length ? '<div><span class="chip amber">' + needText(todoOf(c.id).length) + '</span></div>' : '') + '</a>';
@@ -716,14 +716,15 @@ var FI_PDF = (function () {
         '<div id="copybox" class="card form" style="display:none"><div class="ds cmsg"></div><textarea readonly rows="3" style="font-size:12px;word-break:break-all"></textarea>' + (navigator.share ? '<button class="btn light small" data-act="sharepass">Send it another way (Share)</button>' : '') + '</div>' : '') : '<div class="tools"><button class="btn light small" data-act="reset">Start the test over</button></div>');
     return shell('Chemical Field Inventory', '', body);
   }
-  function searchResults(q) {
+  function searchResults(q, cid) {      // the search sits on each customer's screen (Mark, 12/9), so it only looks inside that customer
     var k = FI.nameKey(q); if (k.length < 2) return '';
     var hits = S.locations.filter(shown).filter(function (l) {
+      if (cid && l.cid !== cid) return false;
       if (FI.nameKey(l.name).indexOf(k) >= 0) return true;
       return tanksOf(l.id).some(function (t) { return linksOf(t.id).some(function (w) { return FI.nameKey(w.well).indexOf(k) >= 0; }); });
     }).slice(0, 12);
     if (!hits.length) return '<div class="empty">Nothing matches.</div>';
-    return hits.map(function (l) { return locCard(l, true); }).join('');
+    return hits.map(function (l) { return locCard(l, !cid); }).join('');
   }
   function locCard(l, withCustomer) {
     var ts = tanksOf(l.id), r = routeOf(l);
@@ -736,13 +737,15 @@ var FI_PDF = (function () {
     var c = customer(cid); if (!c) return home();
     var routes = routesOf(cid), loose = inRoute(cid, ''), body = logoOf(cid), td = canManage(c) ? todoOf(cid) : [];
     if (td.length) body += '<a class="warn wlink" href="#/deliv/' + cid + '"><b>' + needText(td.length) + '.</b> Tap here to say which tank got ' + (td.length === 1 ? 'it' : 'them') + '.</a>';
+    if (routes.length || loose.length) body += '<input class="search" id="cq" data-cid="' + esc(cid) + '" type="search" placeholder="Find a location or well" autocomplete="off"><div id="cresults"></div>';
+    body += '<div id="cbody">';
     if (routes.length) body += '<div class="lbl sec">Routes</div>' + routes.map(function (r) {
       var ls = inRoute(cid, FI.nameKey(r));
       return '<a class="card link route" href="#/r/' + cid + '/' + encodeURIComponent(FI.nameKey(r)) + '"><div class="nm">Route ' + esc(r) + '</div><div class="ds">' + ls.length + ' location' + (ls.length === 1 ? '' : 's') + '</div><div>' + worstChip(ls) + '</div></a>';
     }).join('');
     if (loose.length) body += (routes.length ? '<div class="lbl sec">Not on a route</div>' : '') + loose.map(function (l) { return locCard(l); }).join('');
     if (!routes.length && !loose.length) body += '<div class="empty">No locations yet.</div>';
-    body += '<a class="btn light" href="#/fill/' + cid + '">Fill planner</a>';
+    body += '</div><a class="btn light" href="#/fill/' + cid + '">Fill planner</a>';
     body += mayAdd(cid) ? '<a class="btn light" href="#/add/' + cid + '">+ Add a location</a>' : '';
     return shell(c.name, '/', body, routes.length ? 'Pick a route or a location' : 'Pick a location', canManage(c) ? '<a class="back tool" href="#/manage/' + cid + '">Edit tank information</a>' : '');
   }
@@ -1490,7 +1493,7 @@ var FI_PDF = (function () {
     else if (r.name === 'add' && el.id === 'locname') dupCheck(r.arg);
     else if (el.id === 'mq') { var k = FI.nameKey(el.value), hit = 0; Array.prototype.forEach.call(document.querySelectorAll('.mcard'), function (c) { var on = !k || c.getAttribute('data-k').indexOf(k) >= 0; c.style.display = on ? '' : 'none'; if (on) hit++; }); document.getElementById('mnone').style.display = hit ? 'none' : ''; }
     else if (el.id === 'pq') { var pk2 = FI.nameKey(el.value); Array.prototype.forEach.call(document.querySelectorAll('#prest .prow'), function (c) { c.style.display = !pk2 || c.getAttribute('data-k').indexOf(pk2) >= 0 ? '' : 'none'; }); }
-    else if (el.id === 'q') document.getElementById('results').innerHTML = searchResults(el.value), document.getElementById('custs').style.display = FI.nameKey(el.value).length >= 2 ? 'none' : '';
+    else if (el.id === 'cq') document.getElementById('cresults').innerHTML = searchResults(el.value, el.getAttribute('data-cid')), document.getElementById('cbody').style.display = FI.nameKey(el.value).length >= 2 ? 'none' : '';
   });
   window.addEventListener('hashchange', function () { render(); window.scrollTo(0, 0); });
   function updateNet() { var n = document.querySelector('.net'); if (n) n.innerHTML = netLine(); var sy = document.getElementById('synced'); if (sy && LIVE) sy.textContent = syncedLine(); }      // never redraw the whole screen here: someone may be halfway through a reading
