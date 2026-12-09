@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t40)
+  NoisiV - Chemical Field Inventory, TEST version (t41)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -85,6 +85,12 @@
   .flink { color: #A6CF45; font-size: 13px; font-weight: 700; margin-left: 8px; text-decoration: underline; }
   .hrow { border-top: 1px solid #262C22; padding: 9px 0 4px; } .hrow:first-of-type { border-top: 0; }
   .wait { color: #FFCB6B; font-weight: 700; }
+  .gpsbox { margin: 0 0 12px; } .gpsbox .btn.light { margin-bottom: 4px; } .gpsbox .gpsnote { text-align: center; margin: 0; } .gpsbox .card { margin-bottom: 0; } .gpsbox .card .btn { margin: 10px 0 0; }
+  .gpsline { font-size: 16.5px; color: #FFFFFF; display: flex; align-items: center; gap: 10px; }
+  .gpserr { color: #FF9B93; font-weight: 700; font-size: 14.5px; }
+  .gpscount { text-align: center; margin: -4px 0 10px; }
+  .spin { width: 16px; height: 16px; flex: none; border: 2px solid #4B5544; border-top-color: #A6CF45; border-radius: 50%; display: inline-block; animation: vcspin .9s linear infinite; }
+  @keyframes vcspin { to { transform: rotate(360deg); } }
   .empty { color: #9AA394; padding: 6px 2px 14px; }
   .tools { margin-top: 18px; }
   footer { color: #7D8677; font-size: 13px; text-align: center; margin: 22px 0 0; } footer a { color: #A9B1A3; }
@@ -438,7 +444,7 @@ var FI_PDF = (function () {
 
   /* ---------- storage ---------- */
   function seed() { S = fiSampleData(Date.now()); save(); }
-  function blank() { return { v: 1, live: true, user: { name: '', email: '', canAdd: false }, customers: [], locations: [], tanks: [], links: [], readings: [], deliveries: [], todo: null, rules: [], skipped: [], assign: false, adds: [], wellNames: {}, products: [], syncedAt: '', passBad: false }; }
+  function blank() { return { v: 1, live: true, user: { name: '', email: '', canAdd: false }, customers: [], locations: [], tanks: [], links: [], readings: [], deliveries: [], todo: null, rules: [], skipped: [], assign: false, gps: [], gpsOn: false, adds: [], wellNames: {}, products: [], syncedAt: '', passBad: false }; }
   function load() {
     try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
     if (LIVE) { if (!S || S.v !== 1 || !S.customers) S = blank(); takePass(); return; }
@@ -497,6 +503,7 @@ var FI_PDF = (function () {
     if (!p) { if (loud) toast('Open this page from NoisiV to sign in.', true); return; }
     if (!navigator.onLine) { if (loud) toast('No service. Readings stay on this phone until there is.', true); return; }
     syncing = true; updateNet();
+    var gpsNo = [];
     var out = S.readings.filter(function (r) { return !r.sent && !r.bad; });
     var send = out.length ? fetch(LIVE.api + '?fi=save', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ t: p, readings: out.map(function (r) { return { id: r.id, tid: r.tid, at: r.at, gallons: r.gallons, note: r.note, tankOn: r.tankOn, tankWhy: r.tankWhy, wells: r.wells }; }) }) }).then(jsonOf) : Promise.resolve({ ok: true, saved: [], refused: [] });
@@ -505,6 +512,17 @@ var FI_PDF = (function () {
       (a.saved || []).forEach(function (rid) { S.readings.forEach(function (r) { if (r.id === rid) r.sent = true; }); });
       (a.refused || []).forEach(function (x) { S.readings.forEach(function (r) { if (r.id === x.id) r.bad = x.why || 'not accepted'; }); });
       save();
+      var pts = (S.gps || []).slice(0, 100);                              // tank locations taken on this phone and not sent yet
+      if (!pts.length) return null;
+      return fetch(LIVE.api + '?fi=save', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t: p, act: 'gps', points: pts }) }).then(jsonOf).then(function (g) {
+        if (g && g.why === 'pass') { S.passBad = true; throw new Error('pass'); }
+        if (!g || g.gps !== true) return;                                 // not handled this time: they stay on the phone
+        var done = {};
+        (g.saved || []).forEach(function (id) { done[id] = 1; }); (g.had || []).forEach(function (x) { done[x.tid] = 1; });
+        (g.refused || []).forEach(function (x) { done[x.tid] = 1; gpsNo.push(x); });
+        S.gps = (S.gps || []).filter(function (x) { return !done[x.tid]; }); save();
+      });
+    }).then(function () {
       return fetch(LIVE.api + '?view=safety&fi=data&t=' + encodeURIComponent(p)).then(jsonOf);
     }).then(function (d) {
       if (d && d.why === 'pass') { S.passBad = true; throw new Error('pass'); }
@@ -512,14 +530,17 @@ var FI_PDF = (function () {
       var mine = S.readings.filter(function (r) { return !r.sent; }), have = {};
       d.readings.forEach(function (r) { have[r.id] = 1; });
       S.user = { name: d.user.name, email: d.user.email, canAdd: false };
-      S.customers = d.customers; S.locations = d.locations; S.tanks = d.tanks; S.links = d.links; S.deliveries = d.deliveries || []; S.todo = d.todo || null; S.rules = d.rules || []; S.skipped = d.skipped || []; S.assign = d.assign === true;
+      S.customers = d.customers; S.locations = d.locations; S.tanks = d.tanks; S.links = d.links; S.deliveries = d.deliveries || []; S.todo = d.todo || null; S.rules = d.rules || []; S.skipped = d.skipped || []; S.assign = d.assign === true; S.gpsOn = d.gps === true;
+      S.gps = (S.gps || []).filter(function (x) { return tankOf(x.tid); });
+      S.gps.forEach(function (x) { var g0 = tankOf(x.tid); if (!hasGps(g0)) { g0.lat = x.lat; g0.lng = x.lng; } });       // taken on this phone, not sent yet: the button stays away
       var pr = {}; S.products = []; d.tanks.forEach(function (t) { var k = FI.nameKey(t.product); if (k && !pr[k]) { pr[k] = 1; S.products.push(t.product); } }); S.products.sort();
       S.wellNames = {}; d.links.forEach(function (k) { var c0 = custOfTank(k.tid); if (!c0) return; var list = S.wellNames[c0.id] = S.wellNames[c0.id] || []; if (list.indexOf(k.well) < 0) list.push(k.well); });
       S.readings = d.readings.concat(mine.filter(function (r) { return !have[r.id] && tankOf(r.tid); }));
       mine.filter(function (r) { return !r.bad; }).sort(function (a, b) { return a.at < b.at ? -1 : 1; }).forEach(applyReading);   // what is still only on this phone counts too
       S.syncedAt = new Date().toISOString(); S.passBad = false; S.problems = d.problems || [];
       save(); loadLogos();
-      if (loud) toast('Up to date.');
+      if (gpsNo.length) toast('A tank location was not accepted: ' + (gpsNo[0].why || 'try again at the tank') + '.', true);
+      else if (loud) toast('Up to date.');
     }).catch(function (e) {
       save();
       if (loud || String(e && e.message) === 'pass') toast(String(e && e.message) === 'pass' ? 'Your sign-in has run out. Open this page from NoisiV again.' : 'Could not reach the tracker. Readings stay on this phone and will be sent later.', true);
@@ -656,7 +677,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t40' : 'Test version t40') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t41' : 'Test version t41') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -714,7 +735,7 @@ var FI_PDF = (function () {
   function manageScreen(cid) {
     var c = customer(cid); if (!c || !canManage(c)) return home();
     var ls = allLocationsOf(cid), off = 0, probs = (S.problems || []).filter(function (x) { return typeof x === 'string' && x.length > 20 && !(S.assign && /^Delivery not matched/.test(x)); }), nd = todoOf(cid).length;
-    var body = (probs.length ? '<div class="warn">' + probs.map(esc).join('<br>') + '</div>' : '') + '<a class="btn" href="#/add/' + cid + '">+ Add a location</a>' + (S.assign ? '<a class="btn light" href="#/deliv/' + cid + '">Deliveries' + (nd ? ' (' + needText(nd) + ')' : '') + '</a>' : '') + '<div class="card"><div class="ds">Press Edit on a location to change its name, its tanks\' products and sizes, and which tanks are active. An inactive tank keeps its readings but stops showing in the lists and the fill planner.' + (LIVE ? ' This needs service.' : '') + '</div></div>' +
+    var body = (probs.length ? '<div class="warn">' + probs.map(esc).join('<br>') + '</div>' : '') + '<a class="btn" href="#/add/' + cid + '">+ Add a location</a>' + (S.assign ? '<a class="btn light" href="#/deliv/' + cid + '">Deliveries' + (nd ? ' (' + needText(nd) + ')' : '') + '</a>' : '') + (gpsOn() ? '<div class="ds gpscount">Lat and long captured: ' + gpsCount(cid) + '.</div>' : '') + '<div class="card"><div class="ds">Press Edit on a location to change its name, its tanks\' products and sizes, and which tanks are active. An inactive tank keeps its readings but stops showing in the lists and the fill planner.' + (LIVE ? ' This needs service.' : '') + '</div></div>' +
       '<input class="search" id="mq" type="search" placeholder="Find a location, well or product" autocomplete="off"><div id="mnone" class="empty" style="display:none">Nothing matches.</div>' +
       ls.map(function (l) {
         var ts = allTanksOf(l.id); if (!ts.length) return '';
@@ -726,6 +747,7 @@ var FI_PDF = (function () {
       }).join('');
     return shell('Edit tank information', '/c/' + cid, body, esc(c.name) + ' · ' + off + ' inactive');
   }
+  function gpsCount(cid) { var n = 0, got = 0; allLocationsOf(cid).forEach(function (l) { tanksOf(l.id).forEach(function (t) { n++; if (hasGps(t)) got++; }); }); return got + ' of ' + n + ' tank' + (n === 1 ? '' : 's'); }
   /* ---------- account manager: deliveries that need a tank, and what the tracker was told to remember ---------- */
   function tankLine(tid) { var t = tankOf(tid), l = t && locationOf(t.lid); return t && l ? esc(l.name) + ' · ' + tankName(t) : 'a tank that is no longer listed'; }
   function delivScreen(cid) {
@@ -983,7 +1005,73 @@ var FI_PDF = (function () {
         (r.sent ? '' : ' · <span class="wait">on this phone</span>') + (r.tankOn === false ? '<br><b>Tank off:</b> ' + esc(r.tankWhy || '') : '') + (r.wells || []).filter(function (w) { return w.note || w.on === false; }).map(function (w) { return '<br>' + esc(w.well) + (w.on === false ? ' <b>off</b>' : '') + (w.note ? ': ' + esc(w.note) : ''); }).join('') + (r.note ? '<br>' + esc(r.note) : '') + '</div></div>';
     }).join('') : '<div class="empty">No readings yet.</div>') + '</div>';
     var add = mayAdd(l.cid) && !t.batch ? '<a class="btn light" href="#/addwell/' + tid + '">+ Add a well to this tank</a>' : '';
-    return shell(tankName(t) + ' · ' + t.product + (t.batch ? ' · batch' : ''), '/l/' + l.id, summaryCard(t, st) + form + hist + add, esc(l.name) + ' · ' + esc(customer(l.cid).name));
+    return shell(tankName(t) + ' · ' + t.product + (t.batch ? ' · batch' : ''), '/l/' + l.id, summaryCard(t, st) + gpsCard(t) + form + hist + add, esc(l.name) + ' · ' + esc(customer(l.cid).name));
+  }
+
+  /* ---------- where the tank is: lat and long, taken ONCE, standing at the tank ---------- */
+  var GPS = { watch: null, timer: null, best: null, tid: '' };
+  var GPS_GOOD_M = 10, GPS_ROUGH_M = 50, GPS_WAIT_MS = 20000;            // stop as soon as it is within 10 m; after 20 s take the best there is; over 50 m = rough
+  function gpsOn() { return LIVE ? S.gpsOn === true : true; }             // the real page waits until the tracker can save them
+  function hasGps(t) { return !!t && isFinite(parseFloat(t.lat)) && isFinite(parseFloat(t.lng)); }
+  function feet(m) { var f = m * 3.281; return f < 30 ? Math.max(5, Math.round(f / 5) * 5) : Math.round(f / 10) * 10; }
+  function gpsCard(t) { return !gpsOn() || hasGps(t) || t.inactive ? '' : '<div id="gpsbox" class="gpsbox">' + gpsHtml(t.id, 'ask') + '</div>'; }
+  function gpsHtml(tid, state, msg) {
+    var b = GPS.best, id = ' data-tid="' + esc(tid) + '"';
+    if (state === 'ask') return '<button class="btn light" data-act="gps"' + id + '>Capture lat and long</button><div class="ds gpsnote">One time only. Press it standing at the tank.</div>';
+    if (state === 'wait') return '<div class="card"><div class="gpsline"><span class="spin"></span><b>Finding this spot\u2026</b></div><div class="ds" id="gpsbest">Stand at the tank, out in the open. This takes a few seconds.</div>' +
+      '<button class="btn light small" data-act="gpscancel"' + id + '>Cancel</button></div>';
+    if (state === 'got' && b) { var rough = b.acc > GPS_ROUGH_M;
+      return '<div class="card"><div class="gpsline"><b>' + b.lat.toFixed(6) + ', ' + b.lng.toFixed(6) + '</b></div><div class="ds">Within about ' + feet(b.acc) + ' ft. ' +
+        (rough ? '<b>That is rough.</b> Step out into the open and try again for a closer one.' : 'Save it only if you are standing at the tank. It cannot be taken again.') + '</div>' +
+        (rough ? '<button class="btn" data-act="gps"' + id + '>Try again</button><button class="btn light" data-act="gpssave"' + id + '>Save it anyway</button>'
+               : '<button class="btn" data-act="gpssave"' + id + '>Save this location</button><button class="btn light" data-act="gps"' + id + '>Try again</button>') + '</div>'; }
+    return '<div class="card"><div class="gpserr">' + esc(msg || 'The phone could not give a location.') + '</div><button class="btn light" data-act="gps"' + id + '>Try again</button></div>';
+  }
+  function gpsBox() { return document.getElementById('gpsbox'); }
+  function gpsStop() {
+    if (GPS.watch !== null && navigator.geolocation) { try { navigator.geolocation.clearWatch(GPS.watch); } catch (e) {} }
+    clearTimeout(GPS.timer); GPS.watch = null; GPS.timer = null;
+  }
+  function gpsStart(tid) {
+    var box = gpsBox(); if (!box) return;
+    gpsStop(); GPS.best = null; GPS.tid = tid;
+    if (!navigator.geolocation) { box.innerHTML = gpsHtml(tid, 'err', 'This phone or browser cannot give a location.'); return; }
+    box.innerHTML = gpsHtml(tid, 'wait');
+    try {
+      GPS.watch = navigator.geolocation.watchPosition(function (p) {
+        var c = p && p.coords; if (GPS.tid !== tid || !c || !isFinite(c.latitude) || !isFinite(c.longitude)) return;
+        var acc = isFinite(c.accuracy) && c.accuracy >= 0 ? c.accuracy : 9999;
+        if (!GPS.best || acc < GPS.best.acc) GPS.best = { lat: c.latitude, lng: c.longitude, acc: acc, at: new Date().toISOString() };
+        var el = document.getElementById('gpsbest'); if (el) el.textContent = 'So far: within about ' + feet(GPS.best.acc) + ' ft. Hold still.';
+        if (GPS.best.acc <= GPS_GOOD_M) gpsDone(tid);
+      }, function (err) { gpsFail(tid, err); }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+    } catch (e) { GPS.watch = null; box.innerHTML = gpsHtml(tid, 'err', 'This phone or browser cannot give a location.'); return; }
+    GPS.timer = setTimeout(function () { gpsDone(tid); }, GPS_WAIT_MS);
+  }
+  function gpsDone(tid) {
+    if (GPS.tid !== tid) return;
+    gpsStop();
+    var box = gpsBox(); if (!box) return;
+    box.innerHTML = GPS.best ? gpsHtml(tid, 'got') : gpsHtml(tid, 'err', 'The phone could not get a location. Step out into the open and try again.');
+  }
+  function gpsFail(tid, err) {
+    if (GPS.tid !== tid) return;
+    if (GPS.best && !(err && err.code === 1)) return gpsDone(tid);        // something came in before it gave up: offer that
+    gpsStop();
+    var box = gpsBox(); if (!box) return;
+    box.innerHTML = gpsHtml(tid, 'err', err && err.code === 1 ? 'Location is switched off for this page. Allow location for it in the phone\'s settings, then try again.' : 'The phone could not get a location. Step out into the open and try again.');
+  }
+  function gpsCancel(tid) { gpsStop(); GPS.best = null; GPS.tid = ''; var box = gpsBox(); if (box) box.innerHTML = gpsHtml(tid, 'ask'); }
+  function gpsSave(tid) {
+    var b = GPS.best, t = tankOf(tid); if (!b || !t || GPS.tid !== tid) return;
+    var pt = { tid: tid, lat: Math.round(b.lat * 1e6) / 1e6, lng: Math.round(b.lng * 1e6) / 1e6, acc: Math.round(b.acc * 10) / 10, at: b.at };
+    t.lat = pt.lat; t.lng = pt.lng;
+    if (LIVE) { S.gps = (S.gps || []).filter(function (x) { return x.tid !== tid; }); S.gps.push(pt); }
+    gpsStop(); GPS.best = null; GPS.tid = '';
+    var kept = save(), box = gpsBox();
+    if (box && box.parentNode) box.parentNode.removeChild(box);           // only the button goes: a reading may be half entered on this screen
+    if (kept) toast(LIVE && !navigator.onLine ? 'Location saved. It will be sent when there is service.' : 'Location saved.');
+    sync();
   }
 
   /* ---------- the reading form ---------- */
@@ -1309,6 +1397,7 @@ var FI_PDF = (function () {
   }
   function route() { var p = (location.hash || '#/').slice(1).split('/'); return { name: p[1] || '', arg: p[2] || '', arg2: decodeURIComponent(p[3] || '') }; }
   function render() {
+    gpsStop(); GPS.best = null; GPS.tid = '';
     var r = route(), h;
     if (r.name === 'c') h = customerScreen(r.arg); else if (r.name === 'l') h = locationScreen(r.arg); else if (r.name === 't') h = tankScreen(r.arg);
     else if (r.name === 'add') h = addLocationScreen(r.arg, r.arg2); else if (r.name === 'r') h = routeScreen(r.arg, r.arg2); else if (r.name === 'addtank') h = addTankScreen(r.arg); else if (r.name === 'addwell') h = addWellScreen(r.arg);
@@ -1335,6 +1424,7 @@ var FI_PDF = (function () {
     else if (act === 'editloc') saveLocEdit(b);
     else if (act === 'fixsave') fixReading(b, false); else if (act === 'fixdel') fixReading(b, true);
     else if (act === 'dplace') placeDelivery(b); else if (act === 'dunpick') unpickDelivery(b); else if (act === 'drulestop') stopRule(b);
+    else if (act === 'gps') gpsStart(b.getAttribute('data-tid')); else if (act === 'gpssave') gpsSave(b.getAttribute('data-tid')); else if (act === 'gpscancel') gpsCancel(b.getAttribute('data-tid'));
     else if (act === 'pmore') { b.style.display = 'none'; document.getElementById('prest').style.display = ''; }
     else if (act === 'fillcsv') fillCsv(b.getAttribute('data-cid'));
     else if (act === 'fillpdf') fillPdf(b.getAttribute('data-cid'));
