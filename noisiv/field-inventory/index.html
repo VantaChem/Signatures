@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, version (r32)
+  NoisiV - Chemical Field Inventory, version (r33)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -530,7 +530,7 @@ var FI_PDF = (function () {
       var mine = S.readings.filter(function (r) { return !r.sent; }), have = {};
       d.readings.forEach(function (r) { have[r.id] = 1; });
       S.user = { name: d.user.name, email: d.user.email, canAdd: false };
-      S.customers = d.customers; S.locations = d.locations; S.tanks = d.tanks; S.links = d.links; S.deliveries = d.deliveries || []; S.todo = d.todo || null; S.rules = d.rules || []; S.skipped = d.skipped || []; S.assign = d.assign === true; S.gpsOn = d.gps === true;
+      S.customers = d.customers; S.locations = d.locations; S.tanks = d.tanks; S.links = d.links; S.deliveries = d.deliveries || []; S.todo = d.todo || null; S.rules = d.rules || []; S.skipped = d.skipped || []; S.assign = d.assign === true; S.gpsOn = d.gps === true; S.wellEdit = d.wellEdit === true;
       S.gps = (S.gps || []).filter(function (x) { return tankOf(x.tid); });
       S.gps.forEach(function (x) { var g0 = tankOf(x.tid); if (!hasGps(g0)) { g0.lat = x.lat; g0.lng = x.lng; } });       // taken on this phone, not sent yet: the button stays away
       var pr = {}; S.products = []; d.tanks.forEach(function (t) { var k = FI.nameKey(t.product); if (k && !pr[k]) { pr[k] = 1; S.products.push(t.product); } }); S.products.sort();
@@ -547,7 +547,7 @@ var FI_PDF = (function () {
     }).then(function () {
       syncing = false;
       var r = route().name;
-      if (r === 't' || r === 'add' || r === 'addtank' || r === 'addwell' || r === 'fill' || r === 'edit' || r === 'editloc' || r === 'fix' || r === 'dpick') updateNet(); else render();   // never redraw under someone who is halfway through a reading
+      if (r === 't' || r === 'add' || r === 'addtank' || r === 'addwell' || r === 'wells' || r === 'fill' || r === 'edit' || r === 'editloc' || r === 'fix' || r === 'dpick') updateNet(); else render();   // never redraw under someone who is halfway through a reading
     });
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { toast('This phone could not save. Free up space and try again.', true); return false; } }
@@ -677,7 +677,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version r32' : 'Test version r32') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version r33' : 'Test version r33') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -1004,7 +1004,7 @@ var FI_PDF = (function () {
         (b.first ? 'first reading' : b.filled ? 'tank was filled' : t.batch ? n1(b.usage) + ' gal pulled' : 'used ' + n1(b.usage) + ' gal, ' + n1(b.actualQpd) + ' qt/day') + (b.delivered > 0 ? ' (after ' + n1(b.delivered) + ' gal delivered)' : '') + ' · ' + esc(r.by) +
         (r.sent ? '' : ' · <span class="wait">on this phone</span>') + (r.tankOn === false ? '<br><b>Tank off:</b> ' + esc(r.tankWhy || '') : '') + (r.wells || []).filter(function (w) { return w.note || w.on === false; }).map(function (w) { return '<br>' + esc(w.well) + (w.on === false ? ' <b>off</b>' : '') + (w.note ? ': ' + esc(w.note) : ''); }).join('') + (r.note ? '<br>' + esc(r.note) : '') + '</div></div>';
     }).join('') : '<div class="empty">No readings yet.</div>') + '</div>';
-    var add = mayAdd(l.cid) && !t.batch ? '<a class="btn light" href="#/addwell/' + tid + '">+ Add a well to this tank</a>' : '';
+    var add = mayAdd(l.cid) && !t.batch ? '<a class="btn light" href="#/addwell/' + tid + '">+ Add a well to this tank</a>' + (linksOf(tid).length && (LIVE ? S.wellEdit === true : true) ? '<a class="btn light" href="#/wells/' + tid + '">Rename or remove a well</a>' : '') : '';
     return shell(tankName(t) + ' · ' + t.product + (t.batch ? ' · batch' : ''), '/l/' + l.id, summaryCard(t, st) + gpsCard(t) + form + hist + add, esc(l.name) + ' · ' + esc(customer(l.cid).name));
   }
 
@@ -1205,6 +1205,31 @@ var FI_PDF = (function () {
       '<div id="err" class="err"></div><button class="btn" data-act="addwell" data-tid="' + tid + '">Add this well</button>';
     return shell('Add a well', '/t/' + tid, body, tankName(t) + ' · ' + esc(t.product) + ' · ' + esc(l.name));
   }
+  /** Account manager: fix a well's name on a tank, or take the well off the tank. */
+  function wellsScreen(tid) {
+    var t = tankOf(tid); if (!t || !mayAdd((locationOf(t.lid) || {}).cid)) return home();
+    var l = locationOf(t.lid);
+    var body = wellList(l.cid) + linksOf(tid).map(function (k, i) {
+      return '<div class="card form wrow" data-well="' + esc(k.well) + '"><div class="lbl">Well ' + (i + 1) + ' \u00b7 ' + esc(String(k.rate)) + ' qt/day</div><input class="wname" list="wellnames" value="' + esc(k.well) + '" autocomplete="off">' +
+        '<button class="btn small" data-act="wellsave" data-tid="' + tid + '">Save the new name</button><button class="btn light small" data-act="welldel" data-tid="' + tid + '">Remove this well from the tank</button></div>';
+    }).join('') + '<div id="err" class="err"></div><div class="ds" style="text-align:center">A renamed well keeps its past readings. A removed well stays on the readings already taken.</div>';
+    return shell('Wells on this tank', '/t/' + tid, body, tankName(t) + ' \u00b7 ' + esc(t.product) + ' \u00b7 ' + esc(l.name));
+  }
+  function wellEdit(btn, del) {
+    var tid = btn.getAttribute('data-tid'), box = btn.parentNode, was = box.getAttribute('data-well'), t = tankOf(tid), l = t && locationOf(t.lid), err = document.getElementById('err'); if (!l) return;
+    var name = FI.clean(box.querySelector('.wname').value); err.textContent = '';
+    if (del && btn.getAttribute('data-sure') !== '1') { btn.setAttribute('data-sure', '1'); btn.textContent = 'Press again to remove ' + was; return; }
+    if (!del) {
+      if (!name) { err.textContent = 'Enter the well name.'; return; }
+      name = knownWell(l.cid, name);
+      if (name === was) { err.textContent = 'The name is the same.'; return; }
+      if (linksOf(tid).some(function (k) { return k.well !== was && FI.nameKey(k.well) === FI.nameKey(name); })) { err.textContent = name + ' is already on this tank.'; return; }
+    }
+    if (LIVE) return liveAdd(btn, del ? { act: 'welledit', tid: tid, well: was, del: true } : { act: 'welledit', tid: tid, well: was, name: name }, function () { return '#/t/' + tid; }, del ? 'Well removed.' : 'Well renamed.');
+    if (del) S.links = S.links.filter(function (k) { return !(k.tid === tid && k.well === was); });
+    else { S.links.forEach(function (k) { if (k.tid === tid && k.well === was) k.well = name; }); S.readings.forEach(function (r) { if (r.tid === tid) (r.wells || []).forEach(function (w) { if (w.well === was) w.well = name; }); }); rememberWells(l.cid, [{ well: name }]); }
+    save(); toast(del ? 'Well removed.' : 'Well renamed.'); location.hash = '#/t/' + tid;
+  }
   /** The spelling already on file for a well, when what was typed is the same name written differently. */
   function knownWell(cid, typed) { return FI.findDuplicates(typed, S.wellNames[cid] || []).same || FI.clean(typed); }
   function readTankBlocks(cid) {
@@ -1400,7 +1425,7 @@ var FI_PDF = (function () {
     gpsStop(); GPS.best = null; GPS.tid = '';
     var r = route(), h;
     if (r.name === 'c') h = customerScreen(r.arg); else if (r.name === 'l') h = locationScreen(r.arg); else if (r.name === 't') h = tankScreen(r.arg);
-    else if (r.name === 'add') h = addLocationScreen(r.arg, r.arg2); else if (r.name === 'r') h = routeScreen(r.arg, r.arg2); else if (r.name === 'addtank') h = addTankScreen(r.arg); else if (r.name === 'addwell') h = addWellScreen(r.arg);
+    else if (r.name === 'add') h = addLocationScreen(r.arg, r.arg2); else if (r.name === 'r') h = routeScreen(r.arg, r.arg2); else if (r.name === 'addtank') h = addTankScreen(r.arg); else if (r.name === 'addwell') h = addWellScreen(r.arg); else if (r.name === 'wells') h = wellsScreen(r.arg);
     else if (r.name === 'manage') h = manageScreen(r.arg); else if (r.name === 'fix') h = fixScreen(decodeURIComponent(r.arg)); else if (r.name === 'editloc') h = editLocScreen(r.arg); else if (r.name === 'fill') h = fillScreen(r.arg); else if (r.name === 'deliv') h = delivScreen(r.arg); else if (r.name === 'dpick') h = pickScreen(r.arg, r.arg2); else if (r.name === 'out') h = outScreen(); else if (r.name === 'table') h = tableScreen(); else h = home();
     app.innerHTML = h;
     if (r.name === 't' && document.getElementById('tf')) preview(r.arg);
@@ -1417,7 +1442,7 @@ var FI_PDF = (function () {
     else if (act === 'addloc') addLocation(b.getAttribute('data-cid'));
     else if (act === 'addtank') addTank(b.getAttribute('data-lid'));
     else if (act === 'setroute') setRoute(b.getAttribute('data-lid'));
-    else if (act === 'addwell') addWell(b.getAttribute('data-tid'));
+    else if (act === 'addwell') addWell(b.getAttribute('data-tid')); else if (act === 'wellsave') wellEdit(b, false); else if (act === 'welldel') wellEdit(b, true);
     else if (act === 'csv') downloadCsv();
     else if (act === 'sync') sync(true);
     else if (act === 'copypass') copyPass(); else if (act === 'sharepass') sharePass(); else if (act === 'pastepass') pastePass(); else if (act === 'usepass') usePass((document.getElementById('passbox') || {}).value);
@@ -1449,7 +1474,7 @@ var FI_PDF = (function () {
      put on the phone, load it - but never while someone is in the middle of a reading or an edit */
   if ('serviceWorker' in navigator && /^https:/.test(location.protocol)) {
     var hadWorker = !!navigator.serviceWorker.controller, wantReload = false;
-    var safeNow = function () { var r = route().name; return !(r === 't' || r === 'add' || r === 'addtank' || r === 'addwell' || r === 'fill' || r === 'edit' || r === 'editloc' || r === 'fix' || r === 'dpick'); };
+    var safeNow = function () { var r = route().name; return !(r === 't' || r === 'add' || r === 'addtank' || r === 'addwell' || r === 'wells' || r === 'fill' || r === 'edit' || r === 'editloc' || r === 'fix' || r === 'dpick'); };
     var reloadIfSafe = function () { if (wantReload && safeNow()) { wantReload = false; location.reload(); } };
     navigator.serviceWorker.addEventListener('controllerchange', function () { if (!hadWorker) { hadWorker = true; return; } wantReload = true; reloadIfSafe(); });
     window.addEventListener('hashchange', reloadIfSafe);
