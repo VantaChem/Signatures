@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t51)
+  NoisiV - Chemical Field Inventory, TEST version (t52)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -91,6 +91,7 @@
   details.fold.mgr { margin: 4px 0 12px; text-align: center; } details.fold.mgr > summary { justify-content: center; }
   .clean .wblock .wsub { display: none; } .clean .wblock.open .wsub { display: grid; } .clean .wblock { padding: 8px 0 2px; border-top-width: 1px; } .clean .wn .tap { font-weight: 400; margin-left: 4px; }
   .clean .gpsbox .btn.light { padding: 9px; font-size: 14px; }
+  .gpscount { margin: 2px 2px 10px; }
   .btn.gpsask { background: #C62828; border: 1px solid #E57373; color: #FFFFFF; padding: 11px; font-size: 15px; margin-bottom: 5px; }
   .gpsbox { margin: 0 0 12px; } .gpsbox .btn.light { margin-bottom: 4px; } .gpsbox .gpsnote { text-align: center; margin: 0; } .gpsbox .card { margin-bottom: 0; } .gpsbox .card .btn { margin: 10px 0 0; }
   .gpsline { font-size: 16.5px; color: #FFFFFF; display: flex; align-items: center; gap: 10px; }
@@ -693,7 +694,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t51' : 'Test version t51') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t52' : 'Test version t52') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -726,11 +727,17 @@ var FI_PDF = (function () {
     if (!hits.length) return '<div class="empty">Nothing matches.</div>';
     return hits.map(function (l) { return locCard(l, !cid); }).join('');
   }
+  /* Tanks at a location that still need their one-time lat and long (Mark, 12/9). Tanks that are off for good are not asked. */
+  function gpsMissing(l) { return gpsOn() ? tanksOf(l.id).filter(function (t) { return !t.inactive && !hasGps(t); }).length : 0; }
+  function gpsChip(l) {
+    var n = gpsMissing(l), all = tanksOf(l.id).filter(function (t) { return !t.inactive; }).length;
+    return n ? ' <span class="chip red gpsneed">Needs lat and long' + (n < all ? ' (' + n + ' of ' + all + ' tanks)' : '') + '</span>' : '';
+  }
   function locCard(l, withCustomer) {
     var ts = tanksOf(l.id), r = routeOf(l);
     var dots = ts.map(function (t) { var st = status(t.id); return '<div class="lcr">' + readDot(st) + '<span>Tank ' + esc(t.no) + '</span>' + (st.off ? '<span class="offtag">OFF</span>' : '') + '</div>'; }).join('');   // OFF = the whole tank was turned off at its last reading          // one dot per tank, in tank order: days since its last inventory
     return '<a class="card link lc" href="#/l/' + l.id + '"><div class="lcm"><div class="nm">' + esc(l.name) + (l.added ? ' <span class="chip blue">New</span>' : '') + '</div><div class="ds">' +
-      (withCustomer ? esc(customer(l.cid).name) + ' · ' + (r ? 'Route ' + esc(r) + ' · ' : '') : '') + ts.length + ' tank' + (ts.length === 1 ? '' : 's') + '</div><div>' + worstChip([l]) + '</div></div>' +
+      (withCustomer ? esc(customer(l.cid).name) + ' · ' + (r ? 'Route ' + esc(r) + ' · ' : '') : '') + ts.length + ' tank' + (ts.length === 1 ? '' : 's') + '</div><div>' + worstChip([l]) + gpsChip(l) + '</div></div>' +
       (dots ? '<div class="lcd">' + dots + '</div>' : '') + '</a>';
   }
   function customerScreen(cid) {
@@ -958,7 +965,9 @@ var FI_PDF = (function () {
   }
   function routeScreen(cid, key) {
     var c = customer(cid), ls = c ? inRoute(cid, key) : []; if (!c || !key || !ls.length) return customerScreen(cid);
-    var body = ls.map(function (l) { return locCard(l); }).join('') + (mayAdd(cid) ? '<a class="btn light" href="#/add/' + cid + '/' + encodeURIComponent(key) + '">+ Add a location to this route</a>' : '');
+    var need = ls.filter(function (l) { return gpsMissing(l) > 0; }).length;
+    var body = (need ? '<div class="ds gpscount"><span class="chip red">' + need + ' of ' + ls.length + '</span> location' + (ls.length === 1 ? '' : 's') + ' on this route still need' + (need === 1 ? 's' : '') + ' lat and long.</div>' : '') +
+      ls.map(function (l) { return locCard(l); }).join('') + (mayAdd(cid) ? '<a class="btn light" href="#/add/' + cid + '/' + encodeURIComponent(key) + '">+ Add a location to this route</a>' : '');
     return shell('Route ' + routeOf(ls[0]), '/c/' + cid, body, esc(c.name));
   }
   function locationScreen(lid) {

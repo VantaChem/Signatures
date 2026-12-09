@@ -1,5 +1,5 @@
 /* Chemical Field Inventory (TEST) - keeps the page on the phone so it opens with no service. Change CACHE when the page changes. */
-var CACHE = 'vc-fi-test-t51';
+var CACHE = 'vc-fi-test-t52';
 var FILES = ['./', './index.html', './manifest.webmanifest', './app-icon-192.png', './app-icon-512.png', './inventory-logo.png', './vantachem-logo.png', './vanta-advantage.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES.map(function (f) { return new Request(f, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) {
