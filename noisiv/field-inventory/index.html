@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, version (r36)
+  NoisiV - Chemical Field Inventory, version (r37)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -91,6 +91,7 @@
   details.fold.mgr { margin: 4px 0 12px; text-align: center; } details.fold.mgr > summary { justify-content: center; }
   .clean .wblock .wsub { display: none; } .clean .wblock.open .wsub { display: grid; } .clean .wblock { padding: 8px 0 2px; border-top-width: 1px; } .clean .wn .tap { font-weight: 400; margin-left: 4px; }
   .clean .gpsbox .btn.light { padding: 9px; font-size: 14px; }
+  .btn.gpsask { background: #C62828; border: 1px solid #E57373; color: #FFFFFF; padding: 11px; font-size: 15px; margin-bottom: 5px; }
   .gpsbox { margin: 0 0 12px; } .gpsbox .btn.light { margin-bottom: 4px; } .gpsbox .gpsnote { text-align: center; margin: 0; } .gpsbox .card { margin-bottom: 0; } .gpsbox .card .btn { margin: 10px 0 0; }
   .gpsline { font-size: 16.5px; color: #FFFFFF; display: flex; align-items: center; gap: 10px; }
   .gpserr { color: #FF9B93; font-weight: 700; font-size: 14.5px; }
@@ -692,7 +693,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version r36' : 'Test version r36') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version r37' : 'Test version r37') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -1040,7 +1041,7 @@ var FI_PDF = (function () {
   function gpsCard(t) { return !gpsOn() || hasGps(t) || t.inactive ? '' : '<div id="gpsbox" class="gpsbox">' + gpsHtml(t.id, 'ask') + '</div>'; }
   function gpsHtml(tid, state, msg) {
     var b = GPS.best, id = ' data-tid="' + esc(tid) + '"';
-    if (state === 'ask') return '<button class="btn light" data-act="gps"' + id + '>Capture lat and long</button><div class="ds gpsnote">Please stand in front of the tank when capturing the lat and long. This is a one-time task, so make sure you\'re standing in front of the tank.</div>';
+    if (state === 'ask') return '<button class="btn gpsask" data-act="gps"' + id + '>Capture lat and long</button><div class="ds gpsnote">Please stand in front of the tank when capturing the lat and long. This is a one-time task, so make sure you\'re standing in front of the tank.</div>';
     if (state === 'wait') return '<div class="card"><div class="gpsline"><span class="spin"></span><b>Finding this spot\u2026</b></div><div class="ds" id="gpsbest">Stand at the tank, out in the open. This takes a few seconds.</div>' +
       '<button class="btn light small" data-act="gpscancel"' + id + '>Cancel</button></div>';
     if (state === 'got' && b) { var rough = b.acc > GPS_ROUGH_M;
