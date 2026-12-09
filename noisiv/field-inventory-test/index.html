@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t44)
+  NoisiV - Chemical Field Inventory, TEST version (t45)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -86,6 +86,11 @@
   .hrow { border-top: 1px solid #262C22; padding: 9px 0 4px; } .hrow:first-of-type { border-top: 0; }
   .wait { color: #FFCB6B; font-weight: 700; }
   .wedit .wname { margin: 6px 0 12px; } .wedit .btn { margin: 0 0 8px; } .wedit .btn:last-child { margin-bottom: 0; }
+  details.fold { margin: 8px 0 0; } details.fold > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 6px 0; } details.fold > summary::-webkit-details-marker { display: none; }
+  .tap { color: #A6CF45; font-size: 13px; font-weight: 600; text-decoration: underline; } details.fold[open] > summary .tap { opacity: .7; }
+  details.fold.mgr { margin: 4px 0 12px; text-align: center; } details.fold.mgr > summary { justify-content: center; }
+  .clean .wblock .wsub { display: none; } .clean .wblock.open .wsub { display: grid; } .clean .wblock { padding: 8px 0 2px; border-top-width: 1px; } .clean .wn .tap { font-weight: 400; margin-left: 4px; }
+  .clean .gpsbox .btn.light { padding: 9px; font-size: 14px; } .clean .gpsbox .gpsnote { display: none; }
   .gpsbox { margin: 0 0 12px; } .gpsbox .btn.light { margin-bottom: 4px; } .gpsbox .gpsnote { text-align: center; margin: 0; } .gpsbox .card { margin-bottom: 0; } .gpsbox .card .btn { margin: 10px 0 0; }
   .gpsline { font-size: 16.5px; color: #FFFFFF; display: flex; align-items: center; gap: 10px; }
   .gpserr { color: #FF9B93; font-weight: 700; font-size: 14.5px; }
@@ -428,7 +433,8 @@ var FI_PDF = (function () {
 /* Chemical Field Inventory - TEST version. Everything is kept on this phone (localStorage); nothing is sent anywhere. */
 (function () {
   'use strict';
-  var LIVE = null;                                               // null = the test page (made-up tanks); { api: '...' } = the real page
+  var LIVE = null; var CLEAN = !LIVE; if (CLEAN) document.documentElement.className += ' clean';   // CLEAN: the simpler tank screen, on the test page only for now
+  //                                               // null = the test page (made-up tanks); { api: '...' } = the real page
   var KEY = LIVE ? 'vc_fi_live_v1' : 'vc_fi_test_v3', PASSKEY = 'vc_fi_pass_v1', app = document.getElementById('app'), S = null, toastTimer = 0, syncing = false;
 
   /* ---------- small helpers ---------- */
@@ -686,7 +692,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t44' : 'Test version t44') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t45' : 'Test version t45') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -982,7 +988,9 @@ var FI_PDF = (function () {
     if (st.off) flag += '<div class="offnote"><b>Tank is OFF.</b> ' + esc(t.offWhy || '') + '</div>';
     else if (st.offWells.length) flag += '<div class="offnote">' + st.offWells.map(function (k) { return '<b>' + esc(k.well) + ' is off.</b> ' + esc(k.why || ''); }).join('<br>') + '</div>';
     return '<div class="card"><div class="lbl">Last reading</div><div class="big">' + n1(FI.num(st.last.gallons)) + ' gal</div><div class="ds">' + dTime(st.last.at) + ' (' + ago(st.last.at) + ') by ' + esc(st.last.by) + '</div>' +
-      '<div class="lbl sp">Days until empty, from that reading</div>' + rows + use + flag + '</div>';
+      (CLEAN ? (function () { var a = [st.daysSet, st.daysActual].filter(function (x) { return isFinite(x); }), dmin = a.length ? Math.min.apply(null, a) : NaN;
+          return '<details class="fold"><summary><span class="lbl">Days until empty</span><span class="big">' + (isFinite(dmin) ? n1(dmin, 0) + ' days' : '\u2014') + '</span><span class="tap">details</span></summary>' + rows + use + '</details>' + flag; })()
+        : '<div class="lbl sp">Days until empty, from that reading</div>' + rows + use + flag) + '</div>';
   }
   function tankScreen(tid) {
     var t = tankOf(tid); if (!t) return home();
@@ -990,31 +998,36 @@ var FI_PDF = (function () {
     var form = '<div class="card form"><div class="ttl">New reading</div>' +
       '<label>Tank volume now (gallons)<input id="gal" type="text" inputmode="decimal" autocomplete="off" placeholder="read it off the marks"></label>' +
       '<label>Reading taken<input id="at" type="datetime-local" value="' + localInput(new Date()) + '"></label>' +
-      (t.batch ? '' : '<div class="swrow"><label class="sw"><input type="checkbox" id="tankon"' + (t.off ? '' : ' checked') + '><span class="knob"></span><span class="swt"></span></label><span class="swl">Whole tank</span></div>' +
-      '<textarea id="tankwhy" class="why grow" rows="1" autocomplete="off" placeholder="Why is the tank off? (required)">' + esc(t.off ? t.offWhy || '' : '') + '</textarea>') +
-      (t.batch ? '<div class="ds">Batch / consignment tank: chemical is pulled out by truck, so there are no rates to enter. Just read the volume.</div>' : '<div class="lbl sp">Rates, quarts per day</div><div class="wells"><div class="wrow head"><span>Well</span><span>Found at</span><span>Left at</span></div>' +
-      wells.map(function (w, i) {
-        return '<div class="wblock"><div class="wrow"><span class="wn">' + esc(w.well) + '</span><input class="found" data-i="' + i + '" type="text" inputmode="decimal" value="' + esc(n1(FI.num(w.rate), 2).replace(/,/g, '')) + '">' +
-          '<input class="left" data-i="' + i + '" type="text" inputmode="decimal" placeholder="same"></div>' +
-          '<div class="wsub"><label class="sw"><input type="checkbox" class="won" data-i="' + i + '"' + (w.off ? '' : ' checked') + '><span class="knob"></span><span class="swt"></span></label>' +
-          '<textarea class="wnote grow" data-i="' + i + '" rows="1" autocomplete="off" placeholder="comments / maintenance notes (optional)">' + esc(w.off ? w.why || '' : '') + '</textarea></div></div>';
-      }).join('') + '<div class="wrow total"><span class="wn">Tank total</span><span id="tf" class="tot"></span><span id="tl" class="tot"></span></div></div>' +
-      '<div class="ds">Enter each well\'s rate. The tank total adds them up. Leave "Left at" blank when you did not change the rate. Switching a well off sets its left-at rate to 0 and asks why.</div>') +
-      '<label>Comments / maintenance notes for the whole tank<textarea id="note" class="grow" rows="2" placeholder="optional"></textarea></label>' +
-      '<label class="check"><input type="checkbox" id="fillafter"> I\'m filling this tank after this reading</label><div class="ds">Tick it only when the reading was taken before today\'s delivery went in.</div>' +
+      (function () {
+        var sw = t.batch ? '' : '<div class="swrow"><label class="sw"><input type="checkbox" id="tankon"' + (t.off ? '' : ' checked') + '><span class="knob"></span><span class="swt"></span></label><span class="swl">Whole tank</span></div>' +
+          '<textarea id="tankwhy" class="why grow" rows="1" autocomplete="off" placeholder="Why is the tank off? (required)">' + esc(t.off ? t.offWhy || '' : '') + '</textarea>';
+        var help = 'Enter each well\'s rate. The tank total adds them up. Leave "Left at" blank when you did not change the rate. Switching a well off sets its left-at rate to 0 and asks why.';
+        var rates = t.batch ? '<div class="ds">Batch / consignment tank: chemical is pulled out by truck, so there are no rates to enter. Just read the volume.</div>' : '<div class="lbl sp">Rates, quarts per day</div><div class="wells"><div class="wrow head"><span>Well</span><span>Found at</span><span>Left at</span></div>' +
+          wells.map(function (w, i) {
+            return '<div class="wblock' + (w.off ? ' open' : '') + '"><div class="wrow"><span class="wn"' + (CLEAN ? ' data-act="wopen"' : '') + '>' + esc(w.well) + (CLEAN ? ' <span class="tap">' + (w.off ? 'off' : 'more') + '</span>' : '') + '</span><input class="found" data-i="' + i + '" type="text" inputmode="decimal" value="' + esc(n1(FI.num(w.rate), 2).replace(/,/g, '')) + '">' +
+              '<input class="left" data-i="' + i + '" type="text" inputmode="decimal" placeholder="same"></div>' +
+              '<div class="wsub"><label class="sw"><input type="checkbox" class="won" data-i="' + i + '"' + (w.off ? '' : ' checked') + '><span class="knob"></span><span class="swt"></span></label>' +
+              '<textarea class="wnote grow" data-i="' + i + '" rows="1" autocomplete="off" placeholder="comments / maintenance notes (optional)">' + esc(w.off ? w.why || '' : '') + '</textarea></div></div>';
+          }).join('') + '<div class="wrow total"><span class="wn">Tank total</span><span id="tf" class="tot"></span><span id="tl" class="tot"></span></div></div>' +
+          (CLEAN ? '<details class="fold help"><summary><span class="tap">How this works</span></summary><div class="ds">' + help + ' Tap a well\'s name to switch it off or add a note.</div></details>' : '<div class="ds">' + help + '</div>');
+        var note = '<label>Comments / maintenance notes for the whole tank<textarea id="note" class="grow" rows="2" placeholder="optional"></textarea></label>' +
+          '<label class="check"><input type="checkbox" id="fillafter"> I\'m filling this tank after this reading</label><div class="ds">Tick it only when the reading was taken before today\'s delivery went in.</div>';
+        return CLEAN ? rates + '<details class="fold opts"' + (t.off ? ' open' : '') + '><summary><span class="tap">More options: tank off, comments, filling after</span></summary>' + sw + note + '</details>' : sw + rates + note;
+      })() +
       '<div id="preview"></div><div id="err" class="err"></div><button class="btn" data-act="save" data-tid="' + tid + '">Save reading</button></div>';
     var mgr = canManage(customer(l.cid)), dl = deliveriesOf(tid);
-    var items = rs.map(function (r) { return { at: r.at, r: r }; }).concat(dl.map(function (d) { return { at: d.at, d: d }; })).sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; }).slice(0, 10);
+    var items = rs.map(function (r) { return { at: r.at, r: r }; }).concat(dl.map(function (d) { return { at: d.at, d: d }; })).sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; }).slice(0, 10), cut = CLEAN ? 3 : 10;
     var hist = '<div class="card"><div class="ttl">Readings' + (dl.length ? ' and deliveries' : '') + '</div>' +
-      (st.since > 0 ? '<div class="ds">' + n1(st.since) + ' gal delivered since the last reading. It is counted in the days until empty.</div>' : '') + (items.length ? items.map(function (it) {
+      (st.since > 0 ? '<div class="ds">' + n1(st.since) + ' gal delivered since the last reading. It is counted in the days until empty.</div>' : '') + (items.length ? items.map(function (it, hi) { return (CLEAN && hi === cut ? '<details class="fold"><summary><span class="tap">Show all ' + items.length + '</span></summary>' : '') + (function () {
       if (it.d) return '<div class="hrow"><div><b>+' + n1(FI.num(it.d.gallons)) + ' gal delivered</b> · ' + (it.d.date ? dDay(it.d.date) : dDate(it.d.at)) + (mgr && S.assign && it.d.n ? ' <a class="flink" href="#/dpick/' + l.cid + '/' + encodeURIComponent(it.d.id) + '">Wrong tank?</a>' : '') + '</div><div class="ds">field ticket ' + esc(it.d.ticket) +
         (it.d.loc && FI.nameKey(it.d.loc) !== FI.nameKey(l.name) ? ' · billed to ' + esc(it.d.loc) : '') + (it.d.how === 'pick' ? ' · placed by hand' : '') + '</div></div>';
       var r = it.r, i = rs.indexOf(r), b = btw(tid, rs[i - 1] || null, r);
       return '<div class="hrow"><div><b>' + n1(FI.num(r.gallons)) + ' gal</b> · ' + dTime(r.at) + (mgr && r.sent !== false && !/^START/.test(r.id) ? ' <a class="flink" href="#/fix/' + encodeURIComponent(r.id) + '">Fix</a>' : '') + '</div><div class="ds">' +
         (b.first ? 'first reading' : b.filled ? 'tank was filled' : t.batch ? n1(b.usage) + ' gal pulled' : 'used ' + n1(b.usage) + ' gal, ' + n1(b.actualQpd) + ' qt/day') + (b.delivered > 0 ? ' (after ' + n1(b.delivered) + ' gal delivered)' : '') + ' · ' + esc(r.by) +
         (r.sent ? '' : ' · <span class="wait">on this phone</span>') + (r.tankOn === false ? '<br><b>Tank off:</b> ' + esc(r.tankWhy || '') : '') + (r.wells || []).filter(function (w) { return w.note || w.on === false; }).map(function (w) { return '<br>' + esc(w.well) + (w.on === false ? ' <b>off</b>' : '') + (w.note ? ': ' + esc(w.note) : ''); }).join('') + (r.note ? '<br>' + esc(r.note) : '') + '</div></div>';
-    }).join('') : '<div class="empty">No readings yet.</div>') + '</div>';
+    })(); }).join('') + (CLEAN && items.length > cut ? '</details>' : '') : '<div class="empty">No readings yet.</div>') + '</div>';
     var add = mayAdd(l.cid) && !t.batch ? '<a class="btn light" href="#/addwell/' + tid + '">+ Add a well to this tank</a>' + (linksOf(tid).length && (LIVE ? S.wellEdit === true : true) ? '<a class="btn light" href="#/wells/' + tid + '">Rename or remove a well</a>' : '') : '';
+    if (CLEAN && add) add = '<details class="fold mgr"><summary><span class="tap">Manage this tank</span></summary>' + add + '</details>';
     return shell(tankName(t) + ' · ' + t.product + (t.batch ? ' · batch' : ''), '/l/' + l.id, summaryCard(t, st) + gpsCard(t) + form + hist + add, esc(l.name) + ' · ' + esc(customer(l.cid).name));
   }
 
@@ -1460,6 +1473,7 @@ var FI_PDF = (function () {
     else if (act === 'fixsave') fixReading(b, false); else if (act === 'fixdel') fixReading(b, true);
     else if (act === 'dplace') placeDelivery(b); else if (act === 'dunpick') unpickDelivery(b); else if (act === 'drulestop') stopRule(b);
     else if (act === 'gps') gpsStart(b.getAttribute('data-tid')); else if (act === 'gpssave') gpsSave(b.getAttribute('data-tid')); else if (act === 'gpscancel') gpsCancel(b.getAttribute('data-tid'));
+    else if (act === 'wopen') { var wb = b.parentNode.parentNode; wb.className = /\bopen\b/.test(wb.className) ? wb.className.replace(/\s*\bopen\b/, '') : wb.className + ' open'; }
     else if (act === 'pmore') { b.style.display = 'none'; document.getElementById('prest').style.display = ''; }
     else if (act === 'fillcsv') fillCsv(b.getAttribute('data-cid'));
     else if (act === 'fillpdf') fillPdf(b.getAttribute('data-cid'));
