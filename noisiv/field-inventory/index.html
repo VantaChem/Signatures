@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, version (r34)
+  NoisiV - Chemical Field Inventory, version (r35)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -85,6 +85,7 @@
   .flink { color: #A6CF45; font-size: 13px; font-weight: 700; margin-left: 8px; text-decoration: underline; }
   .hrow { border-top: 1px solid #262C22; padding: 9px 0 4px; } .hrow:first-of-type { border-top: 0; }
   .wait { color: #FFCB6B; font-weight: 700; }
+  .wedit .wname { margin: 6px 0 12px; } .wedit .btn { margin: 0 0 8px; } .wedit .btn:last-child { margin-bottom: 0; }
   .gpsbox { margin: 0 0 12px; } .gpsbox .btn.light { margin-bottom: 4px; } .gpsbox .gpsnote { text-align: center; margin: 0; } .gpsbox .card { margin-bottom: 0; } .gpsbox .card .btn { margin: 10px 0 0; }
   .gpsline { font-size: 16.5px; color: #FFFFFF; display: flex; align-items: center; gap: 10px; }
   .gpserr { color: #FF9B93; font-weight: 700; font-size: 14.5px; }
@@ -685,7 +686,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version r34' : 'Test version r34') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version r35' : 'Test version r35') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -1219,7 +1220,7 @@ var FI_PDF = (function () {
     var t = tankOf(tid); if (!t || !mayAdd((locationOf(t.lid) || {}).cid)) return home();
     var l = locationOf(t.lid);
     var body = wellList(l.cid) + linksOf(tid).map(function (k, i) {
-      return '<div class="card form wrow" data-well="' + esc(k.well) + '"><div class="lbl">Well ' + (i + 1) + ' \u00b7 ' + esc(String(k.rate)) + ' qt/day</div><input class="wname" list="wellnames" value="' + esc(k.well) + '" autocomplete="off">' +
+      return '<div class="card form wedit" data-well="' + esc(k.well) + '"><div class="lbl">Well ' + (i + 1) + ' \u00b7 ' + esc(String(k.rate)) + ' qt/day</div><input class="wname" type="text" list="wellnames" value="' + esc(k.well) + '" autocomplete="off">' +
         '<button class="btn small" data-act="wellsave" data-tid="' + tid + '">Save the new name</button><button class="btn light small" data-act="welldel" data-tid="' + tid + '">Remove this well from the tank</button></div>';
     }).join('') + '<div id="err" class="err"></div><div class="ds" style="text-align:center">A renamed well keeps its past readings. A removed well stays on the readings already taken.</div>';
     return shell('Wells on this tank', '/t/' + tid, body, tankName(t) + ' \u00b7 ' + esc(t.product) + ' \u00b7 ' + esc(l.name));
