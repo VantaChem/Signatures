@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, version (r38)
+  NoisiV - Chemical Field Inventory, version (r39)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -677,11 +677,11 @@ var FI_PDF = (function () {
     var label = st.soon <= 0 ? 'May be empty' : 'About ' + Math.max(1, Math.round(st.soon)) + (Math.round(st.soon) <= 1 ? ' day left' : ' days left');
     return '<span class="chip ' + cls + '">' + label + '</span>' + (st.flag ? ' <span class="chip amber">' + (st.flag === 'over' ? 'Over pumped?' : 'Under pumped?') + '</span>' : '') + staleChip(st);
   }
-  /* Dot on each tank's banner: how long since the last inventory. 0-7 days green, 8-21 yellow, 22+ red (Mark, 12/8). No reading yet = gray ring. */
+  /* Dot on each tank's banner: how long since the last inventory. 0-7 days green, 8-14 yellow, 15+ red (Mark, 12/9; was 8-21 / 22+). No reading yet = gray ring. */
   function readDot(st) {
     if (!st.last) return '<span class="rdot none" title="No reading yet"></span>';
     var d = Math.max(0, Math.floor(FI.daysBetween(st.last.at, new Date().toISOString())));
-    return '<span class="rdot ' + (d <= 7 ? 'g' : d <= 21 ? 'y' : 'r') + '" title="Last inventory ' + d + ' day' + (d === 1 ? '' : 's') + ' ago"></span>';
+    return '<span class="rdot ' + (d <= 7 ? 'g' : d <= 14 ? 'y' : 'r') + '" title="Last inventory ' + d + ' day' + (d === 1 ? '' : 's') + ' ago"></span>';
   }
   function staleChip(st) { return st.stale ? ' <span class="chip amber">Not read in ' + st.stale + ' days</span>' : ''; }
 
@@ -693,7 +693,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version r38' : 'Test version r38') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version r39' : 'Test version r39') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
