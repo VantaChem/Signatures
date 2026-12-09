@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t42)
+  NoisiV - Chemical Field Inventory, TEST version (t43)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -615,7 +615,15 @@ var FI_PDF = (function () {
 
   /** Where a tank stands as of its last reading. */
   /* deliveries: field-ticket lines marked "Tank delivery", matched to the tank by the tracker */
-  function deliveriesOf(tid) { return (S.deliveries || []).filter(function (d) { return d.tid === tid; }).sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }); }
+  /* A delivery normally counts as in the tank before that day's reading. A reading saved with "I'm filling this tank after this reading" turns that round for the same day. */
+  var FILL_AFTER = 'Filled after this reading.';
+  function localDay(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function fillAfterAt(tid, d) {
+    var day = /^\d{4}-\d{2}-\d{2}/.test(String(d.date || '')) ? String(d.date).slice(0, 10) : localDay(d.at), hit = '';
+    S.readings.forEach(function (r) { if (r.tid === tid && String(r.note || '').indexOf(FILL_AFTER) === 0 && localDay(r.at) === day && r.at > hit) hit = r.at; });
+    return hit ? new Date(new Date(hit).getTime() + 1).toISOString() : '';
+  }
+  function deliveriesOf(tid) { return (S.deliveries || []).filter(function (d) { return d.tid === tid; }).map(function (d) { var at = fillAfterAt(tid, d); if (!at || at <= d.at) return d; var o = {}; for (var k in d) o[k] = d[k]; o.at = at; return o; }).sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }); }
   function delivered(tid, fromIso, toIso) { return deliveriesOf(tid).reduce(function (t, d) { return d.at > fromIso && d.at <= toIso ? t + FI.num(d.gallons) : t; }, 0); }
   function withDel(tid, prev, cur) { var g = prev ? delivered(tid, prev.at, cur.at) : 0; if (!(g > 0)) return cur; var o = {}; for (var k in cur) o[k] = cur[k]; o.delivered = g; return o; }
   function btw(tid, prev, cur) { return FI.between(prev, withDel(tid, prev, cur), ratioOf(custOfTank(tid))); }
@@ -677,7 +685,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t42' : 'Test version t42') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t43' : 'Test version t43') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -992,6 +1000,7 @@ var FI_PDF = (function () {
       }).join('') + '<div class="wrow total"><span class="wn">Tank total</span><span id="tf" class="tot"></span><span id="tl" class="tot"></span></div></div>' +
       '<div class="ds">Enter each well\'s rate. The tank total adds them up. Leave "Left at" blank when you did not change the rate. Switching a well off sets its left-at rate to 0 and asks why.</div>') +
       '<label>Comments / maintenance notes for the whole tank<textarea id="note" class="grow" rows="2" placeholder="optional"></textarea></label>' +
+      '<label class="check"><input type="checkbox" id="fillafter"> I\'m filling this tank after this reading</label><div class="ds">Tick it only when the reading was taken before today\'s delivery went in.</div>' +
       '<div id="preview"></div><div id="err" class="err"></div><button class="btn" data-act="save" data-tid="' + tid + '">Save reading</button></div>';
     var mgr = canManage(customer(l.cid)), dl = deliveriesOf(tid);
     var items = rs.map(function (r) { return { at: r.at, r: r }; }).concat(dl.map(function (d) { return { at: d.at, d: d }; })).sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; }).slice(0, 10);
@@ -1090,7 +1099,7 @@ var FI_PDF = (function () {
       else if (on && !(left > 0)) bad = bad || 'Enter the left-at rate for ' + w.well + ', or switch it off.';
       return { well: w.well, found: found, left: left, on: on, note: note };
     });
-    return { gallons: gal, at: at, wells: rows, note: FI.clean(document.getElementById('note').value), tankOn: tankOn, tankWhy: tankWhy, bad: bad, hard: hard };
+    return { gallons: gal, at: at, wells: rows, note: (function () { var n = FI.clean(document.getElementById('note').value), c = document.getElementById('fillafter'); return c && c.checked ? FILL_AFTER + (n ? ' ' + n : '') : n; })(), tankOn: tankOn, tankWhy: tankWhy, bad: bad, hard: hard };
   }
   /** Comment boxes get taller as the text wraps, so the whole note shows on a phone. */
   function growAll() { Array.prototype.forEach.call(document.querySelectorAll('textarea.grow'), function (el) { if (el.offsetParent === null) return; el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px'; }); }
