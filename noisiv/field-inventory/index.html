@@ -9,8 +9,12 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Field Inventory">
 <!--
-  NoisiV - Chemical Field Inventory, version (r43)
+  NoisiV - Chemical Field Inventory, version (r44)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -92,6 +96,7 @@
   .clean .wblock .wsub { display: none; } .clean .wblock.open .wsub { display: grid; } .clean .wblock { padding: 8px 0 2px; border-top-width: 1px; } .clean .wn .tap { font-weight: 400; margin-left: 4px; }
   .clean .gpsbox .btn.light { padding: 9px; font-size: 14px; }
   .gpscount { margin: 2px 2px 10px; }
+  .steps { margin: 8px 0 10px 20px; padding: 0; } .steps li { margin: 0 0 8px; line-height: 1.4; } .installbtn { margin-top: 14px; }
   .card.mhot { border-color: #8A6A1A; } .mreq { border-top: 1px solid #2A302A; padding: 10px 0 8px; } .ttl + .mreq, summary + .mreq { border-top: 0; } .mtext { font-weight: 600; margin: 2px 0 3px; overflow-wrap: anywhere; } .mwhere { display: block; margin-bottom: 2px; }
   .mreq .btn.small { margin-top: 8px; } .mnew .btn { margin-top: 8px; } .btn .chip { margin-left: 6px; vertical-align: 1px; }
   .btn.gpsask { background: #C62828; border: 1px solid #E57373; color: #FFFFFF; padding: 11px; font-size: 15px; margin-bottom: 5px; }
@@ -467,12 +472,55 @@ var FI_PDF = (function () {
   /** Whole days until the sign-in runs out (it is written inside the pass); NaN when it cannot be read. */
   function passDays() { try { var b = pass().split('.')[0].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '='; var x = JSON.parse(atob(b)).x; return x > 0 ? Math.floor((x - Date.now()) / 86400000) : NaN; } catch (e) { return NaN; } }
   /** NoisiV opens the page as  .../#t=<pass> : keep the pass on this phone and take it out of the address. */
+  function passEnd(p) { try { var b = String(p || '').split('.')[0].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '='; var x = JSON.parse(atob(b)).x; return x > 0 ? x : 0; } catch (e) { return 0; } }
+  /* The address may carry an OLDER sign-in than the phone holds (a home screen icon opens the same address every time, and the tracker renews the
+     sign-in as the app is used), so the one that lasts longer is kept. "&install" = opened by the "Put it on my phone" button in NoisiV. */
   function takePass() {
-    var m = /^#t=([A-Za-z0-9_.\-]+)$/.exec(location.hash || '');
+    var m = /^#t=([A-Za-z0-9_.\-]+)(&install)?$/.exec(location.hash || '');
     if (!m) return;
-    try { localStorage.setItem(PASSKEY, m[1]); } catch (e) {}
-    S.passBad = false;
-    try { history.replaceState(null, '', location.pathname + '#/'); } catch (e) { location.hash = '#/'; }
+    if (!(passEnd(pass()) > passEnd(m[1])) || S.passBad) { try { localStorage.setItem(PASSKEY, m[1]); } catch (e) {} S.passBad = false; }
+    try { history.replaceState(null, '', location.pathname + (m[2] ? '#/install' : '#/')); } catch (e) { location.hash = m[2] ? '#/install' : '#/'; }
+  }
+  /* ---------- "Put this app on your phone" (Mark, 12/9): the home screen icon ---------- */
+  var installAsk = null;                                                  // Android / Chrome hands this over when it is willing to install the page
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installAsk = e; if (route().name === 'install') render(); });
+  window.addEventListener('appinstalled', function () { installAsk = null; try { localStorage.setItem('vc_fi_installed', '1'); } catch (e) {} toast('It is on your home screen.'); if (route().name === 'install') render(); });
+  function isInstalled() { try { return window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches); } catch (e) { return false; } }
+  function phoneKind() { var u = navigator.userAgent || ''; return /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(u) ? 'android' : 'other'; }
+  function iosSafari() { var u = navigator.userAgent || ''; return phoneKind() === 'ios' && /Safari\//.test(u) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|FBAN|FBAV|Instagram|Line\/|JotForm/i.test(u); }
+  /* On an iPhone the icon remembers the address it was made from and keeps its own storage, so while the steps are showing the address carries the
+     sign-in and the manifest is set aside (with a manifest the iPhone uses its fixed start address instead). Put back when the screen is left. */
+  function installAddress(on) {
+    if (!LIVE || phoneKind() !== 'ios') return;
+    try {
+      var link = document.querySelector('link[rel="manifest"]');
+      if (on && pass() && !S.passBad) { if (link) { link.setAttribute('data-href', link.getAttribute('href')); link.parentNode.removeChild(link); installAddress.link = link; } history.replaceState(null, '', location.pathname + '#t=' + pass()); installAddress.on = true; }
+      else if (!on && installAddress.on) { if (installAddress.link) document.head.appendChild(installAddress.link); installAddress.link = null; installAddress.on = false; if (/^#t=/.test(location.hash || '')) history.replaceState(null, '', location.pathname + '#/'); }
+    } catch (e) {}
+  }
+  function installScreen() {
+    var kind = phoneKind(), body;
+    if (isInstalled()) body = '<div class="card"><div class="nm">You are already using the home screen app.</div><div class="ds">Nothing more to do.</div></div>';
+    else if (installAsk) body = '<div class="card"><div class="nm">Put Chemical Field Inventory on this ' + (kind === 'other' ? 'computer' : 'phone') + '</div><div class="ds">It gets its own icon and opens full screen, with or without service.</div><button class="btn" data-act="installgo">Add it now</button></div>';
+    else if (kind === 'ios' && iosSafari()) body = '<div class="card"><div class="nm">Add it to your iPhone home screen</div><ol class="steps"><li>Press the <b>Share</b> button: the square with an arrow pointing up' + (/iPad|Macintosh/.test(navigator.userAgent) ? ', at the top of the screen' : ', at the bottom of the screen') + '.</li><li>Scroll down and press <b>Add to Home Screen</b>.</li><li>Press <b>Add</b>.</li></ol>' +
+      '<div class="ds">Do it from this screen so the icon opens already signed in as you. If the icon ever asks you to sign in, use <b>Copy my sign-in</b> on the main screen here, then <b>Paste my sign-in</b> in the icon.</div></div>';
+    else if (kind === 'ios') body = '<div class="card"><div class="nm">Open this page in Safari first</div><div class="ds">An iPhone only adds a home screen icon from Safari. Press <b>Copy the link</b>, open Safari, paste it in the address bar, then press <b>Put this app on your phone</b> again there.</div><button class="btn" data-act="installlink">Copy the link</button><div id="copybox" class="card form" style="display:none"><div class="ds cmsg"></div><textarea readonly rows="3" style="font-size:12px;word-break:break-all"></textarea></div></div>';
+    else if (kind === 'android') body = '<div class="card"><div class="nm">Add it to your home screen</div><ol class="steps"><li>Press the <b>three dots</b> at the top right of Chrome.</li><li>Press <b>Add to Home screen</b> or <b>Install app</b>.</li><li>Press <b>Install</b>.</li></ol><div class="ds">If you do not see that choice, this page is open inside another app. Press <b>Copy the link</b>, open Chrome, and paste it there.</div><button class="btn light" data-act="installlink">Copy the link</button><div id="copybox" class="card form" style="display:none"><div class="ds cmsg"></div><textarea readonly rows="3" style="font-size:12px;word-break:break-all"></textarea></div></div>';
+    else body = '<div class="card"><div class="nm">Add it to this computer</div><div class="ds">In Chrome or Edge, press the install icon at the right end of the address bar, or open the browser menu and choose <b>Install Chemical Field Inventory</b>. On a phone, open this page on the phone and press this button there.</div></div>';
+    installAddress(true);
+    return shell('Put this app on your phone', '/', body);
+  }
+  function installGo() {
+    if (!installAsk) { render(); return; }
+    var ask = installAsk; installAsk = null;
+    try { ask.prompt(); (ask.userChoice || Promise.resolve({})).then(function (c) { if (!c || c.outcome !== 'accepted') toast('Not added. You can press the button again any time.'); render(); }); } catch (e) { render(); }
+  }
+  /* The link that opens this page signed in (for moving from an in-app browser to Safari or Chrome). It is the person's own sign-in. */
+  function installLink() {
+    var link = location.origin + location.pathname + (LIVE && pass() && !S.passBad ? '#t=' + pass() + '&install' : ''), box = document.getElementById('copybox'), done = false;
+    try { var ta = document.createElement('textarea'); ta.value = link; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, link.length); done = document.execCommand('copy'); document.body.removeChild(ta); } catch (e) {}
+    if (box) { box.style.display = ''; box.querySelector('textarea').value = link; box.querySelector('.cmsg').textContent = done ? 'Copied. Paste it in the address bar of Safari or Chrome.' : 'Press and hold the text below, choose Select All, then Copy.'; }
+    if (done) toast('Link copied.');
   }
   /* the home screen icon keeps its own storage on an iPhone, so the sign-in is carried over by copy and paste */
   function copyPass() {
@@ -544,10 +592,15 @@ var FI_PDF = (function () {
         S.maintQ = (S.maintQ || []).filter(function (x) { return !done[x.k]; }); save();
       });
     }).then(function () {
-      return fetch(LIVE.api + '?view=safety&fi=data&t=' + encodeURIComponent(p)).then(jsonOf);
+      // "have" = the stamp of the last full answer on this phone: when nothing was saved since, the tracker answers { same: true } in a moment instead of
+      // sending every tank again. "Send and refresh now" (loud) always asks for everything.
+      return fetch(LIVE.api + '?view=safety&fi=data&t=' + encodeURIComponent(p) + (loud ? '&force=1' : S.stamp && S.customers.length ? '&have=' + encodeURIComponent(S.stamp) : '')).then(jsonOf);
     }).then(function (d) {
       if (d && d.why === 'pass') { S.passBad = true; throw new Error('pass'); }
+      if (d && d.ok && d.same) { S.syncedAt = new Date().toISOString(); S.passBad = false; save(); loadLogos(); return; }      // nothing new: what is on the phone is current
       if (!d || !d.ok || !d.customers) throw new Error((d && d.msg) || 'answer');
+      S.stamp = d.stamp || '';
+      if (d.pass && /^[A-Za-z0-9_.\-]+$/.test(d.pass) && passEnd(d.pass) > passEnd(pass())) { try { localStorage.setItem(PASSKEY, d.pass); } catch (e) {} }      // the tracker renews the sign-in while the app is in use
       var mine = S.readings.filter(function (r) { return !r.sent; }), have = {};
       d.readings.forEach(function (r) { have[r.id] = 1; });
       S.user = { name: d.user.name, email: d.user.email, canAdd: false };
@@ -711,7 +764,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version r43' : 'Test version r43') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version r44' : 'Test version r44') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -730,6 +783,7 @@ var FI_PDF = (function () {
         var ls = locationsOf(c.id), tanks = ls.reduce(function (t, l) { return t + tanksOf(l.id).length; }, 0);
         return '<a class="card link" href="#/c/' + c.id + '">' + logoOf(c.id) + '<div class="nm">' + esc(c.name) + '</div><div class="ds">' + ls.length + ' location' + (ls.length === 1 ? '' : 's') + ' · ' + tanks + ' tank' + (tanks === 1 ? '' : 's') + '</div>' + (canManage(c) && todoOf(c.id).length ? '<div><span class="chip amber">' + needText(todoOf(c.id).length) + '</span></div>' : '') + '</a>';
       }).join('') + '</div>' +
+      (isInstalled() ? '' : '<a class="btn light installbtn" href="#/install">Put this app on your phone</a>') +
       (LIVE ? '<div class="tools"><button class="btn light small" data-act="sync">Send and refresh now</button>' + (pass() && !S.passBad ? ' <button class="btn light small" data-act="copypass">Copy my sign-in</button>' : '') + '</div>' + (pass() && !S.passBad ? '<div class="ds">Copy my sign-in is for the home screen icon: copy here, open the icon, press Paste my sign-in.</div>' +
         '<div id="copybox" class="card form" style="display:none"><div class="ds cmsg"></div><textarea readonly rows="3" style="font-size:12px;word-break:break-all"></textarea>' + (navigator.share ? '<button class="btn light small" data-act="sharepass">Send it another way (Share)</button>' : '') + '</div>' : '') : '<div class="tools"><button class="btn light small" data-act="reset">Start the test over</button></div>');
     return shell('Chemical Field Inventory', '', body);
@@ -1554,13 +1608,15 @@ var FI_PDF = (function () {
     var t = document.getElementById('toast'); t.textContent = msg; t.className = 'show' + (bad ? ' bad' : '');
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.className = ''; }, 2600);
   }
-  function route() { var p = (location.hash || '#/').slice(1).split('/'); return { name: p[1] || '', arg: p[2] || '', arg2: decodeURIComponent(p[3] || '') }; }
+  function route() { if (installAddress.on && /^#t=/.test(location.hash || '')) return { name: 'install', arg: '', arg2: '' };      // the iPhone steps are showing: the address carries the sign-in for the icon
+    var p = (location.hash || '#/').slice(1).split('/'); return { name: p[1] || '', arg: p[2] || '', arg2: decodeURIComponent(p[3] || '') }; }
   function render() {
     gpsStop(); GPS.best = null; GPS.tid = '';
     var r = route(), h;
+    if (r.name !== 'install') installAddress(false);
     if (r.name === 'c') h = customerScreen(r.arg); else if (r.name === 'l') h = locationScreen(r.arg); else if (r.name === 't') h = tankScreen(r.arg);
     else if (r.name === 'add') h = addLocationScreen(r.arg, r.arg2); else if (r.name === 'r') h = routeScreen(r.arg, r.arg2); else if (r.name === 'addtank') h = addTankScreen(r.arg); else if (r.name === 'addwell') h = addWellScreen(r.arg); else if (r.name === 'wells') h = wellsScreen(r.arg);
-    else if (r.name === 'manage') h = manageScreen(r.arg); else if (r.name === 'fix') h = fixScreen(decodeURIComponent(r.arg)); else if (r.name === 'editloc') h = editLocScreen(r.arg); else if (r.name === 'fill') h = fillScreen(r.arg); else if (r.name === 'deliv') h = delivScreen(r.arg); else if (r.name === 'dpick') h = pickScreen(r.arg, r.arg2); else if (r.name === 'maint') h = maintScreen(r.arg); else if (r.name === 'out') h = outScreen(); else if (r.name === 'table') h = tableScreen(); else h = home();
+    else if (r.name === 'manage') h = manageScreen(r.arg); else if (r.name === 'fix') h = fixScreen(decodeURIComponent(r.arg)); else if (r.name === 'editloc') h = editLocScreen(r.arg); else if (r.name === 'fill') h = fillScreen(r.arg); else if (r.name === 'deliv') h = delivScreen(r.arg); else if (r.name === 'dpick') h = pickScreen(r.arg, r.arg2); else if (r.name === 'maint') h = maintScreen(r.arg); else if (r.name === 'install') h = installScreen(); else if (r.name === 'out') h = outScreen(); else if (r.name === 'table') h = tableScreen(); else h = home();
     app.innerHTML = h;
     if (r.name === 't' && document.getElementById('tf')) preview(r.arg);
     if (r.name === 'fill') fillList.last = fillList(r.arg);
@@ -1579,6 +1635,7 @@ var FI_PDF = (function () {
     else if (act === 'addwell') addWell(b.getAttribute('data-tid')); else if (act === 'wellsave') wellEdit(b, false); else if (act === 'welldel') wellEdit(b, true);
     else if (act === 'csv') downloadCsv();
     else if (act === 'sync') sync(true);
+    else if (act === 'installgo') installGo(); else if (act === 'installlink') installLink();
     else if (act === 'copypass') copyPass(); else if (act === 'sharepass') sharePass(); else if (act === 'pastepass') pastePass(); else if (act === 'usepass') usePass((document.getElementById('passbox') || {}).value);
     else if (act === 'editloc') saveLocEdit(b);
     else if (act === 'fixsave') fixReading(b, false); else if (act === 'fixdel') fixReading(b, true);
