@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t55)
+  NoisiV - Chemical Field Inventory, TEST version (t56)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -92,7 +92,6 @@
   .clean .wblock .wsub { display: none; } .clean .wblock.open .wsub { display: grid; } .clean .wblock { padding: 8px 0 2px; border-top-width: 1px; } .clean .wn .tap { font-weight: 400; margin-left: 4px; }
   .clean .gpsbox .btn.light { padding: 9px; font-size: 14px; }
   .gpscount { margin: 2px 2px 10px; }
-  #fillbox { margin: 8px 0 2px; } .fillpv { margin-top: 8px; padding-top: 8px; border-top: 1px solid #2A302A; } .btn.small.light { background: transparent; border: 1px solid #55604A; color: #DDE6CF; }
   .card.mhot { border-color: #8A6A1A; } .mreq { border-top: 1px solid #2A302A; padding: 10px 0 8px; } .ttl + .mreq, summary + .mreq { border-top: 0; } .mtext { font-weight: 600; margin: 2px 0 3px; overflow-wrap: anywhere; } .mwhere { display: block; margin-bottom: 2px; }
   .mreq .btn.small { margin-top: 8px; } .mnew .btn { margin-top: 8px; } .btn .chip { margin-left: 6px; vertical-align: 1px; }
   .btn.gpsask { background: #C62828; border: 1px solid #E57373; color: #FFFFFF; padding: 11px; font-size: 15px; margin-bottom: 5px; }
@@ -515,7 +514,7 @@ var FI_PDF = (function () {
     if (!p) { if (loud) toast('Open this page from NoisiV to sign in.', true); return; }
     if (!navigator.onLine) { if (loud) toast('No service. Readings stay on this phone until there is.', true); return; }
     syncing = true; updateNet();
-    var gpsNo = [], maintNo = [], fdelNo = [];
+    var gpsNo = [], maintNo = [];
     var out = S.readings.filter(function (r) { return !r.sent && !r.bad; });
     var send = out.length ? fetch(LIVE.api + '?fi=save', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ t: p, readings: out.map(function (r) { return { id: r.id, tid: r.tid, at: r.at, gallons: r.gallons, note: r.note, tankOn: r.tankOn, tankWhy: r.tankWhy, wells: r.wells }; }) }) }).then(jsonOf) : Promise.resolve({ ok: true, saved: [], refused: [] });
@@ -535,16 +534,6 @@ var FI_PDF = (function () {
         S.gps = (S.gps || []).filter(function (x) { return !done[x.tid]; }); save();
       });
     }).then(function () {
-      var q = (S.fdelQ || []).slice(0, 100);                              // deliveries entered at the tank on this phone and not sent yet
-      if (!q.length) return null;
-      return fetch(LIVE.api + '?fi=save', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t: p, act: 'fdel', items: q }) }).then(jsonOf).then(function (g) {
-        if (g && g.why === 'pass') { S.passBad = true; throw new Error('pass'); }
-        if (!g || g.fdel !== true) return;
-        var done = {};
-        (g.saved || []).forEach(function (k) { done[k] = 1; }); (g.refused || []).forEach(function (x) { done[x.k] = 1; fdelNo.push(x); });
-        S.fdelQ = (S.fdelQ || []).filter(function (x) { return !done[x.k]; }); save();
-      });
-    }).then(function () {
       var q = (S.maintQ || []).slice(0, 100);                             // maintenance requests opened or closed on this phone and not sent yet
       if (!q.length) return null;
       return fetch(LIVE.api + '?fi=save', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t: p, act: 'maint', items: q }) }).then(jsonOf).then(function (g) {
@@ -562,8 +551,7 @@ var FI_PDF = (function () {
       var mine = S.readings.filter(function (r) { return !r.sent; }), have = {};
       d.readings.forEach(function (r) { have[r.id] = 1; });
       S.user = { name: d.user.name, email: d.user.email, canAdd: false };
-      S.customers = d.customers; S.locations = d.locations; S.tanks = d.tanks; S.links = d.links; S.deliveries = d.deliveries || []; S.todo = d.todo || null; S.rules = d.rules || []; S.skipped = d.skipped || []; S.assign = d.assign === true; S.gpsOn = d.gps === true; S.wellEdit = d.wellEdit === true; S.maintOn = d.maint === true; S.fdelOn = d.fdel === true;
-      S.fdel = (d.fieldDeliveries || []).filter(function (x) { return tankOf(x.tid); }); fdelReplay();
+      S.customers = d.customers; S.locations = d.locations; S.tanks = d.tanks; S.links = d.links; S.deliveries = d.deliveries || []; S.todo = d.todo || null; S.rules = d.rules || []; S.skipped = d.skipped || []; S.assign = d.assign === true; S.gpsOn = d.gps === true; S.wellEdit = d.wellEdit === true; S.maintOn = d.maint === true;
       S.maint = (d.maintenance || []).filter(function (m) { return tankOf(m.tid); }); maintReplay();
       S.gps = (S.gps || []).filter(function (x) { return tankOf(x.tid); });
       S.gps.forEach(function (x) { var g0 = tankOf(x.tid); if (!hasGps(g0)) { g0.lat = x.lat; g0.lng = x.lng; } });       // taken on this phone, not sent yet: the button stays away
@@ -573,8 +561,7 @@ var FI_PDF = (function () {
       mine.filter(function (r) { return !r.bad; }).sort(function (a, b) { return a.at < b.at ? -1 : 1; }).forEach(applyReading);   // what is still only on this phone counts too
       S.syncedAt = new Date().toISOString(); S.passBad = false; S.problems = d.problems || [];
       save(); loadLogos();
-      if (fdelNo.length) toast('A delivery was not accepted: ' + (fdelNo[0].why || 'try again') + '.', true);
-      else if (maintNo.length) toast('A maintenance request was not accepted: ' + (maintNo[0].why || 'try again') + '.', true);
+      if (maintNo.length) toast('A maintenance request was not accepted: ' + (maintNo[0].why || 'try again') + '.', true);
       else if (gpsNo.length) toast('A tank location was not accepted: ' + (gpsNo[0].why || 'try again at the tank') + '.', true);
       else if (loud) toast('Up to date.');
     }).catch(function (e) {
@@ -584,7 +571,7 @@ var FI_PDF = (function () {
       syncing = false;
       var r = route().name;
       if (r === 't') maintRedraw();
-      if (r === 't' || r === 'add' || r === 'addtank' || r === 'addwell' || r === 'wells' || r === 'fill' || r === 'edit' || r === 'editloc' || r === 'fix' || r === 'dpick') updateNet(); else if (r === 'maint') { updateNet(); maintRedraw(); } else if (r === 'tix' && document.querySelector('#tixlist details[open]')) updateNet(); else render();   // never redraw under someone who is halfway through a reading
+      if (r === 't' || r === 'add' || r === 'addtank' || r === 'addwell' || r === 'wells' || r === 'fill' || r === 'edit' || r === 'editloc' || r === 'fix' || r === 'dpick') updateNet(); else if (r === 'maint') { updateNet(); maintRedraw(); } else render();   // never redraw under someone who is halfway through a reading
     });
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { toast('This phone could not save. Free up space and try again.', true); return false; } }
@@ -662,52 +649,7 @@ var FI_PDF = (function () {
     S.readings.forEach(function (r) { if (r.tid === tid && String(r.note || '').indexOf(FILL_AFTER) === 0 && localDay(r.at) === day && r.at > hit) hit = r.at; });
     return hit ? new Date(new Date(hit).getTime() + 1).toISOString() : '';
   }
-  /* ---------- deliveries entered AT THE TANK with a reading (Mark, 12/9) ----------
-     They have an exact time, so they count at once and there is no before/after question. A field-ticket delivery for the same tank on the same day
-     (or within 2 days and 5 gal) is THE SAME delivery: it is paired with the one entered at the tank and not counted again. */
-  function fdelOn() { return LIVE ? S.fdelOn === true : true; }
-  function fdelAll() { return S.fdel || (S.fdel = []); }
-  function fdelOf(tid) { return fdelOn() ? fdelAll().filter(function (x) { return x.tid === tid && !x.removed; }) : []; }
-  function dayGap(a, b) { return Math.abs(Math.round((new Date(a + 'T12:00:00') - new Date(b + 'T12:00:00')) / 86400000)); }
-  function fdelMatch(tid) {
-    var fs = fdelOf(tid), out = { byTicket: {}, byField: {} };
-    if (!fs.length) return out;
-    (S.deliveries || []).filter(function (d) { return d.tid === tid; }).forEach(function (d) {
-      var day = /^\d{4}-\d{2}-\d{2}/.test(String(d.date || '')) ? String(d.date).slice(0, 10) : localDay(d.at), best = null, score = Infinity;
-      fs.forEach(function (f) {
-        if (out.byField[f.id]) return;
-        var gd = dayGap(localDay(f.at), day), gg = Math.abs(FI.num(f.gallons) - FI.num(d.gallons));
-        if ((gd === 0 || (gd <= 2 && gg <= 5)) && gd * 100000 + gg < score) { score = gd * 100000 + gg; best = f; }
-      });
-      if (best) { out.byTicket[d.id] = best; out.byField[best.id] = d; }
-    });
-    return out;
-  }
-  function fdelReplay() {
-    (S.fdelQ || []).forEach(function (q) {
-      var f = fdelAll().filter(function (x) { return x.id === q.id; })[0];
-      if (q.op === 'add') { if (!f && tankOf(q.tid)) S.fdel.push({ id: q.id, tid: q.tid, at: q.at, gallons: q.gallons, by: S.user.name || 'you', rid: q.rid, local: true }); }
-      else if (f && q.op === 'remove') f.removed = true;
-      else if (f) { f.gallons = q.gallons; f.local = true; }
-    });
-  }
-  /* Deliveries entered at the tank that no field ticket has caught up with yet: the account manager's list. */
-  function fdelWaiting(cid) {
-    var out = [], seen = {};
-    fdelAll().forEach(function (f) {
-      if (f.removed || !fdelOn()) return; var c = custOfTank(f.tid); if (!c || c.id !== cid) return;
-      if (!seen[f.tid]) seen[f.tid] = fdelMatch(f.tid);
-      out.push({ f: f, ticket: seen[f.tid].byField[f.id] || null });
-    });
-    return out.sort(function (a, b) { return a.f.at < b.f.at ? -1 : a.f.at > b.f.at ? 1 : 0; });
-  }
-  function deliveriesOf(tid) {
-    var m = fdelMatch(tid);
-    // a delivery entered with a reading sits just after THAT reading (times are kept to the minute, so its own clock time could tie with it or run ahead of "now")
-    var fields = fdelOf(tid).map(function (f) { var d = m.byField[f.id], r = f.rid ? S.readings.filter(function (q) { return q.id === f.rid; })[0] : null; return { id: f.id, tid: tid, at: r ? new Date(new Date(r.at).getTime() + 1).toISOString() : f.at, gallons: f.gallons, field: true, by: f.by, local: f.local, ticket: d ? d.ticket : '', tgal: d ? FI.num(d.gallons) : NaN }; });
-    return ticketDeliveriesOf(tid).filter(function (d) { return !m.byTicket[d.id]; }).concat(fields).sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
-  }
-  function ticketDeliveriesOf(tid) { return (S.deliveries || []).filter(function (d) { return d.tid === tid; }).map(function (d) { var at = fillAfterAt(tid, d); if (!at || at <= d.at) return d; var o = {}; for (var k in d) o[k] = d[k]; o.at = at; return o; }).sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }); }
+  function deliveriesOf(tid) { return (S.deliveries || []).filter(function (d) { return d.tid === tid; }).map(function (d) { var at = fillAfterAt(tid, d); if (!at || at <= d.at) return d; var o = {}; for (var k in d) o[k] = d[k]; o.at = at; return o; }).sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }); }
   function delivered(tid, fromIso, toIso) { return deliveriesOf(tid).reduce(function (t, d) { return d.at > fromIso && d.at <= toIso ? t + FI.num(d.gallons) : t; }, 0); }
   function withDel(tid, prev, cur) { var g = prev ? delivered(tid, prev.at, cur.at) : 0; if (!(g > 0)) return cur; var o = {}; for (var k in cur) o[k] = cur[k]; o.delivered = g; return o; }
   function btw(tid, prev, cur) { return FI.between(prev, withDel(tid, prev, cur), ratioOf(custOfTank(tid))); }
@@ -769,7 +711,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t55' : 'Test version t55') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t56' : 'Test version t56') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -828,7 +770,6 @@ var FI_PDF = (function () {
     if (loose.length) body += (routes.length ? '<div class="lbl sec">Not on a route</div>' : '') + loose.map(function (l) { return locCard(l); }).join('');
     if (!routes.length && !loose.length) body += '<div class="empty">No locations yet.</div>';
     body += '</div><a class="btn light" href="#/fill/' + cid + '">Fill planner</a>';
-    if (fdelOn()) { var fw = fdelWaiting(cid).filter(function (x) { return !x.ticket; }).length; body += '<a class="btn light tbtn" href="#/tix/' + cid + '">Deliveries to ticket' + (fw ? ' <span class="chip amber">' + fw + '</span>' : '') + '</a>'; }
     if (maintOn()) { var mo = maintOfCustomer(cid).filter(function (m) { return m.open; }).length; body += '<a class="btn light mbtn" href="#/maint/' + cid + '">Maintenance requests' + (mo ? ' <span class="chip amber">' + mo + ' open</span>' : '') + '</a>'; }
     body += mayAdd(cid) ? '<a class="btn light" href="#/add/' + cid + '">+ Add a location</a>' : '';
     return shell(c.name, '/', body, routes.length ? 'Pick a route or a location' : 'Pick a location', canManage(c) ? '<a class="back tool" href="#/manage/' + cid + '">Edit tank information</a>' : '');
@@ -1104,9 +1045,7 @@ var FI_PDF = (function () {
           }).join('') + '<div class="wrow total"><span class="wn">Tank total</span><span id="tf" class="tot"></span><span id="tl" class="tot"></span></div></div>' +
           (CLEAN ? '<details class="fold help"><summary><span class="tap">How this works</span></summary><div class="ds">' + help + ' Tap a well\'s name to switch it off or add a note.</div></details>' : '<div class="ds">' + help + '</div>');
         var note = '<label>Comments / maintenance notes for the whole tank<textarea id="note" class="grow" rows="2" placeholder="optional"></textarea></label>';
-        var fill = '<label class="check"><input type="checkbox" id="fillafter"> I\'m filling this tank after this reading</label><div class="ds">Select this if you\'re filling the tank after an inventory reading.</div>' +
-          (fdelOn() ? '<div id="fillbox" style="display:none"><label>Gallons delivered<input type="text" id="fillgal" inputmode="decimal" autocomplete="off" placeholder="how many gallons you put in"></label>' +
-                      '<div class="ds">It is added to the tank right away and goes on the list for the account manager\'s field ticket.</div></div>' : '');
+        var fill = '<label class="check"><input type="checkbox" id="fillafter"> I\'m filling this tank after this reading</label><div class="ds">Select this if you\'re filling the tank after an inventory reading.</div>';
         return CLEAN ? rates + '<details class="fold opts"' + (t.off ? ' open' : '') + '><summary><span class="tap">More options: tank off, comments</span></summary>' + sw + note + '</details>' + fill : sw + rates + note + fill;
       })() +
       '<div id="preview"></div><div id="err" class="err"></div><button class="btn" data-act="save" data-tid="' + tid + '">Save reading</button></div>';
@@ -1114,9 +1053,6 @@ var FI_PDF = (function () {
     var items = rs.map(function (r) { return { at: r.at, r: r }; }).concat(dl.map(function (d) { return { at: d.at, d: d }; })).sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; }).slice(0, 10), cut = CLEAN ? 3 : 10;
     var hist = '<div class="card"><div class="ttl">Readings' + (dl.length ? ' and deliveries' : '') + '</div>' +
       (st.since > 0 ? '<div class="ds">' + n1(st.since) + ' gal delivered since the last reading. It is counted in the days until empty.</div>' : '') + (items.length ? items.map(function (it, hi) { return (CLEAN && hi === cut ? '<details class="fold"><summary><span class="tap">Show all ' + items.length + '</span></summary>' : '') + (function () {
-      if (it.d && it.d.field) return '<div class="hrow"><div><b>+' + n1(FI.num(it.d.gallons)) + ' gal delivered</b> · ' + dTime(it.d.at) + '</div><div class="ds">entered at the tank' + (it.d.by ? ' by ' + esc(it.d.by) : '') +
-        (it.d.ticket ? ' · field ticket ' + esc(it.d.ticket) + (isFinite(it.d.tgal) && Math.abs(it.d.tgal - FI.num(it.d.gallons)) > 0.5 ? ' <b class="hot">(the ticket says ' + n1(it.d.tgal) + ' gal)</b>' : '') : ' · not on a field ticket yet') +
-        (it.d.local && LIVE ? ' · <span class="wait">on this phone</span>' : '') + '</div></div>';
       if (it.d) return '<div class="hrow"><div><b>+' + n1(FI.num(it.d.gallons)) + ' gal delivered</b> · ' + (it.d.date ? dDay(it.d.date) : dDate(it.d.at)) + (mgr && S.assign && it.d.n ? ' <a class="flink" href="#/dpick/' + l.cid + '/' + encodeURIComponent(it.d.id) + '">Wrong tank?</a>' : '') + '</div><div class="ds">field ticket ' + esc(it.d.ticket) +
         (it.d.loc && FI.nameKey(it.d.loc) !== FI.nameKey(l.name) ? ' · billed to ' + esc(it.d.loc) : '') + (it.d.how === 'pick' ? ' · placed by hand' : '') + '</div></div>';
       var r = it.r, i = rs.indexOf(r), b = btw(tid, rs[i - 1] || null, r);
@@ -1127,47 +1063,6 @@ var FI_PDF = (function () {
     var add = mayAdd(l.cid) && !t.batch ? '<a class="btn light" href="#/addwell/' + tid + '">+ Add a well to this tank</a>' + (linksOf(tid).length && (LIVE ? S.wellEdit === true : true) ? '<a class="btn light" href="#/wells/' + tid + '">Rename or remove a well</a>' : '') : '';
     if (CLEAN && add) add = '<details class="fold mgr"><summary><span class="tap">Manage this tank</span></summary>' + add + '</details>';
     return shell(tankName(t) + ' · ' + t.product + (t.batch ? ' · batch' : ''), '/l/' + l.id, summaryCard(t, st) + gpsCard(t) + (maintHot(tid) ? maintCard(t) + form : form + maintCard(t)) + hist + add, esc(l.name) + ' · ' + esc(customer(l.cid).name));
-  }
-
-  /* ---------- "Deliveries to ticket": what was put in tanks and is not on a field ticket yet ---------- */
-  function tixLine(x, mgr) {
-    var f = x.f, t = tankOf(f.tid), l = t && locationOf(t.lid); if (!t) return '';
-    var diff = x.ticket && Math.abs(FI.num(x.ticket.gallons) - FI.num(f.gallons)) > 0.5;
-    return '<div class="mreq" data-fid="' + esc(f.id) + '"><a class="flink mwhere" href="#/t/' + esc(t.id) + '">' + esc(l.name) + ' · ' + tankName(t) + ' · ' + esc(t.product) + '</a>' +
-      '<div class="mtext">' + n1(FI.num(f.gallons)) + ' gal</div><div class="ds">' + dTime(f.at) + (f.by ? ' by ' + esc(f.by) : '') + (f.local && LIVE ? ' · <span class="wait">on this phone</span>' : '') + '</div>' +
-      (x.ticket ? '<div class="ds">On field ticket <b>' + esc(x.ticket.ticket) + '</b>' + (diff ? ' <b class="hot">· the ticket says ' + n1(FI.num(x.ticket.gallons)) + ' gal</b>' : '') + '</div>' : '') +
-      (mgr && !x.ticket ? '<details class="fold"><summary><span class="tap">Change or remove</span></summary><label>Gallons delivered<input type="text" class="fdgal" inputmode="decimal" autocomplete="off" value="' + esc(String(f.gallons)) + '"></label>' +
-        '<button class="btn small" data-act="fdsave" data-fid="' + esc(f.id) + '">Save gallons</button> <button class="btn small light" data-act="fdrm" data-fid="' + esc(f.id) + '">Remove</button></details>' : '') + '</div>';
-  }
-  function tixList(cid) {
-    var all = fdelWaiting(cid), wait = all.filter(function (x) { return !x.ticket; }), done = all.filter(function (x) { return x.ticket; }).reverse(), mgr = canManage(customer(cid));
-    var tot = {}, order = [];
-    wait.forEach(function (x) { var t = tankOf(x.f.tid), k = t ? t.product : '?'; if (!(k in tot)) { tot[k] = 0; order.push(k); } tot[k] += FI.num(x.f.gallons); });
-    return (wait.length ? '<div class="card mhot"><div class="ttl">Not on a field ticket yet <span class="chip amber">' + wait.length + '</span></div>' +
-        '<div class="ds line">' + order.map(function (k) { return esc(k) + ': <b>' + n1(tot[k]) + ' gal</b>'; }).join(' · ') + '</div>' + wait.map(function (x) { return tixLine(x, mgr); }).join('') + '</div>'
-                        : '<div class="empty">Every delivery entered at a tank is on a field ticket.</div>') +
-      (done.length ? '<div class="card"><details class="fold"><summary><span class="tap">Already on a field ticket (' + done.length + ')</span></summary>' + done.map(function (x) { return tixLine(x, false); }).join('') + '</details></div>' : '');
-  }
-  function tixScreen(cid) {
-    var c = customer(cid); if (!c || !fdelOn()) return home();
-    return shell('Deliveries to ticket', '/c/' + cid, '<div class="ds line">These were entered at the tank with a reading. Put them on the field ticket. When a ticket comes in for the same tank and day, the delivery drops off this list by itself and is not counted twice.</div>' +
-      '<div id="tixlist" data-cid="' + esc(cid) + '">' + tixList(cid) + '</div>', c.name);
-  }
-  function tixRedraw() { var el = document.getElementById('tixlist'); if (el) el.innerHTML = tixList(el.getAttribute('data-cid')); }
-  function fdelEdit(fid, btn, remove) {
-    var f = fdelAll().filter(function (x) { return x.id === fid; })[0], c = f && custOfTank(f.tid); if (!f || !canManage(c)) return;
-    if (remove) {
-      if (btn.getAttribute('data-sure') !== '1') { btn.setAttribute('data-sure', '1'); btn.textContent = 'Press again to remove'; return; }
-      f.removed = true;
-      if (LIVE) (S.fdelQ = S.fdelQ || []).push({ k: 'r:' + fid + ':' + Date.now().toString(36), op: 'remove', id: fid, tid: f.tid });
-    } else {
-      var row = btn.closest ? btn.closest('.mreq') : null, box = row && row.querySelector('.fdgal'), g = FI.num(box && box.value);
-      if (!(g > 0)) { toast('Enter the gallons delivered.', true); return; }
-      f.gallons = g; f.local = !!LIVE;
-      if (LIVE) (S.fdelQ = S.fdelQ || []).push({ k: 'e:' + fid + ':' + Date.now().toString(36), op: 'edit', id: fid, tid: f.tid, gallons: g });
-    }
-    if (save()) toast(remove ? 'Delivery removed.' : 'Gallons changed.');
-    tixRedraw(); sync();
   }
 
   /* ---------- maintenance requests per tank (Mark, 12/9): anyone opens one on a tank and closes it out; the customer screen lists every open one ---------- */
@@ -1327,16 +1222,12 @@ var FI_PDF = (function () {
       else if (on && !(left > 0)) bad = bad || 'Enter the left-at rate for ' + w.well + ', or switch it off.';
       return { well: w.well, found: found, left: left, on: on, note: note };
     });
-    var fc = document.getElementById('fillafter'), fg = document.getElementById('fillgal'), fill = !!(fc && fc.checked), fillTxt = fill && fg ? FI.clean(fg.value) : '', fillGal = fillTxt === '' ? 0 : FI.num(fillTxt);
-    if (fillTxt !== '' && !(fillGal > 0)) { bad = bad || 'Check the gallons delivered.'; }
-    // gallons delivered typed in -> a delivery with its own time (no marker needed); left blank -> the old "filled after" marker, and the ticket brings the gallons
-    return { fill: fill, fillGal: fillGal > 0 ? fillGal : 0, gallons: gal, at: at, wells: rows, note: (function () { var n = FI.clean(document.getElementById('note').value); return fill && !(fillGal > 0) ? FILL_AFTER + (n ? ' ' + n : '') : n; })(), tankOn: tankOn, tankWhy: tankWhy, bad: bad, hard: hard };
+    return { gallons: gal, at: at, wells: rows, note: (function () { var n = FI.clean(document.getElementById('note').value), c = document.getElementById('fillafter'); return c && c.checked ? FILL_AFTER + (n ? ' ' + n : '') : n; })(), tankOn: tankOn, tankWhy: tankWhy, bad: bad, hard: hard };
   }
   /** Comment boxes get taller as the text wraps, so the whole note shows on a phone. */
   function growAll() { Array.prototype.forEach.call(document.querySelectorAll('textarea.grow'), function (el) { if (el.offsetParent === null) return; el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px'; }); }
   /** Greys out what a switch turns off: an off well shows 0 for "left at" and its comment box asks why. */
   function syncSwitches() {
-    var fa = document.getElementById('fillafter'), fb = document.getElementById('fillbox'); if (fa && fb) fb.style.display = fa.checked ? '' : 'none';
     var tk = document.getElementById('tankon'); if (!tk) return;
     document.getElementById('tankwhy').style.display = tk.checked ? 'none' : '';
     setTimeout(growAll, 0);
@@ -1368,11 +1259,6 @@ var FI_PDF = (function () {
     }
     if (!tk0.batch) h += '<div class="pair"><div><div class="lbl">By the rates left set (' + n1(b.setQpdNow) + ' qt/day)</div><div class="big">' + (isFinite(b.daysSet) ? n1(b.daysSet, 0) + ' days' : '—') + '</div></div>' +
       '<div><div class="lbl">By actual usage</div><div class="big">' + (isFinite(b.daysActual) ? n1(b.daysActual, 0) + ' days' : '—') + '</div></div></div>';
-    if (f.fillGal > 0 && !tk0.batch) {
-      var after = f.gallons + f.fillGal, gpdSet = b.setQpdNow / 4, gpdAct = isFinite(b.actualQpd) ? b.actualQpd / 4 : NaN;
-      h += '<div class="fillpv">After you fill it: <b>' + n1(after) + ' gal</b> in the tank' + (FI.num(tk0.size) > 0 && after > FI.num(tk0.size) ? ' <b class="hot">(the tank holds ' + n1(FI.num(tk0.size), 0) + ')</b>' : '') +
-        (gpdSet > 0 ? ' · <b>' + n1(after / gpdSet, 0) + ' days</b> by the rates' : '') + (gpdAct > 0 ? ' · <b>' + n1(after / gpdAct, 0) + ' days</b> by actual usage' : '') + '</div>';
-    }
     h += '</div>';
     box.innerHTML = h;
   }
@@ -1382,7 +1268,6 @@ var FI_PDF = (function () {
     var out = [], t = tankOf(tid) || {}, size = FI.num(t.size);
     if (size > 0 && f.gallons > size) out.push(n1(f.gallons) + ' gal is more than this tank holds (' + n1(size, 0) + ' gal).');
     if (f.gallons === 0) out.push('The tank volume is 0 gal (empty).');
-    if (size > 0 && f.fillGal > 0 && f.gallons <= size && f.gallons + f.fillGal > size) out.push(n1(f.gallons) + ' gal read + ' + n1(f.fillGal) + ' gal delivered is more than this tank holds (' + n1(size, 0) + ' gal).');
     // a volume that went UP is a fill - never asked about (Mark, 12/5)
     var b = last ? btw(tid, last, { at: f.at.toISOString(), gallons: f.gallons, wells: f.wells }) : null;
     if (b && b.flag && isFinite(b.actualQpd) && !t.batch) out.push('Actual use works out to ' + n1(b.actualQpd) + ' qt/day, but the rates were set to ' + n1(b.setQpdBetween) + '.');
@@ -1403,7 +1288,7 @@ var FI_PDF = (function () {
     else if (f.bad) msg = f.bad;
     if (msg) { err.textContent = msg; return; }
     // "Does this look correct?" - never blocks: the person can fix the entry or save it as it is
-    var odd = looksOdd(tid, f, last), key = JSON.stringify([tid, f.gallons, f.fillGal, f.at.getTime(), f.wells.map(function (w) { return [w.well, w.found, w.left, w.on]; })]);
+    var odd = looksOdd(tid, f, last), key = JSON.stringify([tid, f.gallons, f.at.getTime(), f.wells.map(function (w) { return [w.well, w.found, w.left, w.on]; })]);
     if (odd.length && okKey !== key) {
       err.innerHTML = '<div class="ask"><b>Does this look correct?</b><ul>' + odd.map(function (o) { return '<li>' + esc(o) + '</li>'; }).join('') + '</ul>' +
         '<button class="btn small" type="button" data-act="saveok" data-tid="' + esc(tid) + '" data-key="' + esc(key) + '">Yes, save it</button>' +
@@ -1411,13 +1296,7 @@ var FI_PDF = (function () {
       return;
     }
     okKey = '';
-    var rid = id('R');
-    if (f.fillGal > 0 && fdelOn()) {                                      // the delivery is timed one minute after the reading, so it always sits on top of it
-      var fd = { id: id('D'), tid: tid, at: new Date(f.at.getTime() + 60000).toISOString(), gallons: f.fillGal, by: S.user.name, rid: rid, local: !!LIVE };
-      fdelAll().push(fd);
-      if (LIVE) (S.fdelQ = S.fdelQ || []).push({ k: 'a:' + fd.id, op: 'add', id: fd.id, tid: tid, at: fd.at, gallons: fd.gallons, rid: rid });
-    }
-    S.readings.push({ id: rid, tid: tid, at: f.at.toISOString(), gallons: f.gallons, by: S.user.name, note: f.note, tankOn: f.tankOn, tankWhy: f.tankOn ? '' : f.tankWhy, wells: f.wells, offline: !navigator.onLine, sent: false });
+    S.readings.push({ id: id('R'), tid: tid, at: f.at.toISOString(), gallons: f.gallons, by: S.user.name, note: f.note, tankOn: f.tankOn, tankWhy: f.tankOn ? '' : f.tankWhy, wells: f.wells, offline: !navigator.onLine, sent: false });
     f.wells.forEach(function (w) { S.links.forEach(function (k) { if (k.tid === tid && FI.nameKey(k.well) === FI.nameKey(w.well)) { k.rate = w.left; k.off = !w.on; k.why = w.on ? '' : (w.note || f.tankWhy); } }); });
     var tk = tankOf(tid); tk.off = !f.tankOn; tk.offWhy = f.tankOn ? '' : f.tankWhy;
     if (save()) { toast('Saved on this phone.'); render(); window.scrollTo(0, 0); sync(); }
@@ -1681,7 +1560,7 @@ var FI_PDF = (function () {
     var r = route(), h;
     if (r.name === 'c') h = customerScreen(r.arg); else if (r.name === 'l') h = locationScreen(r.arg); else if (r.name === 't') h = tankScreen(r.arg);
     else if (r.name === 'add') h = addLocationScreen(r.arg, r.arg2); else if (r.name === 'r') h = routeScreen(r.arg, r.arg2); else if (r.name === 'addtank') h = addTankScreen(r.arg); else if (r.name === 'addwell') h = addWellScreen(r.arg); else if (r.name === 'wells') h = wellsScreen(r.arg);
-    else if (r.name === 'manage') h = manageScreen(r.arg); else if (r.name === 'fix') h = fixScreen(decodeURIComponent(r.arg)); else if (r.name === 'editloc') h = editLocScreen(r.arg); else if (r.name === 'fill') h = fillScreen(r.arg); else if (r.name === 'deliv') h = delivScreen(r.arg); else if (r.name === 'dpick') h = pickScreen(r.arg, r.arg2); else if (r.name === 'maint') h = maintScreen(r.arg); else if (r.name === 'tix') h = tixScreen(r.arg); else if (r.name === 'out') h = outScreen(); else if (r.name === 'table') h = tableScreen(); else h = home();
+    else if (r.name === 'manage') h = manageScreen(r.arg); else if (r.name === 'fix') h = fixScreen(decodeURIComponent(r.arg)); else if (r.name === 'editloc') h = editLocScreen(r.arg); else if (r.name === 'fill') h = fillScreen(r.arg); else if (r.name === 'deliv') h = delivScreen(r.arg); else if (r.name === 'dpick') h = pickScreen(r.arg, r.arg2); else if (r.name === 'maint') h = maintScreen(r.arg); else if (r.name === 'out') h = outScreen(); else if (r.name === 'table') h = tableScreen(); else h = home();
     app.innerHTML = h;
     if (r.name === 't' && document.getElementById('tf')) preview(r.arg);
     if (r.name === 'fill') fillList.last = fillList(r.arg);
@@ -1704,7 +1583,6 @@ var FI_PDF = (function () {
     else if (act === 'editloc') saveLocEdit(b);
     else if (act === 'fixsave') fixReading(b, false); else if (act === 'fixdel') fixReading(b, true);
     else if (act === 'dplace') placeDelivery(b); else if (act === 'dunpick') unpickDelivery(b); else if (act === 'drulestop') stopRule(b);
-    else if (act === 'fdsave') fdelEdit(b.getAttribute('data-fid'), b, false); else if (act === 'fdrm') fdelEdit(b.getAttribute('data-fid'), b, true);
     else if (act === 'mopen') maintOpen(b.getAttribute('data-tid')); else if (act === 'mclose') maintClose(b.getAttribute('data-mid'), b);
     else if (act === 'gps') gpsStart(b.getAttribute('data-tid')); else if (act === 'gpssave') gpsSave(b.getAttribute('data-tid')); else if (act === 'gpscancel') gpsCancel(b.getAttribute('data-tid'));
     else if (act === 'wopen') { var wb = b.parentNode.parentNode; wb.className = /\bopen\b/.test(wb.className) ? wb.className.replace(/\s*\bopen\b/, '') : wb.className + ' open'; }
