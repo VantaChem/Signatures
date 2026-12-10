@@ -10,7 +10,7 @@
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t53)
+  NoisiV - Chemical Field Inventory, TEST version (t54)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -642,6 +642,8 @@ var FI_PDF = (function () {
   /* A delivery normally counts as in the tank before that day's reading. A reading saved with "I'm filling this tank after this reading" turns that round for the same day. */
   var FILL_AFTER = 'Filled after this reading.';
   function localDay(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  /* A reading's comment without the 'filled after' marker, and whether the marker is there (used by the Fix screen). */
+  function fillNote(note) { var n = String(note || ''), on = n.indexOf(FILL_AFTER) === 0; return { on: on, text: on ? n.slice(FILL_AFTER.length).replace(/^\s+/, '') : n }; }
   function fillAfterAt(tid, d) {
     var day = /^\d{4}-\d{2}-\d{2}/.test(String(d.date || '')) ? String(d.date).slice(0, 10) : localDay(d.at), hit = '';
     S.readings.forEach(function (r) { if (r.tid === tid && String(r.note || '').indexOf(FILL_AFTER) === 0 && localDay(r.at) === day && r.at > hit) hit = r.at; });
@@ -709,7 +711,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t53' : 'Test version t53') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t54' : 'Test version t54') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -902,7 +904,9 @@ var FI_PDF = (function () {
     var l = locationOf(t.lid);
     var body = '<div class="card form"><div class="ds">Read ' + dTime(r.at) + ' by ' + esc(r.by) + '</div>' +
       '<label>Gallons in the tank<input type="text" id="fgal2" inputmode="decimal" autocomplete="off" value="' + esc(String(r.gallons)) + '"></label>' +
-      '<label>Comments<textarea id="fnote" class="grow" rows="2">' + esc(r.note || '') + '</textarea></label>' +
+      '<label>Comments<textarea id="fnote" class="grow" rows="2">' + esc(fillNote(r.note).text) + '</textarea></label>' +
+      '<label class="check"><input type="checkbox" id="ffill"' + (fillNote(r.note).on ? ' checked' : '') + '> The tank was filled after this reading</label>' +
+      '<div class="ds">Select this when a delivery on the same day went in after the reading, so it is added on top of the gallons read.</div>' +
       '<div class="ds">The old value is kept on the Changes tab of the customer\'s file.' + (LIVE ? ' This needs service.' : '') + '</div></div>' +
       '<div id="err" class="err"></div><button class="btn" data-act="fixsave" data-rid="' + esc(rid) + '">Save correction</button>' +
       '<button class="btn light" data-act="fixdel" data-rid="' + esc(rid) + '">Delete this reading</button>';
@@ -910,7 +914,8 @@ var FI_PDF = (function () {
   }
   function fixReading(btn, del) {
     var rid = btn.getAttribute('data-rid'), r = S.readings.filter(function (x) { return x.id === rid; })[0], err = document.getElementById('err'); if (!r) return;
-    var tid = r.tid, gal = FI.num(document.getElementById('fgal2').value), note = FI.clean(document.getElementById('fnote').value);
+    var tid = r.tid, gal = FI.num(document.getElementById('fgal2').value), note = FI.clean(fillNote(document.getElementById('fnote').value).text);
+    if ((document.getElementById('ffill') || {}).checked) note = FILL_AFTER + (note ? ' ' + note : '');
     err.textContent = '';
     if (del && btn.getAttribute('data-sure') !== '1') { btn.setAttribute('data-sure', '1'); btn.textContent = 'Press again to delete it for good'; return; }
     if (!del && !(gal >= 0)) { err.textContent = 'Enter the gallons.'; return; }
