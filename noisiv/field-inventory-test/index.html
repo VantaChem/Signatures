@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Field Inventory">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t59)
+  NoisiV - Chemical Field Inventory, TEST version (t60)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -128,6 +128,7 @@ textarea.grow { resize: none; overflow: hidden; line-height: 1.35; min-height: 4
 .why { margin: 4px 0 6px; } input.need, .why:placeholder-shown { border-color: #ff6b5e; }
 input:disabled { opacity: .5; }
 .offnote { margin-top: 10px; padding: 9px 11px; border-radius: 8px; background: #2a1c1a; border: 1px solid #5a2a26; color: #ffd9d4; font-size: 14px; }
+.fgrp { margin: 16px 2px 6px; padding: 6px 10px; border-left: 4px solid #1F7A4D; background: rgba(31,122,77,.08); border-radius: 4px; }
 .frow .fpick { display: flex; gap: 10px; align-items: center; }
 .frow .fck { width: 22px; height: 22px; margin: 0; flex: none; }
 .frow .nrow { align-items: center; margin: 8px 0 0; }
@@ -766,7 +767,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t59' : 'Test version t59') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t60' : 'Test version t60') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -1566,20 +1567,27 @@ var FI_PDF = (function () {
   function fillList(cid) {
     var box = document.getElementById('fills'); if (!box) return [];
     var rows = fillRows(cid, FI.num(document.getElementById('fd').value), FI.num(document.getElementById('fg').value), FI.num((document.getElementById('fr') || {}).value));
-    box.innerHTML = rows.length ? '<div class="lbl sec">' + rows.length + ' tank' + (rows.length === 1 ? '' : 's') + ' to fill</div>' + rows.map(function (r) {
+    // On the screen the tanks are kept together by product (so a load can be planned), the product with the most urgent tank first, and inside each product the tank that runs out soonest first.
+    var groups = [], at = {};
+    rows.forEach(function (r) { var k = prodKey(r.product || ''); if (at[k] === undefined) { at[k] = groups.length; groups.push({ name: r.product || 'No product on file', rows: [] }); } groups[at[k]].rows.push(r); });
+    box.innerHTML = rows.length ? '<div class="lbl sec">' + rows.length + ' tank' + (rows.length === 1 ? '' : 's') + ' to fill · grouped by product, most needed first</div>' + groups.map(function (g) {
+      var room = 0; g.rows.forEach(function (r) { if (isFinite(r.room)) room += r.room; });
+      return '<div class="fgrp"><b>' + esc(g.name) + '</b> <span class="ds">' + g.rows.length + ' tank' + (g.rows.length === 1 ? '' : 's') + (room > 0 ? ' · can take ' + n1(room, 0) + ' gal in all' : '') + '</span></div>' + g.rows.map(fillCard).join('');
+    }).join('') : '<div class="empty">No tank is at or below those numbers.</div>';
+    return rows;
+  }
+  function fillCard(r) {
       return '<div class="card frow" data-tid="' + esc(r.tid) + '"><label class="fpick"><input type="checkbox" class="fck" checked> <span class="nm">' + esc(r.location) + ' · ' + esc(r.tank) + '</span></label>' +
         '<div class="ds">' + esc(r.product || 'no product on file') + (r.route ? ' · Route ' + esc(r.route) : '') + '</div>' +
         '<div class="ds line"><b' + (r.why === 'gallons' || r.why === 'both' ? ' class="hot"' : '') + '>' + n1(r.gallons) + ' gal</b> in the tank' + (isFinite(r.size) ? ' of ' + n1(r.size, 0) : '') + ' · <b' + (r.why === 'days' || r.why === 'both' ? ' class="hot"' : '') + '>' + (isFinite(r.days) ? (r.days <= 0 ? 'may be empty' : 'about ' + Math.max(1, Math.round(r.days)) + ' days left') : 'no rate set') + '</b>' + (isFinite(r.room) ? ' · <b' + (r.why === 'room' ? ' class="hot"' : '') + '>room for ' + n1(r.room, 0) + ' gal</b>' : '') + ' · read ' + ago(r.read) + (r.since > 0 ? ' · includes ' + n1(r.since) + ' gal delivered since' : '') + '</div>' +
         '<div class="nrow"><span class="ds">Gallons to deliver</span><input class="fgal" type="text" inputmode="decimal" value="' + (isFinite(r.room) ? r.room : '') + '" placeholder="gal"></div></div>';
-    }).join('') : '<div class="empty">No tank is at or below those numbers.</div>';
-    return rows;
   }
   /** The fill sheet everyone gets: a PDF with the logo, who asked for it and when, the customer, each tank to fill, and a blank box for what was really delivered. */
   function fillPdf(cid) {
     var c = customer(cid), rows = fillList.last || [], out = [];
-    Array.prototype.forEach.call(document.querySelectorAll('.frow'), function (el) {
-      if (!el.querySelector('.fck').checked) return;
-      var r = rows.filter(function (x) { return x.tid === el.getAttribute('data-tid'); })[0]; if (!r) return;
+    var els = {}; Array.prototype.forEach.call(document.querySelectorAll('.frow'), function (el) { els[el.getAttribute('data-tid')] = el; });
+    rows.forEach(function (r) {                                   // the sheet is in order of need (soonest empty first), whatever the grouping on the screen
+      var el = els[r.tid]; if (!el || !el.querySelector('.fck').checked) return;
       out.push({ route: r.route, location: r.location, tank: r.tank, product: r.product, gallons: r.gallons, size: r.size, days: r.days, read: dDate(r.read), deliver: FI.num(el.querySelector('.fgal').value) });
     });
     if (!out.length) { toast('Tick at least one tank.', true); return; }
@@ -1594,9 +1602,9 @@ var FI_PDF = (function () {
   }
   function fillCsv(cid) {
     var c = customer(cid), rows = fillList.last || [], out = [['Customer', 'Route', 'Location', 'Tank', 'Product', 'Gallons in tank', 'Tank size', 'Days until empty', 'Suggested delivery (gal)', 'Requested (gal)', 'Delivered (gal)', 'Last reading']];
-    Array.prototype.forEach.call(document.querySelectorAll('.frow'), function (el) {
-      if (!el.querySelector('.fck').checked) return;
-      var r = rows.filter(function (x) { return x.tid === el.getAttribute('data-tid'); })[0]; if (!r) return;
+    var els = {}; Array.prototype.forEach.call(document.querySelectorAll('.frow'), function (el) { els[el.getAttribute('data-tid')] = el; });
+    rows.forEach(function (r) {                                   // the sheet is in order of need (soonest empty first), whatever the grouping on the screen
+      var el = els[r.tid]; if (!el || !el.querySelector('.fck').checked) return;
       out.push([c.name, r.route, r.location, r.tank, r.product, FI.round(r.gallons, 1), isFinite(r.size) ? r.size : '', isFinite(r.days) ? Math.max(0, FI.round(r.days, 0)) : '', el.querySelector('.fgal').value, '', '', dTime(r.read)]);
     });
     if (out.length < 2) { toast('Tick at least one tank.', true); return; }
