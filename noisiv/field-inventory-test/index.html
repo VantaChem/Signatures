@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Field Inventory">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t60)
+  NoisiV - Chemical Field Inventory, TEST version (t61)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -128,7 +128,9 @@ textarea.grow { resize: none; overflow: hidden; line-height: 1.35; min-height: 4
 .why { margin: 4px 0 6px; } input.need, .why:placeholder-shown { border-color: #ff6b5e; }
 input:disabled { opacity: .5; }
 .offnote { margin-top: 10px; padding: 9px 11px; border-radius: 8px; background: #2a1c1a; border: 1px solid #5a2a26; color: #ffd9d4; font-size: 14px; }
-.fgrp { margin: 16px 2px 6px; padding: 6px 10px; border-left: 4px solid #1F7A4D; background: rgba(31,122,77,.08); border-radius: 4px; }
+.fgrp { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 22px 0 10px; padding: 11px 14px; background: #A6CF45; color: #10140B; border-radius: 10px; box-shadow: 0 3px 10px rgba(0,0,0,.55); }
+.fgrp b { font-size: 19px; font-weight: 800; letter-spacing: .3px; }
+.fgrp .ds { color: #10140B; font-size: 13.5px; font-weight: 600; opacity: .85; }
 .frow .fpick { display: flex; gap: 10px; align-items: center; }
 .frow .fck { width: 22px; height: 22px; margin: 0; flex: none; }
 .frow .nrow { align-items: center; margin: 8px 0 0; }
@@ -767,7 +769,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t60' : 'Test version t60') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t61' : 'Test version t61') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
