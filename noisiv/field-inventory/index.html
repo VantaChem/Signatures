@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Field Inventory">
 <!--
-  NoisiV - Chemical Field Inventory, version (r48)
+  NoisiV - Chemical Field Inventory, version (r49)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -72,6 +72,8 @@
   .mrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid #2B3326; padding: 6px 0; } .mrow .wn { font-weight: 600; color: #FFFFFF; }
   .mrow.first { border-top: 0; padding-top: 0; } .chip.inact { background: #3A2A12; color: #F2B441; flex: none; } .etank .mrow.first { padding-bottom: 8px; } .ebtn { flex: none; display: inline-block; background: #A6CF45; color: #0B0D0B; font-size: 14px; font-weight: 700; text-decoration: none; border-radius: 8px; padding: 7px 14px; white-space: nowrap; } .mrow .wn { flex: 1; min-width: 0; } .mrow .nm { flex: 1; min-width: 0; }
   .sw.ai .swt::after { content: 'Inactive'; } .sw.ai input:checked ~ .swt::after { content: 'Active'; }
+  .wells.w4 .wrow { grid-template-columns: 1fr 52px 74px 74px; gap: 6px; }
+  .wrow .wset { text-align: center; color: #C9D1C0; font-weight: 600; font-size: 15px; }
   .wrow.head span { color: #9AA394; font-size: 12px; font-weight: 700; text-transform: uppercase; }
   .wrow .wn { font-weight: 600; color: #FFFFFF; font-size: 15px; overflow-wrap: anywhere; }
   .wrow input { margin-top: 0; padding: 11px 8px; text-align: center; }
@@ -275,7 +277,7 @@ function fiSampleData(nowMs) {
   var ago = function (d) { return new Date(nowMs - d * 86400000).toISOString(); };
   var L = [], T = [], K = [], R = [], seq = 0;
   function loc(id, cid, name, route) { L.push({ id: id, cid: cid, name: name, route: route || '' }); }
-  function tank(id, lid, no, product, wells) { T.push({ id: id, lid: lid, no: no, product: product }); wells.forEach(function (w) { K.push({ tid: id, well: w[0], rate: w[1] }); }); }
+  function tank(id, lid, no, product, wells) { T.push({ id: id, lid: lid, no: no, product: product }); wells.forEach(function (w) { K.push({ tid: id, well: w[0], rate: w[1], set: w[1] }); }); }
   function reading(tid, daysAgo, gallons, rates, by) {
     var wells = K.filter(function (k) { return k.tid === tid; }).map(function (k, i) { var r = rates ? rates[i] : k.rate; return { well: k.well, found: r, left: r }; });
     R.push({ id: 'S' + (++seq), tid: tid, at: ago(daysAgo), gallons: gallons, by: by || 'Sample Tech', note: '', wells: wells, offline: false, sent: true, sample: true });
@@ -672,6 +674,9 @@ var FI_PDF = (function () {
   function tanksOf(lid) { return allTanksOf(lid).filter(function (t) { return !t.inactive; }); }                // inactive tanks keep their history but stay out of the lists
   function mayAdd(cid) { return LIVE ? canManage(customer(cid)) : !!S.user.canAdd; }                           // who may add locations, tanks and wells
   function canManage(c) { return LIVE ? !!(c && c.manager) : !!S.user.canAdd; }                                  // the account manager (and the people who see everything)
+  /* a well's SET RATE: what it is supposed to run at (the account manager keeps it, under Edit tank information); "found at" and "left at" are what the pump was actually on */
+  function setText(w) { var v = w ? FI.num(w.set) : NaN; return isFinite(v) && v >= 0 && w.set !== null && w.set !== '' ? n1(v, 2) : '\u2014'; }
+  function setTotal(ws) { var t = 0, any = false; (ws || []).forEach(function (w) { var v = FI.num(w.set); if (isFinite(v) && w.set !== null && w.set !== '' && !w.off) { t += v; any = true; } }); return any ? n1(t, 2) : '\u2014'; }
   function linksOf(tid) { return S.links.filter(function (k) { return k.tid === tid; }); }
   function readingsOf(tid) { return S.readings.filter(function (r) { return r.tid === tid; }).sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }); }
   function custOfTank(tid) { var t = tankOf(tid), l = t && locationOf(t.lid); return l ? customer(l.cid) : null; }
@@ -769,7 +774,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version r48' : 'Test version r48') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version r49' : 'Test version r49') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -951,9 +956,11 @@ var FI_PDF = (function () {
         return '<div class="card form etank" data-tid="' + esc(t.id) + '" data-prod="' + esc(t.product) + '" data-size="' + esc(String(t.size)) + '" data-on="' + (t.inactive ? '0' : '1') + '"><div class="mrow first"><span class="nm">' + tankName(t) + (t.batch ? ' · batch' : '') + '</span>' +
           '<label class="sw ai"><input type="checkbox" class="eact"' + (t.inactive ? '' : ' checked') + '><span class="knob"></span><span class="swt"></span></label></div>' +
           '<label>Product<input type="text" class="eprod" autocomplete="off" value="' + esc(t.product) + '"></label>' +
-          '<label>Tank size (gallons)<input type="text" class="esize" inputmode="decimal" autocomplete="off" value="' + esc(String(t.size)) + '"></label></div>';
+          '<label>Tank size (gallons)<input type="text" class="esize" inputmode="decimal" autocomplete="off" value="' + esc(String(t.size)) + '"></label>' +
+          (t.batch ? '' : linksOf(t.id).map(function (w) { var v = FI.num(w.set), has = isFinite(v) && w.set !== null && w.set !== '';
+            return '<label>Set rate, quarts per day \u00b7 ' + esc(w.well) + '<input type="text" class="erate" inputmode="decimal" autocomplete="off" data-well="' + esc(w.well) + '" data-was="' + (has ? esc(String(v)) : '') + '" value="' + (has ? esc(String(v)) : '') + '"></label>'; }).join('')) + '</div>';
       }).join('') +
-      '<div class="ds">Past readings keep the product they were taken with.' + (LIVE ? ' Saving needs service.' : '') + '</div>' +
+      '<div class="ds">Past readings keep the product they were taken with. The set rate is what the well is supposed to run at; it shows beside "found at" and "left at" when a reading is taken, and changing it here does not change any reading.' + (LIVE ? ' Saving needs service.' : '') + '</div>' +
       '<div id="err" class="err"></div><button class="btn" data-act="editloc" data-lid="' + esc(lid) + '">Save changes</button>';
     return shell('Edit location', '/manage/' + c.id, body, esc(c.name));
   }
@@ -1005,6 +1012,11 @@ var FI_PDF = (function () {
       var prodChanged = prod !== box.getAttribute('data-prod'), sizeChanged = Number(size) !== Number(FI.num(box.getAttribute('data-size')));
       if (prodChanged || sizeChanged) { if (!prodChanged) prod = t.product; if (!sizeChanged) size = t.size; }   // an untouched field keeps the newest value on file
       if (prodChanged || sizeChanged) ops.push({ body: { act: 'edit', tid: t.id, product: prod, size: size }, local: function () { t.product = prod; t.size = size; } });
+      Array.prototype.forEach.call(box.querySelectorAll('.erate'), function (inp) {
+        var txt = String(inp.value).trim(), was = inp.getAttribute('data-was'), well = inp.getAttribute('data-well'); if (txt === was) return;
+        var v = FI.num(txt); if (txt === '' || !(v >= 0) || v > 100000) { bad = bad || tankName(t) + ': enter the set rate for ' + well + ' in quarts per day.'; return; }
+        ops.push({ body: { act: 'setrate', tid: t.id, well: well, rate: v }, local: function () { S.links.forEach(function (k) { if (k.tid === t.id && k.well === well) k.set = v; }); } });
+      });
       if (active !== (box.getAttribute('data-on') === '1')) ops.push({ body: { act: 'tank', tid: t.id, active: active }, local: function () { if (active) delete t.inactive; else t.inactive = true; } });
     });
     if (bad) { err.textContent = bad; return; }
@@ -1095,13 +1107,13 @@ var FI_PDF = (function () {
         var sw = t.batch ? '' : '<div class="swrow"><label class="sw"><input type="checkbox" id="tankon"' + (t.off ? '' : ' checked') + '><span class="knob"></span><span class="swt"></span></label><span class="swl">Whole tank</span></div>' +
           '<textarea id="tankwhy" class="why grow" rows="1" autocomplete="off" placeholder="Why is the tank off? (required)">' + esc(t.off ? t.offWhy || '' : '') + '</textarea>';
         var help = 'Enter each well\'s rate. The tank total adds them up. Leave "Left at" blank when you did not change the rate. Switching a well off sets its left-at rate to 0 and asks why.';
-        var rates = t.batch ? '<div class="ds">Batch / consignment tank: chemical is pulled out by truck, so there are no rates to enter. Just read the volume.</div>' : '<div class="lbl sp">Rates, quarts per day</div><div class="wells"><div class="wrow head"><span>Well</span><span>Found at</span><span>Left at</span></div>' +
+        var rates = t.batch ? '<div class="ds">Batch / consignment tank: chemical is pulled out by truck, so there are no rates to enter. Just read the volume.</div>' : '<div class="lbl sp">Rates, quarts per day</div><div class="wells w4"><div class="wrow head"><span>Well</span><span>Set rate</span><span>Found at</span><span>Left at</span></div>' +
           wells.map(function (w, i) {
-            return '<div class="wblock' + (w.off ? ' open' : '') + '"><div class="wrow"><span class="wn"' + (CLEAN ? ' data-act="wopen"' : '') + '>' + esc(w.well) + (CLEAN ? ' <span class="tap">' + (w.off ? 'off' : 'more') + '</span>' : '') + '</span><input class="found" data-i="' + i + '" type="text" inputmode="decimal" value="' + esc(n1(FI.num(w.rate), 2).replace(/,/g, '')) + '">' +
+            return '<div class="wblock' + (w.off ? ' open' : '') + '"><div class="wrow"><span class="wn"' + (CLEAN ? ' data-act="wopen"' : '') + '>' + esc(w.well) + (CLEAN ? ' <span class="tap">' + (w.off ? 'off' : 'more') + '</span>' : '') + '</span><span class="wset">' + setText(w) + '</span><input class="found" data-i="' + i + '" type="text" inputmode="decimal" value="' + esc(n1(FI.num(w.rate), 2).replace(/,/g, '')) + '">' +
               '<input class="left" data-i="' + i + '" type="text" inputmode="decimal" placeholder="same"></div>' +
               '<div class="wsub"><label class="sw"><input type="checkbox" class="won" data-i="' + i + '"' + (w.off ? '' : ' checked') + '><span class="knob"></span><span class="swt"></span></label>' +
               '<textarea class="wnote grow" data-i="' + i + '" rows="1" autocomplete="off" placeholder="comments / maintenance notes (optional)">' + esc(w.off ? w.why || '' : '') + '</textarea></div></div>';
-          }).join('') + '<div class="wrow total"><span class="wn">Tank total</span><span id="tf" class="tot"></span><span id="tl" class="tot"></span></div></div>' +
+          }).join('') + '<div class="wrow total"><span class="wn">Tank total</span><span class="wset">' + setTotal(wells) + '</span><span id="tf" class="tot"></span><span id="tl" class="tot"></span></div></div>' +
           (CLEAN ? '<details class="fold help"><summary><span class="tap">How this works</span></summary><div class="ds">' + help + ' Tap a well\'s name to switch it off or add a note.</div></details>' : '<div class="ds">' + help + '</div>');
         var note = '<label>Comments / maintenance notes for the whole tank<textarea id="note" class="grow" rows="2" placeholder="optional"></textarea></label>';
         var fill = '<label class="check"><input type="checkbox" id="fillafter"> I\'m filling this tank after this reading</label><div class="ds">Select this if you\'re filling the tank after an inventory reading.</div>';
