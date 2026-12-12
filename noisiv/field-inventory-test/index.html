@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, TEST version (t69)
+  NoisiV - TankIQ, TEST version (t70)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -34,7 +34,7 @@
   .dot.on { background: #A6CF45; } .dot.off { background: #E0A030; }
   h1 { font-size: 23px; margin: 12px 0 2px; color: #FFFFFF; }
   h1.logo { margin: 14px 0 10px; } h1.logo img { display: block; width: 100%; max-width: 400px; height: auto; }
-  .vc { display: inline-block; background: #FFFFFF; border-radius: 9px; padding: 5px 9px; line-height: 0; } .vc img { display: block; height: 38px; width: auto; }
+  .vc { display: inline-block; line-height: 0; } .vc img { display: block; height: 44px; width: auto; }
   .va { margin: 16px 0 0; } .va span { display: block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 6px; } .va img { width: 200px; max-width: 70%; height: auto; }
   .sub { color: #9AA394; font-size: 14px; margin: 0 0 12px; }
   .who { color: #C9CFC4; font-size: 14px; margin: 6px 0 12px; }
@@ -781,7 +781,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">‹ NoisiV Main Page</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t69 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t69') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t70 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t70') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
