@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0F1211">
-<title>Chemical Field Inventory</title>
+<title>TankIQ</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="app-icon-192.png">
 <link rel="apple-touch-icon" href="app-icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Field Inventory">
+<meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - Chemical Field Inventory, version (r53)
+  NoisiV - TankIQ, version (r54)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -447,7 +447,7 @@ var FI_PDF = (function () {
   return { fillSheet: fillSheet, build: build, Page: Page, width: width };
 })();
 
-/* Chemical Field Inventory - TEST version. Everything is kept on this phone (localStorage); nothing is sent anywhere. */
+/* TankIQ - TEST version. Everything is kept on this phone (localStorage); nothing is sent anywhere. */
 (function () {
   'use strict';
   var LIVE = {"api": "https://script.google.com/macros/s/AKfycbzqSUF5K4lHpLzRtJ_LYpU1FNghkt-0LWjpiJBRKZQZgqyWb61ZzzINA77YJ7HwCdNE/exec"}; var CLEAN = true; if (CLEAN) document.documentElement.className += ' clean';   // CLEAN: the simpler tank screen, on the test page only for now
@@ -514,12 +514,12 @@ var FI_PDF = (function () {
   function installScreen() {
     var kind = phoneKind(), body;
     if (isInstalled()) body = '<div class="card"><div class="nm">You are already using the home screen app.</div><div class="ds">Nothing more to do.</div></div>';
-    else if (installAsk) body = '<div class="card"><div class="nm">Put Chemical Field Inventory on this ' + (kind === 'other' ? 'computer' : 'phone') + '</div><div class="ds">It gets its own icon and opens full screen, with or without service.</div><button class="btn" data-act="installgo">Add it now</button></div>';
+    else if (installAsk) body = '<div class="card"><div class="nm">Put TankIQ on this ' + (kind === 'other' ? 'computer' : 'phone') + '</div><div class="ds">It gets its own icon and opens full screen, with or without service.</div><button class="btn" data-act="installgo">Add it now</button></div>';
     else if (kind === 'ios' && iosSafari()) body = '<div class="card"><div class="nm">Add it to your iPhone home screen</div><ol class="steps"><li>Press the <b>Share</b> button: the square with an arrow pointing up' + (/iPad|Macintosh/.test(navigator.userAgent) ? ', at the top of the screen' : ', at the bottom of the screen') + '.</li><li>Scroll down and press <b>Add to Home Screen</b>.</li><li>Press <b>Add</b>.</li></ol>' +
       '<div class="ds">Do it from this screen so the icon opens already signed in as you. If the icon ever asks you to sign in, use <b>Copy my sign-in</b> on the main screen here, then <b>Paste my sign-in</b> in the icon.</div></div>';
     else if (kind === 'ios') body = '<div class="card"><div class="nm">Open this page in Safari first</div><div class="ds">An iPhone only adds a home screen icon from Safari. Press <b>Copy the link</b>, open Safari, paste it in the address bar, then press <b>Put this app on your phone</b> again there.</div><button class="btn" data-act="installlink">Copy the link</button><div id="copybox" class="card form" style="display:none"><div class="ds cmsg"></div><textarea readonly rows="3" style="font-size:12px;word-break:break-all"></textarea></div></div>';
     else if (kind === 'android') body = '<div class="card"><div class="nm">Add it to your home screen</div><ol class="steps"><li>Press the <b>three dots</b> at the top right of Chrome.</li><li>Press <b>Add to Home screen</b> or <b>Install app</b>.</li><li>Press <b>Install</b>.</li></ol><div class="ds">If you do not see that choice, this page is open inside another app. Press <b>Copy the link</b>, open Chrome, and paste it there.</div><button class="btn light" data-act="installlink">Copy the link</button><div id="copybox" class="card form" style="display:none"><div class="ds cmsg"></div><textarea readonly rows="3" style="font-size:12px;word-break:break-all"></textarea></div></div>';
-    else body = '<div class="card"><div class="nm">Add it to this computer</div><div class="ds">In Chrome or Edge, press the install icon at the right end of the address bar, or open the browser menu and choose <b>Install Chemical Field Inventory</b>. On a phone, open this page on the phone and press this button there.</div></div>';
+    else body = '<div class="card"><div class="nm">Add it to this computer</div><div class="ds">In Chrome or Edge, press the install icon at the right end of the address bar, or open the browser menu and choose <b>Install TankIQ</b>. On a phone, open this page on the phone and press this button there.</div></div>';
     installAddress(true);
     return shell('Put this app on your phone', '/', body);
   }
@@ -544,7 +544,7 @@ var FI_PDF = (function () {
     // 2) always show the sign-in too, already selected, so it can be copied by hand if the phone refused
     var box = document.getElementById('copybox');
     if (box) { box.style.display = ''; var t = box.querySelector('textarea'); t.value = p; var msg = box.querySelector('.cmsg');
-      var say = function (ok) { msg.innerHTML = ok ? '<b>Copied.</b> Now open the Field Inventory icon and press Paste my sign-in.' : '<b>This phone did not copy it by itself.</b> Press and hold on the text below, choose Select All, then Copy. Then open the Field Inventory icon and paste it there.'; if (!ok) { try { t.focus(); t.select(); t.setSelectionRange(0, p.length); } catch (e) {} } };
+      var say = function (ok) { msg.innerHTML = ok ? '<b>Copied.</b> Now open the TankIQ icon and press Paste my sign-in.' : '<b>This phone did not copy it by itself.</b> Press and hold on the text below, choose Select All, then Copy. Then open the TankIQ icon and paste it there.'; if (!ok) { try { t.focus(); t.select(); t.setSelectionRange(0, p.length); } catch (e) {} } };
       if (done) say(true);
       else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(p).then(function () { say(true); }, function () { say(false); });
       else say(false);
@@ -781,18 +781,18 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">‹ NoisiV Main Page</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version r53' : 'Test version r53') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">Chemical Field Inventory is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r54 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r54') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
-      return shell('Chemical Field Inventory', '', '<div class="card"><div class="nm">' + (S.passBad ? 'Your sign-in has run out' : 'Sign in from NoisiV') + '</div><div class="ds">Open NoisiV, go to Customer Area and press Chemical Field Inventory. That opens this page signed in as you. After that it works from this phone, with or without service.</div></div>' +
+      return shell('TankIQ', '', '<div class="card"><div class="nm">' + (S.passBad ? 'Your sign-in has run out' : 'Sign in from NoisiV') + '</div><div class="ds">Open NoisiV, go to Customer Area and press Tank Inventory on a customer. That opens this page signed in as you. After that it works from this phone, with or without service.</div></div>' +
         '<div class="card form"><div class="nm">Using the home screen icon?</div><div class="ds">The icon keeps its own sign-in. Open the page from NoisiV first, press <b>Copy my sign-in</b> at the bottom of that page, then come back here and press Paste.</div>' +
         '<button class="btn" data-act="pastepass">Paste my sign-in</button>' +
         '<label>Or paste it here<input type="text" id="passbox" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="press and hold, then Paste"></label>' +
         '<div id="err" class="err"></div><button class="btn light" data-act="usepass">Sign in</button></div>');
     }
     var pd = LIVE ? passDays() : NaN;
-    var notice = !LIVE ? '' : (!S.passBad && pd >= 0 && pd <= 7 ? '<div class="warn">Your sign-in runs out ' + (pd < 1 ? 'today' : 'in ' + pd + ' day' + (pd === 1 ? '' : 's')) + '. While you have service, open NoisiV \u2192 Customer Area \u2192 Chemical Field Inventory once to renew it. Readings keep saving on this phone either way.</div>' : '') + (S.passBad ? '<div class="warn">Your sign-in has run out. Open this page from NoisiV again to send readings.</div>' : '') +
+    var notice = !LIVE ? '' : (!S.passBad && pd >= 0 && pd <= 7 ? '<div class="warn">Your sign-in runs out ' + (pd < 1 ? 'today' : 'in ' + pd + ' day' + (pd === 1 ? '' : 's')) + '. While you have service, open NoisiV \u2192 Customer Area \u2192 Tank Inventory once to renew it. Readings keep saving on this phone either way.</div>' : '') + (S.passBad ? '<div class="warn">Your sign-in has run out. Open this page from NoisiV again to send readings.</div>' : '') +
       (!S.customers.length ? '<div class="card"><div class="ds">' + (S.syncedAt ? 'No customers are assigned to you yet. Ask Mark to add you on the customer\'s inventory file.' : 'Getting your tanks\u2026 this needs service the first time.') + '</div></div>' : '');
     var body = '<div class="who">Signed in as <b>' + esc(S.user.name || 'you') + '</b>' + (S.user.canAdd ? ' (account manager)' : '') + '</div>' + notice +
       '<div id="custs">' +
@@ -803,7 +803,7 @@ var FI_PDF = (function () {
       (isInstalled() ? '' : '<a class="btn light installbtn" href="#/install">Put this app on your phone</a>') +
       (LIVE ? '<div class="tools"><button class="btn light small" data-act="sync">Send and refresh now</button>' + (pass() && !S.passBad ? ' <button class="btn light small" data-act="copypass">Copy my sign-in</button>' : '') + '</div>' + (pass() && !S.passBad ? '<div class="ds">Copy my sign-in is for the home screen icon: copy here, open the icon, press Paste my sign-in.</div>' +
         '<div id="copybox" class="card form" style="display:none"><div class="ds cmsg"></div><textarea readonly rows="3" style="font-size:12px;word-break:break-all"></textarea>' + (navigator.share ? '<button class="btn light small" data-act="sharepass">Send it another way (Share)</button>' : '') + '</div>' : '') : '<div class="tools"><button class="btn light small" data-act="reset">Start the test over</button></div>');
-    return shell('Chemical Field Inventory', '', body);
+    return shell('TankIQ', '', body);
   }
   function searchResults(q, cid) {      // the search sits on each customer's screen (Mark, 12/9), so it only looks inside that customer
     var k = FI.nameKey(q); if (k.length < 2) return '';

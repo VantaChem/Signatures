@@ -1,6 +1,6 @@
 {
-  "name": "Chemical Field Inventory (TEST)",
-  "short_name": "Field Inv TEST",
+  "name": "TankIQ (TEST)",
+  "short_name": "TankIQ TEST",
   "description": "VantaChem chemical tank readings - test version with made-up tanks",
   "start_url": "./",
   "scope": "./",
