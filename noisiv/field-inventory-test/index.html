@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Field Inventory">
 <!--
-  NoisiV - Chemical Field Inventory, TEST version (t65)
+  NoisiV - Chemical Field Inventory, TEST version (t66)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -27,6 +27,7 @@
   header { display: flex; justify-content: space-between; align-items: center; padding: 12px 0 2px; }
   .back { color: #E9EBE6; text-decoration: none; font-weight: 600; font-size: 15px; border: 1px solid #4B5544; border-radius: 999px; padding: 7px 15px; }
   .back.ghost { border: 0; padding: 0; }
+  .allc { display: block; text-align: center; color: #9AA394; font-size: 13px; text-decoration: underline; margin: 14px 0 0; }
   .net { font-size: 13px; color: #9AA394; }
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
   .dot.on { background: #A6CF45; } .dot.off { background: #E0A030; }
@@ -481,11 +482,15 @@ var FI_PDF = (function () {
   function passEnd(p) { try { var b = String(p || '').split('.')[0].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '='; var x = JSON.parse(atob(b)).x; return x > 0 ? x : 0; } catch (e) { return 0; } }
   /* The address may carry an OLDER sign-in than the phone holds (a home screen icon opens the same address every time, and the tracker renews the
      sign-in as the app is used), so the one that lasts longer is kept. "&install" = opened by the "Put it on my phone" button in NoisiV. */
+  /* Opened from a customer's card in NoisiV (not from the home screen icon): the customer screen then offers "NoisiV Main Page" instead of Back. */
+  var NOISIV_HOME = 'https://vantachem.jotform.com/app/263206286377968';
+  function fromNoisiv() { try { return LIVE && !isInstalled() && sessionStorage.getItem('vc_fi_noisiv') === '1'; } catch (e) { return false; } }
   function takePass() {
     var m = /^#t=([A-Za-z0-9_.\-]+)(&install)?(?:&c=(C[a-z0-9]+))?$/.exec(location.hash || '');     // "&c=<customer>" = the Customer Area card of ONE customer: open straight on it
     if (!m) return;
     if (!(passEnd(pass()) > passEnd(m[1])) || S.passBad) { try { localStorage.setItem(PASSKEY, m[1]); } catch (e) {} S.passBad = false; }
     var to = m[2] ? '#/install' : m[3] ? '#/c/' + m[3] : '#/';
+    if (m[3]) { try { sessionStorage.setItem('vc_fi_noisiv', '1'); } catch (e) {} }                    // came from a customer card in NoisiV (Mark, 12/12)
     try { history.replaceState(null, '', location.pathname + to); } catch (e) { location.hash = to; }
   }
   /* ---------- "Put this app on your phone" (Mark, 12/9): the home screen icon ---------- */
@@ -773,9 +778,9 @@ var FI_PDF = (function () {
   function shell(title, back, body, sub, tool) {
     var net = netLine();
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
-      '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
+      '<header>' + (back ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">‹ NoisiV Main Page</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t65' : 'Test version t65') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version t66' : 'Test version t66') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -837,7 +842,8 @@ var FI_PDF = (function () {
     body += '</div><a class="btn light" href="#/fill/' + cid + '">Fill planner</a>';
     if (maintOn()) { var mo = maintOfCustomer(cid).filter(function (m) { return m.open; }).length; body += '<a class="btn light mbtn" href="#/maint/' + cid + '">Maintenance requests' + (mo ? ' <span class="chip amber">' + mo + ' open</span>' : '') + '</a>'; }
     body += mayAdd(cid) ? '<a class="btn light" href="#/add/' + cid + '">+ Add a location</a>' : '';
-    return shell(c.name, '/', body, routes.length ? 'Pick a route or a location' : 'Pick a location', canManage(c) ? '<a class="back tool" href="#/manage/' + cid + '">Edit tank information</a>' : '');
+    if (fromNoisiv() && S.customers.length > 1) body += '<a class="allc" href="#/">All my customers</a>';
+    return shell(c.name, fromNoisiv() ? NOISIV_HOME : '/', body, routes.length ? 'Pick a route or a location' : 'Pick a location', canManage(c) ? '<a class="back tool" href="#/manage/' + cid + '">Edit tank information</a>' : '');
   }
 
   /* ---------- account manager: put a tank inactive (kept, but out of the lists) or active again ---------- */
