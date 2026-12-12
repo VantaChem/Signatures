@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Field Inventory">
 <!--
-  NoisiV - Chemical Field Inventory, version (r49)
+  NoisiV - Chemical Field Inventory, version (r51)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -482,10 +482,11 @@ var FI_PDF = (function () {
   /* The address may carry an OLDER sign-in than the phone holds (a home screen icon opens the same address every time, and the tracker renews the
      sign-in as the app is used), so the one that lasts longer is kept. "&install" = opened by the "Put it on my phone" button in NoisiV. */
   function takePass() {
-    var m = /^#t=([A-Za-z0-9_.\-]+)(&install)?$/.exec(location.hash || '');
+    var m = /^#t=([A-Za-z0-9_.\-]+)(&install)?(?:&c=(C[a-z0-9]+))?$/.exec(location.hash || '');     // "&c=<customer>" = the Customer Area card of ONE customer: open straight on it
     if (!m) return;
     if (!(passEnd(pass()) > passEnd(m[1])) || S.passBad) { try { localStorage.setItem(PASSKEY, m[1]); } catch (e) {} S.passBad = false; }
-    try { history.replaceState(null, '', location.pathname + (m[2] ? '#/install' : '#/')); } catch (e) { location.hash = m[2] ? '#/install' : '#/'; }
+    var to = m[2] ? '#/install' : m[3] ? '#/c/' + m[3] : '#/';
+    try { history.replaceState(null, '', location.pathname + to); } catch (e) { location.hash = to; }
   }
   /* ---------- "Put this app on your phone" (Mark, 12/9): the home screen icon ---------- */
   var installAsk = null;                                                  // Android / Chrome hands this over when it is willing to install the page
@@ -774,7 +775,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? '<a class="back" href="#' + back + '">‹ Back</a>' : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version r49' : 'Test version r49') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>Version r51' : 'Test version r51') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
