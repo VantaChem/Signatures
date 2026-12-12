@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PO Request</title>
+<!--
+  NoisiV - "PO Request" (v2: ONE customer per request - a line can go to another LOCATION of that customer, never another customer; a label over every box): the screen a person in the field fills in to ask for a purchase order.
+  It sits inside a small sign-in-aware Jotform form (like Add a New Location). The form's own Submit button sends it;
+  this field's value is the request as JSON, which the tracker reads.
+  One line per line on the vendor's quote or ticket. "Is this a rebill?" = Yes asks for the customer and the location / cost center
+  to bill it to: one customer for the whole request (the back office wants one customer per PO), one default location at the top, and each line can go to another location of that customer. The whole vendor invoice is recorded, tax and freight too;
+  the back office adds the rebill cost on their end.
+
+  Settings (on the widget):
+    emailField, nameField   question numbers of the sign-in email and name on the form
+    tn, t0 ... t11          the customer / location list, written by the sync script (same list as Add a New Location)
+  Practice view: open this file with ?demo=1 (made-up customers, nothing is sent).
+-->
+<style>
+  :root { --bg: #0F1211; --card: #171C14; --line: #2B3326; --dim: #9AA394; --ink: #E9EBE6; --lime: #A6CF45; --amber: #F2B84B; --red: #F28B82; }
+  html, body { margin: 0; padding: 0; background: transparent; }
+  body { font-family: Inter, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size: 15px; color: var(--ink); }
+  #wrap { padding: 14px; background: var(--bg); border: 1px solid #262C22; border-radius: 12px; }
+  .demo { background: #3A2A08; color: #FFD27A; border-radius: 8px; padding: 8px 10px; font-size: 13px; font-weight: 600; margin: 0 0 12px; }
+  h2 { font-size: 20px; margin: 0 0 2px; color: #fff; } .sub { color: var(--dim); font-size: 13px; margin: 0 0 14px; }
+  .lbl { display: block; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); margin: 14px 0 6px; }
+  .lbl i { font-style: normal; font-weight: 600; letter-spacing: 0; text-transform: none; }
+  input[type=text], input[type=number], input[type=date], textarea, select { display: block; width: 100%; box-sizing: border-box; padding: 12px; border-radius: 10px; border: 1px solid #3A4334; background: #0B0E0A; color: #fff; font-size: 16px; font-family: inherit; outline: none; }
+  input:focus, textarea:focus, select:focus { border-color: var(--lime); }
+  textarea { min-height: 70px; resize: vertical; }
+  .two { display: flex; gap: 10px; } .two > div { flex: 1 1 0; min-width: 0; }
+  .seg { display: flex; gap: 8px; } .seg button { flex: 1 1 0; padding: 12px; border-radius: 10px; border: 1px solid #3A4334; background: #0B0E0A; color: var(--ink); font-size: 15px; font-weight: 700; font-family: inherit; cursor: pointer; }
+  .seg button.on { background: var(--lime); border-color: var(--lime); color: #10140B; } .seg button.on.rush { background: var(--amber); border-color: var(--amber); }
+  .card { border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 12px; margin: 0 0 10px; }
+  .card .hd { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; } .card .hd b { color: #fff; }
+  .fl { display: block; font-size: 12px; font-weight: 700; color: var(--dim); margin: 0 0 4px; } .fl.gap { margin-top: 10px; }
+  .x { border: 0; background: transparent; color: var(--dim); font-size: 13px; text-decoration: underline; cursor: pointer; font-family: inherit; padding: 4px; }
+  .lt { text-align: right; color: var(--dim); font-size: 13px; margin: 8px 0 0; } .lt b { color: #fff; font-size: 15px; }
+  .bill { margin: 10px 0 0; padding: 10px; border-radius: 10px; background: #10150E; border: 1px dashed #3A4334; font-size: 14px; } .bill .to { color: var(--dim); } .bill b { color: #fff; }
+  .add { display: block; width: 100%; padding: 12px; border-radius: 10px; border: 1px dashed #4B5544; background: transparent; color: var(--lime); font-size: 15px; font-weight: 700; font-family: inherit; cursor: pointer; }
+  .tot { border-top: 1px solid var(--line); margin: 14px 0 0; padding: 12px 0 0; } .tot div { display: flex; justify-content: space-between; margin: 0 0 6px; color: var(--dim); } .tot .g { color: #fff; font-size: 18px; font-weight: 800; }
+  .err { color: var(--red); font-size: 13px; margin: 6px 0 0; } .hint { color: var(--dim); font-size: 13px; margin: 6px 0 0; }
+  .ok { background: #16210F; border: 1px solid #3A4A1E; border-radius: 10px; padding: 10px 12px; margin: 14px 0 0; color: #CFE6A0; font-size: 14px; }
+  .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: #26301C; color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.5); max-width: 90%; }
+  .send { display: block; width: 100%; margin: 14px 0 0; padding: 14px; border-radius: 10px; border: 0; background: var(--lime); color: #10140B; font-size: 16px; font-weight: 800; font-family: inherit; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="wrap"><div class="hint">Loading&hellip;</div></div>
+<script src="https://js.jotform.com/JotFormCustomWidget.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  var DEMO = /[?&]demo=1/.test(location.search), W = window.JFCustomWidget, wrap = document.getElementById('wrap');
+  var cfg = { emailField: '3', nameField: '2' }, lastHeight = 0, lastSent = null, uid = 0;
+  var state = { data: null, email: '', name: '', tried: false,
+                f: { vendor: '', rush: false, need: '', afe: '', rebill: false, cust: '', loc: '', tax: '', freight: '', notes: '', lines: [newLine()] } };
+  function newLine(from) { return { k: ++uid, d: from ? from.d : '', q: from ? '1' : '', p: from ? from.p : '', own: false, loc: '' }; }
+
+  function text(v) { return v === null || v === undefined ? '' : String(v); }
+  function unesc(s) { return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&amp;/g, '&'); }
+  function clean(v) { return unesc(text(v)).replace(/\s+/g, ' ').trim(); }
+  function esc(s) { return text(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function num(v) { var n = parseFloat(text(v).replace(/[$,\s]/g, '')); return isFinite(n) ? n : NaN; }
+  function money(n) { return '$' + (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function cents(n) { return Math.round(n * 100) / 100; }
+
+  /* ---------- the customer / location list (same packed list the Add a New Location screen gets) ---------- */
+  function decodeList(s) {
+    var count = parseInt(text(s.tn), 10), parts = [];
+    for (var i = 0; i < 12 && (!(count >= 0) || i < count); i++) { var p = text(s['t' + i]).replace(/\s+/g, ''); if (!p) break; parts.push(p); }
+    var b64 = parts.join(''); if (!b64) return null;
+    b64 = b64.replace(/-/g, '+').replace(/_/g, '/'); while (b64.length % 4) b64 += '=';
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
+    return JSON.parse(window.TextDecoder ? new TextDecoder('utf-8').decode(bytes) : decodeURIComponent(escape(bin)));
+  }
+  function customers() { return (state.data && Array.isArray(state.data.customers) ? state.data.customers : []).filter(function (c) { return c && c.n; }); }
+  function custOf(n) { return customers().filter(function (c) { return c.n === n; })[0] || null; }
+  function locOk(cn, ln) { var c = custOf(cn); return !!(c && ln && (c.cc || []).indexOf(ln) >= 0); }
+
+  /* ---------- checking + the request that gets sent ---------- */
+  function billOf(l) { var f = state.f; return { c: f.cust, l: l.own ? l.loc : f.loc }; }      // one customer for the whole request; only the location can differ
+  function check() {
+    var f = state.f, errs = {}, lines = [], sub = 0;
+    if (!clean(f.vendor)) errs.vendor = 'Who are you buying from?';
+    if (f.rebill && !locOk(f.cust, f.loc)) errs.bill = !custOf(f.cust) ? 'Pick the customer this gets billed to.' : 'Pick the location from the list for ' + f.cust + '.';
+    f.lines.forEach(function (l) {
+      var q = num(l.q), p = num(l.p), blank = !clean(l.d) && !text(l.q) && !text(l.p), e = '';
+      if (blank && f.lines.length > 1) return;
+      if (!clean(l.d)) e = 'Say what the item is.';
+      else if (!(q > 0)) e = 'How many?';
+      else if (!(p >= 0)) e = 'Price for one. Put 0 if you do not know yet.';
+      else if (f.rebill && l.own && !locOk(f.cust, l.loc)) e = !custOf(f.cust) ? 'Pick the customer at the top first.' : 'Pick the location from the list for ' + f.cust + '.';
+      if (e) errs['l' + l.k] = e;
+      var t = q > 0 && p >= 0 ? cents(q * p) : 0; sub += t;
+      var b = f.rebill ? billOf(l) : null;
+      lines.push({ d: clean(l.d), q: q, p: p, t: t, c: b ? b.c : '', l: b ? b.l : '' });
+    });
+    if (!lines.length) errs.lines = 'Add at least one line.';
+    var tax = text(f.tax) ? num(f.tax) : 0, fr = text(f.freight) ? num(f.freight) : 0;
+    if (!(tax >= 0)) errs.tax = 'Tax must be a number.';
+    if (!(fr >= 0)) errs.freight = 'Freight must be a number.';
+    sub = cents(sub);
+    var total = cents(sub + (tax >= 0 ? tax : 0) + (fr >= 0 ? fr : 0));
+    return { ok: !Object.keys(errs).length, errs: errs, sub: sub, tax: tax >= 0 ? tax : 0, freight: fr >= 0 ? fr : 0, total: total,
+             req: { v: 1, vendor: clean(f.vendor), rush: !!f.rush, need: /^\d{4}-\d\d-\d\d$/.test(f.need) ? f.need : '', afe: clean(f.afe).slice(0, 60), rebill: !!f.rebill,
+                    cust: f.rebill ? f.cust : '', lines: lines, sub: sub, tax: tax >= 0 ? cents(tax) : 0, freight: fr >= 0 ? cents(fr) : 0, total: total, notes: clean(f.notes).slice(0, 600) } };
+  }
+
+  /* ---------- drawing ---------- */
+  function opts(list, cur, first) { return '<option value="">' + esc(first) + '</option>' + list.map(function (n) { return '<option' + (n === cur ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join(''); }
+  function locPick(id, ln) {
+    var c = custOf(state.f.cust);
+    return '<input type="text" data-f="' + id + '" list="dl_' + id + '" autocomplete="off" placeholder="' + (c ? 'Type to search the locations' : 'Pick the customer first') + '" value="' + esc(ln) + '"' + (c ? '' : ' disabled') + '>' +
+      '<datalist id="dl_' + id + '">' + (c ? (c.cc || []).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') : '') + '</datalist>';
+  }
+  function billText(b) { return locOk(b.c, b.l) ? esc(b.l) : 'the location at the top'; }
+  function render(keep) {
+    var f = state.f, r = check(), show = state.tried, e = function (k) { return show && r.errs[k] ? '<div class="err">' + esc(r.errs[k]) + '</div>' : ''; };
+    var h = (DEMO ? '<div class="demo">Practice view with made-up customers. Nothing is sent anywhere.</div>' : '') +
+      '<h2>PO Request</h2><div class="sub">' + (state.name ? 'Requested by ' + esc(state.name) + '. ' : '') + 'One line for each line on the vendor&rsquo;s quote or ticket.</div>' +
+      '<label class="lbl">Vendor</label><input type="text" data-f="vendor" maxlength="80" placeholder="Who are you buying from?" value="' + esc(f.vendor) + '">' + e('vendor') +
+      '<div class="two"><div><label class="lbl">Rush?</label><div class="seg"><button type="button" data-set="rush:0" class="' + (f.rush ? '' : 'on') + '">No</button><button type="button" data-set="rush:1" class="rush ' + (f.rush ? 'on' : '') + '">Rush</button></div></div>' +
+      '<div><label class="lbl">Needed by <i>(optional)</i></label><input type="date" data-f="need" value="' + esc(f.need) + '"></div></div>' +
+      '<label class="lbl">Is this a rebill?</label><div class="seg"><button type="button" data-set="rebill:0" class="' + (f.rebill ? '' : 'on') + '">No</button><button type="button" data-set="rebill:1" class="' + (f.rebill ? 'on' : '') + '">Yes, bill a customer</button></div>';
+    if (f.rebill) h += '<label class="lbl">Bill it to <i>(one customer per PO request)</i></label>' + (customers().length ? '<span class="fl">Customer</span><select data-f="cust">' + opts(customers().map(function (x) { return x.n; }), f.cust, 'Pick the customer') + '</select><span class="fl gap">Location / cost center</span>' + locPick('loc', f.loc) + '<div class="hint">Every line goes to this location unless you change a line below.</div>' : '<div class="err">The customer list has not loaded yet. Close this and open it again in a minute.</div>') + e('bill');
+    h += '<label class="lbl">Lines</label>';
+    f.lines.forEach(function (l, i) {
+      var q = num(l.q), p = num(l.p), b = billOf(l);
+      h += '<div class="card"><div class="hd"><b>Line ' + (i + 1) + '</b><span>' + '<button type="button" class="x" data-split="' + l.k + '"' + (q > 1 ? '' : ' style="display:none"') + '>Split off 1</button>' + (f.lines.length > 1 ? '<button type="button" class="x" data-del="' + l.k + '">Remove</button>' : '') + '</span></div>' +
+        '<span class="fl">Description</span><input type="text" data-l="' + l.k + ':d" maxlength="120" placeholder="Item, as the vendor writes it" value="' + esc(l.d) + '">' +
+        '<div class="two" style="margin-top:10px"><div><span class="fl">Quantity</span><input type="number" inputmode="decimal" min="0" step="any" data-l="' + l.k + ':q" placeholder="How many" value="' + esc(l.q) + '"></div><div><span class="fl">Price each ($)</span><input type="number" inputmode="decimal" min="0" step="any" data-l="' + l.k + ':p" placeholder="Price for one" value="' + esc(l.p) + '"></div></div>' +
+        (f.rebill ? '<div class="bill">' + (l.own ? '<span class="fl">Location / cost center for this line' + (f.cust ? ' (' + esc(f.cust) + ')' : '') + '</span>' + locPick('L' + l.k + ':loc', l.loc) + '<button type="button" class="x" data-same="' + l.k + '">Use the location at the top</button>'
+          : '<span class="to">Bill to </span><b id="bt' + l.k + '">' + billText(b) + '</b> <button type="button" class="x" data-own="' + l.k + '">Different location for this line</button>') + '</div>' : '') +
+        '<div class="lt" id="lt' + l.k + '">' + (q > 0 && p >= 0 ? 'Line total <b>' + money(q * p) + '</b>' : '&nbsp;') + '</div>' + e('l' + l.k) + '</div>';
+    });
+    h += '<button type="button" class="add" data-add="1">+ Add a line</button>' + e('lines') +
+      '<div class="two"><div><label class="lbl">Tax ($) <i>(if on the quote)</i></label><input type="number" inputmode="decimal" min="0" step="any" data-f="tax" placeholder="0.00" value="' + esc(f.tax) + '">' + e('tax') + '</div>' +
+      '<div><label class="lbl">Freight ($) <i>(if any)</i></label><input type="number" inputmode="decimal" min="0" step="any" data-f="freight" placeholder="0.00" value="' + esc(f.freight) + '">' + e('freight') + '</div></div>' +
+      '<div class="tot" id="tot"></div>' +
+      '<label class="lbl">Customer PO or AFE <i>(optional)</i></label><input type="text" data-f="afe" maxlength="60" value="' + esc(f.afe) + '">' +
+      '<label class="lbl">Notes for the back office <i>(optional)</i></label><textarea data-f="notes" maxlength="600">' + esc(f.notes) + '</textarea>' +
+      '<div class="hint">Have a quote? Attach it in the box under this one before you send.</div>' +
+      (show && !r.ok ? '<div class="err" style="font-size:14px;margin-top:12px">Fix the red notes above, then send again.</div>' : '') +
+      (DEMO ? '<button type="button" class="send" data-send="1">Send PO request</button>' : '');
+    var act = document.activeElement, fk = act && act.getAttribute ? (act.getAttribute('data-f') ? 'f=' + act.getAttribute('data-f') : act.getAttribute('data-l') ? 'l=' + act.getAttribute('data-l') : '') : '', pos = null;
+    try { pos = act && fk ? act.selectionStart : null; } catch (x) {}
+    wrap.innerHTML = h; totals();
+    if (keep !== false && fk) { var el = wrap.querySelector(fk.charAt(0) === 'f' ? '[data-f="' + fk.slice(2) + '"]' : '[data-l="' + fk.slice(2) + '"]'); if (el) { el.focus(); try { if (pos !== null) el.setSelectionRange(pos, pos); } catch (x) {} } }
+    push(); resize(); setTimeout(resize, 300);
+  }
+  function totals() {
+    var r = check(), el = document.getElementById('tot'); if (!el) return;
+    el.innerHTML = '<div><span>Items</span><span>' + money(r.sub) + '</span></div>' + (r.tax ? '<div><span>Tax</span><span>' + money(r.tax) + '</span></div>' : '') + (r.freight ? '<div><span>Freight</span><span>' + money(r.freight) + '</span></div>' : '') + '<div class="g"><span>PO total</span><span>' + money(r.total) + '</span></div>';
+    state.f.lines.forEach(function (l) {
+      var q = num(l.q), p = num(l.p), x = document.getElementById('lt' + l.k); if (x) x.innerHTML = q > 0 && p >= 0 ? 'Line total <b>' + money(q * p) + '</b>' : '&nbsp;';
+      var sp = wrap.querySelector('[data-split="' + l.k + '"]'); if (sp) sp.style.display = q > 1 ? '' : 'none';
+      var bt = document.getElementById('bt' + l.k); if (bt) bt.innerHTML = billText(billOf(l));
+    });
+    resize();
+  }
+  function push() { if (!W) return; var r = check(), v = r.ok ? JSON.stringify(r.req) : ''; if (v !== lastSent) { lastSent = v; try { W.sendData({ value: v }); } catch (e) {} } }
+  function resize() { var h = Math.ceil(wrap.getBoundingClientRect().height) + 4; if (W && h !== lastHeight) { lastHeight = h; try { W.requestFrameResize({ height: h }); } catch (e) {} } }
+  function toast(t) { var el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(function () { el.remove(); }, 3200); }
+  function line(k) { return state.f.lines.filter(function (l) { return String(l.k) === String(k); })[0]; }
+
+  /* typing never redraws the screen (the keyboard would close, and the box being tapped next would be swapped out); only the customer pick and the buttons do */
+  wrap.addEventListener('input', function (ev) {
+    var t = ev.target, fk = t.getAttribute('data-f'), lk = t.getAttribute('data-l');
+    if (fk) { var m = /^L(\d+):loc$/.exec(fk); if (m) { var l = line(m[1]); if (l) l.loc = t.value; } else state.f[fk] = t.value; }
+    if (lk) { var p = lk.split(':'), l2 = line(p[0]); if (l2) l2[p[1]] = t.value; }
+    if (state.tried) { state.tried = false; Array.prototype.forEach.call(wrap.querySelectorAll('.err'), function (x) { x.parentNode.removeChild(x); }); }   // the red notes go away as soon as the person starts fixing; they come back on the next send
+    totals(); push();
+  });
+  wrap.addEventListener('change', function (ev) {
+    var t = ev.target, fk = t.getAttribute('data-f') || '';
+    if (t.tagName === 'SELECT' && fk === 'cust') { state.f.loc = ''; state.f.lines.forEach(function (l) { l.loc = ''; }); render(false); }   // another customer: its own locations
+  });
+  wrap.addEventListener('click', function (ev) {
+    var t = ev.target.closest ? ev.target.closest('button') : null; if (!t) return;
+    var f = state.f, a;
+    if ((a = t.getAttribute('data-set'))) { var kv = a.split(':'); f[kv[0]] = kv[1] === '1'; }
+    else if (t.getAttribute('data-add')) f.lines.push(newLine());
+    else if ((a = t.getAttribute('data-del'))) f.lines = f.lines.filter(function (l) { return String(l.k) !== a; });
+    else if ((a = t.getAttribute('data-own'))) { var l = line(a); l.own = true; l.loc = ''; }
+    else if ((a = t.getAttribute('data-same'))) { var l3 = line(a); l3.own = false; l3.loc = ''; }
+    else if ((a = t.getAttribute('data-split'))) {                    // 4 tanks to 4 places: take one off this line onto its own line
+      var l4 = line(a), q = num(l4.q); if (q > 1) { l4.q = String(cents(q - 1)); var n = newLine(l4); n.own = !!f.rebill; n.loc = ''; f.lines.splice(f.lines.indexOf(l4) + 1, 0, n); }
+    }
+    else if (t.getAttribute('data-send')) { state.tried = true; var r = check(); render(false); if (r.ok) toast('On the real screen this sends a ' + money(r.total) + ' request to the back office.'); return; }
+    else return;
+    render(false);
+  });
+
+  function demoData() {
+    return { customers: [{ n: 'TEST Customer A', cc: ['ALPHA 1-12H', 'ALPHA 2-12H', 'ALPHA TANK BATTERY', 'BRAVO SWD'] }, { n: 'TEST Customer B', cc: ['CHARLIE 5 PAD', 'DELTA TREATER'] }] };
+  }
+  if (DEMO || !W) { state.data = demoData(); state.name = 'Test User'; render(false); window.addEventListener('resize', resize); return; }
+  W.subscribe('ready', function () {
+    var s = {}; try { s = W.getWidgetSettings() || {}; } catch (e) {}
+    cfg.emailField = clean(s.emailField).replace(/\D/g, '') || '3'; cfg.nameField = clean(s.nameField).replace(/\D/g, '') || '2';
+    try { state.data = decodeList(s); } catch (e) { state.data = null; }
+    var onBuilder = false; try { onBuilder = !!W.isWidgetOnBuilder(); } catch (e) {}
+    if (onBuilder) { wrap.innerHTML = '<div class="hint">PO Request: the person fills in the vendor, the lines and (for a rebill) the customer and location here.</div>'; resize(); return; }
+    render(false);
+    try { W.getFieldsValueById([cfg.emailField, cfg.nameField], function (res) {
+      ((res && res.data) || []).forEach(function (x) {
+        var id = text(x && (x.selector || x.id)).replace(/\D/g, ''), v = x.value;
+        if (id === cfg.emailField && clean(v)) state.email = clean(v).toLowerCase();
+        if (id === cfg.nameField) { try { var o = typeof v === 'string' ? JSON.parse(v) : v; if (o && typeof o === 'object') v = [o.first, o.last].filter(Boolean).join(' '); } catch (e) {} if (clean(v)) state.name = clean(v); }
+      });
+      render();
+    }); } catch (e) {}
+  });
+  W.subscribe('submit', function () {
+    state.tried = true; var r = check(); render(false);
+    try { W.sendSubmit(r.ok ? { valid: true, value: JSON.stringify(r.req) } : { valid: false, value: '' }); } catch (e) {}
+  });
+  window.addEventListener('resize', resize);
+})();
+</script>
+</body>
+</html>
