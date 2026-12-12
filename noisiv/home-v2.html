@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NoisiV home</title>
+<!--
+  NoisiV - main screen (v2: the NoisiV logo in the header)
+  One calm screen: what is waiting on YOU (only when something is), four things to start, and one tile per area.
+  A tile shows a number only when something in it needs the person; tapping a tile opens that area's short list.
+  Customer Area is one tile and is never repeated anywhere else.
+
+  It sits inside a tiny sign-in-aware form (like the to-do strip): reads who is signed in from the field single
+  sign-on fills in, asks the Safety Sign-offs script what that person still has to sign, and takes the tickets
+  waiting for approval from the packed counts in its settings.
+
+  Widget settings (all optional; a destination with no link is simply not shown, "soon" ones show greyed out):
+    emailField  question number of the signed-in email (default 3)
+    statusUrl, statusKey   the sign-offs script (same as the to-do strip)
+    taCounts    packed (web-safe base64 JSON) email -> tickets waiting for approval
+    links       packed JSON: key -> https link (keys are listed in AREAS below)
+    office, admin   packed JSON lists of emails that see the Back Office / Admin tiles
+    firstNames  packed JSON email -> first name (optional; otherwise taken from the email)
+  Practice view: open this file with ?demo=1 (add &who=driver, office or admin). Nothing is sent anywhere.
+-->
+<style>
+  :root { --bg:#090C08; --card:#141A11; --card2:#1B2317; --line:#27311F; --txt:#F5F8F0; --dim:#A9B39E; --lime:#A6CF45; --ink:#0E1308; --amb:#FFC857; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); }
+  body { font-family: Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--txt); -webkit-font-smoothing: antialiased; }
+  #wrap { max-width: 560px; margin: 0 auto; padding: 16px 14px 22px; display: flex; flex-direction: column; gap: 20px; }
+  a, button { -webkit-tap-highlight-color: transparent; font: inherit; }
+  .hd h1 { margin: 0; font-size: 28px; font-weight: 900; letter-spacing: -.02em; line-height: 1; }
+  .hd h1 { display: inline-block; padding: 10px 16px; background: #fff; border-radius: 16px; }
+  .hd h1 img { display: block; height: 40px; width: auto; }
+  .hd .hi { margin-top: 5px; font-size: 13px; font-weight: 600; color: var(--dim); }
+  .lbl { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); margin: 0 0 10px; }
+  .next { display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--card2); border: 1px solid #34402A; border-radius: 20px; }
+  .next .pill { align-self: flex-start; font-size: 11px; font-weight: 900; letter-spacing: .1em; padding: 4px 9px; border-radius: 999px; background: var(--amb); color: #1F1600; }
+  .next .t { font-size: 20px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; }
+  .next .row { display: flex; gap: 10px; }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 16px; border-radius: 14px; border: 1px solid #3B4830; background: transparent; color: var(--txt); font-size: 15px; font-weight: 700; text-decoration: none; cursor: pointer; }
+  .btn.go { flex: 1 1 auto; background: var(--lime); border-color: var(--lime); color: var(--ink); font-weight: 800; }
+  .quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .q { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 84px; padding: 10px 4px; border-radius: 16px; background: var(--card2); border: 1px solid var(--line); color: var(--txt); text-decoration: none; text-align: center; font-size: 12.5px; font-weight: 800; line-height: 1.2; cursor: pointer; }
+  .q.first { background: var(--lime); border-color: var(--lime); color: var(--ink); }
+  .q.off, .item.off { opacity: .45; cursor: default; }
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .tile { display: flex; flex-direction: column; gap: 10px; min-height: 124px; padding: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; color: var(--txt); text-decoration: none; text-align: left; cursor: pointer; }
+  .tile .top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .ic { display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 14px; background: #202A19; color: var(--lime); flex: none; }
+  .badge { min-width: 26px; height: 26px; padding: 0 8px; display: flex; align-items: center; justify-content: center; border-radius: 999px; background: var(--amb); color: #1F1600; font-size: 13px; font-weight: 900; }
+  .tile .nm { font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
+  .tile .st { font-size: 12.5px; font-weight: 600; line-height: 1.35; color: var(--amb); }
+  .back { display: flex; align-items: center; gap: 12px; }
+  .back button { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); color: var(--txt); cursor: pointer; flex: none; }
+  .back h2 { margin: 0; font-size: 26px; font-weight: 900; letter-spacing: -.01em; }
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .item { display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 13px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; color: var(--txt); text-decoration: none; }
+  .item .tx { display: flex; flex-direction: column; gap: 3px; flex: 1 1 auto; min-width: 0; }
+  .item .nm { font-size: 17px; font-weight: 800; }
+  .item .sub { font-size: 13px; line-height: 1.35; color: var(--dim); }
+  .item .chev { color: var(--dim); display: flex; }
+  .item.main { background: var(--lime); border-color: var(--lime); color: var(--ink); justify-content: center; min-height: 60px; font-size: 18px; font-weight: 800; gap: 10px; }
+  .soon { font-size: 10.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 3px 7px; border-radius: 999px; background: #232B1E; color: var(--dim); white-space: nowrap; }
+  .demo { font-size: 12px; font-weight: 700; padding: 8px 12px; border-radius: 12px; background: #3A2A0C; color: #FFD98A; }
+  .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: 90%; padding: 10px 14px; border-radius: 12px; background: #F5F8F0; color: #0E1308; font-size: 13.5px; font-weight: 700; }
+  svg { flex: none; }
+  @media (max-width: 340px) { .quick { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<div id="wrap"></div>
+<script src="https://js.jotform.com/JotFormCustomWidget.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  var W = window.JFCustomWidget, wrap = document.getElementById('wrap');
+  var DEMO = /[?&]demo=1\b/.test(location.search) || !W;
+  var cfg = { links: {}, counts: {}, office: [], admin: [], names: {} }, state = { email: '', tries: 0, view: 'home', sign: {}, busy: false, loaded: false }, lastHeight = 0;
+
+  function text(v) { return v === undefined || v === null ? '' : String(v); }
+  function clean(v) { return text(v).replace(/\s+/g, ' ').trim(); }
+  function esc(s) { return text(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function digits(v) { return clean(v).replace(/\D/g, ''); }
+  function safeUrl(u) { u = clean(u); return /^https:\/\//i.test(u) ? u : ''; }
+  function unpack(v, fallback) {
+    try {
+      var b = clean(v).replace(/-/g, '+').replace(/_/g, '/'); if (!b) return fallback;
+      while (b.length % 4) b += '=';
+      var o = JSON.parse(decodeURIComponent(escape(atob(b))));
+      return o && typeof o === 'object' ? o : fallback;
+    } catch (e) { return fallback; }
+  }
+  var P = {
+    people: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.6c2.8.2 5 2.1 5 5"/>',
+    sales: '<path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/>',
+    ops: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
+    safety: '<path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+    buy: '<path d="M4 5h2l2 11h10l2-8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',
+    office: '<path d="M4 20V6l8-3 8 3v14M9 20v-5h6v5M8 9h2M14 9h2M8 12h2M14 12h2"/>',
+    admin: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>', truck: '<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/>',
+    bol: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>', pen: '<path d="M4 20l4-1 11-11-3-3L5 16z"/>',
+    check: '<path d="M5 12l4 4 10-10"/>', cam: '<path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.2"/>', wrench: '<path d="M14.5 6.5a4 4 0 005 5L11 20l-3-3 8.5-8.5z"/>',
+    box: '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>', pin: '<path d="M12 21s-6-6.1-6-11a6 6 0 0112 0c0 4.9-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>',
+    doc: '<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4"/>', up: '<path d="M12 16V5M7 10l5-5 5 5M5 20h14"/>', card: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/>',
+    chev: '<path d="M9 6l6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>', arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>'
+  };
+  function svg(k, size) { return '<svg aria-hidden="true" width="' + (size || 24) + '" height="' + (size || 24) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (P[k] || '') + '</svg>'; }
+
+  // Every place a person can go. link = key in the "links" setting; count = which number it carries; soon = shown greyed until it exists.
+  var AREAS = [
+    { key: 'customer', name: 'Customer Area', icon: 'people', link: 'customerArea' },
+    { key: 'sales', name: 'Sales', icon: 'sales', items: [
+      { name: 'New Sales Order', link: 'salesOrder', icon: 'plus', main: true },
+      { name: 'Approve Tickets', sub: 'Tickets waiting for your OK', link: 'approveTickets', icon: 'check', count: 'approve', onlyIfCount: true },
+      { name: 'Change a Ticket', sub: 'Correct, cancel or credit a ticket', link: 'changeTicket', icon: 'pen' },
+      { name: 'Sales Dashboard', sub: 'Your sales numbers', link: 'dashboards', icon: 'sales' } ] },
+    { key: 'ops', name: 'Operations', icon: 'ops', items: [
+      { name: 'DOT Pre-Trip', link: 'preTrip', icon: 'truck', main: true },
+      { name: 'Bill of Lading', sub: 'Hazmat bill of lading', link: 'bol', icon: 'bol' },
+      { name: 'Add Pre-Trip Photos', sub: 'Add photos to a pre-trip', link: 'photos', icon: 'cam' },
+      { name: 'Clear a Pre-Trip Defect', sub: 'Mark a defect as repaired', link: 'clearDefect', icon: 'wrench' },
+      { name: 'Warehouse Inventory', sub: 'What is on the shelf', link: 'warehouse', icon: 'box' },
+      { name: 'Add a New Location', sub: 'Send a new well or pad to the master list', link: 'addLocation', icon: 'pin' } ] },
+    { key: 'safety', name: 'Safety', icon: 'safety', items: [
+      { name: 'Safety Topics', sub: 'Read and sign', link: 'safetyTopics', icon: 'safety', count: 'safety' },
+      { name: 'Company Documents', sub: 'Read and sign', link: 'companyDocs', icon: 'doc', count: 'company' } ] },
+    { key: 'buy', name: 'Purchasing', icon: 'buy', items: [
+      { name: 'PO Request', sub: 'Ask for a purchase order', link: 'poRequest', icon: 'buy', soon: true },
+      { name: 'Expense Report', sub: 'Company card receipts', link: 'expense', icon: 'card', soon: true } ] },
+    { key: 'office', name: 'Back Office', icon: 'office', role: 'office', items: [
+      { name: 'Complete Field Tickets', sub: 'Invoice numbers and dates', link: 'completeTickets', icon: 'check' } ] },
+    { key: 'admin', name: 'Admin', icon: 'admin', role: 'admin', items: [
+      { name: 'Post for Signature', sub: 'Send a document out to be signed', link: 'postForSignature', icon: 'up' },
+      { name: 'Signature Admin', sub: 'Who has and has not signed', link: 'signatureAdmin', icon: 'admin' } ] }
+  ];
+  var QUICK = [['Sales Order', 'salesOrder', 'plus'], ['Pre-Trip', 'preTrip', 'truck'], ['Bill of Lading', 'bol', 'bol'], ['PO Request', 'poRequest', 'buy', true]];
+
+  function countOf(key) {
+    if (key === 'approve') { var n = parseInt(cfg.counts[state.email], 10); return n > 0 ? n : 0; }
+    var c = state.sign[key]; return c && c.n > 0 ? c.n : 0;
+  }
+  function hasRole(r) { return !r || (cfg[r] || []).indexOf(state.email) >= 0; }
+  function link(key) { return cfg.links[key] || ''; }
+  function visibleItems(a) {
+    return (a.items || []).filter(function (it) { return it.soon ? true : (!!link(it.link) && !(it.onlyIfCount && !countOf(it.count))); });
+  }
+  function areaCount(a) { return visibleItems(a).reduce(function (t, it) { return t + (it.count ? countOf(it.count) : 0); }, 0); }
+  function areas() {
+    return AREAS.filter(function (a) { return hasRole(a.role) && (a.items ? visibleItems(a).length > 0 : !!link(a.link)); });
+  }
+  // what is waiting on this person, most pressing first
+  function waiting() {
+    var out = [], a = countOf('approve'), s = state.sign.safety || {}, c = state.sign.company || {};
+    if (a) out.push({ t: a === 1 ? '1 ticket is waiting for your approval' : a + ' tickets are waiting for your approval', go: 'Approve', link: 'approveTickets', n: a });
+    if (s.n > 0) out.push({ t: (s.n === 1 ? '1 safety topic' : s.n + ' safety topics') + ' to sign' + (s.late ? ', ' + s.late + ' overdue' : ''), go: 'Open and sign', link: 'safetyTopics', n: s.n });
+    if (c.n > 0) out.push({ t: (c.n === 1 ? '1 company document' : c.n + ' company documents') + ' to sign' + (c.late ? ', ' + c.late + ' overdue' : ''), go: 'Open and sign', link: 'companyDocs', n: c.n });
+    return out.filter(function (x) { return !!link(x.link); });
+  }
+  function firstName() {
+    var n = clean(cfg.names[state.email]); if (n) return n;
+    return '';
+  }
+  function hello() {
+    var h = new Date().getHours(), part = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening', n = firstName();
+    return part + (n ? ', ' + n : '');
+  }
+  function href(key, cls, inner, off) {
+    var u = link(key);
+    if (off || !u) return '<div class="' + cls + ' off" aria-disabled="true">' + inner + '</div>';
+    return '<a class="' + cls + '" href="' + esc(u) + '" target="_top" data-name="' + esc(key) + '">' + inner + '</a>';
+  }
+
+  function home() {
+    var w = waiting(), as = areas(), h = '';
+    h += (DEMO ? '<div class="demo">Practice view with made-up numbers. Nothing is sent anywhere.</div>' : '');
+    h += '<div class="hd"><h1><img src="noisiv-logo-760.png" alt="NoisiV" width="156" height="40"></h1><div class="hi">' + esc(hello()) + '</div></div>';
+    if (w.length) h += '<div class="next"><span class="pill">NEXT UP</span><div class="t">' + esc(w[0].t) + '</div><div class="row">' +
+      href(w[0].link, 'btn go', esc(w[0].go) + svg('arrow', 18)) + (w.length > 1 ? '<button class="btn" type="button" data-view="waiting">See all ' + w.length + '</button>' : '') + '</div></div>';
+    var q = QUICK.filter(function (x) { return x[3] || link(x[1]); });
+    if (q.length) h += '<div><div class="lbl">Start something</div><div class="quick">' + q.map(function (x, i) {
+      return href(x[1], 'q' + (i === 0 && link(x[1]) ? ' first' : ''), svg(x[2], 24) + '<span>' + esc(x[0]) + '</span>', !link(x[1]));
+    }).join('') + '</div></div>';
+    if (as.length) h += '<div><div class="lbl">Where do you need to go</div><div class="tiles">' + as.map(function (a) {
+      var n = a.items ? areaCount(a) : 0, inner = '<span class="top"><span class="ic">' + svg(a.icon, 26) + '</span>' + (n ? '<span class="badge">' + n + '</span>' : '') + '</span><span class="nm">' + esc(a.name) + '</span>' +
+        (n ? '<span class="st">' + esc(n === 1 ? '1 thing needs you' : n + ' things need you') + '</span>' : '');
+      return a.items ? '<button class="tile" type="button" data-view="' + a.key + '">' + inner + '</button>' : href(a.link, 'tile', inner);
+    }).join('') + '</div></div>';
+    return h;
+  }
+  function backBar(title) { return '<div class="back"><button type="button" data-view="home" aria-label="Back to the main screen">' + svg('back', 22) + '</button><h2>' + esc(title) + '</h2></div>'; }
+  function areaScreen(a) {
+    var its = visibleItems(a), mainIt = its.filter(function (it) { return it.main; })[0], rest = its.filter(function (it) { return it !== mainIt; });
+    return backBar(a.name) + '<div class="list">' + (mainIt ? href(mainIt.link, 'item main', svg(mainIt.icon, 22) + esc(mainIt.name)) : '') + rest.map(function (it) {
+      var n = it.count ? countOf(it.count) : 0;
+      var inner = '<span class="ic">' + svg(it.icon, 24) + '</span><span class="tx"><span class="nm">' + esc(it.name) + '</span>' + (it.sub ? '<span class="sub">' + esc(it.sub) + '</span>' : '') + '</span>' +
+        (it.soon && !link(it.link) ? '<span class="soon">Coming soon</span>' : n ? '<span class="badge">' + n + '</span>' : '<span class="chev">' + svg('chev', 20) + '</span>');
+      return href(it.link, 'item', inner, it.soon && !link(it.link));
+    }).join('') + '</div>';
+  }
+  function waitingScreen() {
+    return backBar('Waiting on you') + '<div class="list">' + waiting().map(function (x) {
+      return href(x.link, 'item', '<span class="badge">' + x.n + '</span><span class="tx"><span class="nm">' + esc(x.t) + '</span></span><span class="chev">' + svg('chev', 20) + '</span>');
+    }).join('') + '</div>';
+  }
+  function resize() {
+    var h = Math.ceil(wrap.getBoundingClientRect().height) + 2;
+    if (W && h !== lastHeight) { lastHeight = h; try { W.requestFrameResize({ height: h }); } catch (e) {} }
+  }
+  function paint() {
+    var a = AREAS.filter(function (x) { return x.key === state.view; })[0], html;
+    if (state.view === 'waiting' && waiting().length) html = waitingScreen();
+    else if (a && a.items && hasRole(a.role) && visibleItems(a).length) html = areaScreen(a);
+    else { state.view = 'home'; html = home(); }
+    if (wrap.innerHTML !== html) wrap.innerHTML = html;
+    resize(); setTimeout(resize, 300);
+  }
+  function toast(t) { var el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); el.textContent = t; document.body.appendChild(el); setTimeout(function () { el.remove(); }, 2200); }
+  wrap.addEventListener('click', function (e) {
+    var v = e.target.closest ? e.target.closest('[data-view]') : null;
+    if (v) { state.view = v.getAttribute('data-view'); paint(); try { window.scrollTo(0, 0); } catch (x) {} return; }
+    var l = e.target.closest ? e.target.closest('a[data-name]') : null;
+    if (l && DEMO) { e.preventDefault(); toast('On the real screen this opens ' + (l.textContent || '').replace(/\s+/g, ' ').trim() + '.'); }
+  });
+
+  function readSettings() {
+    var s = {};
+    try { s = W.getWidgetSettings() || {}; } catch (e) { s = {}; }
+    cfg.emailField = digits(s.emailField) || '3';
+    cfg.statusUrl = safeUrl(s.statusUrl); cfg.statusKey = clean(s.statusKey);
+    cfg.counts = unpack(s.taCounts, {});
+    var raw = unpack(s.links, {}); cfg.links = {}; Object.keys(raw).forEach(function (k) { var u = safeUrl(raw[k]); if (u) cfg.links[k] = u; });
+    var lower = function (a) { return (Array.isArray(a) ? a : []).map(function (x) { return clean(x).toLowerCase(); }); };
+    cfg.office = lower(unpack(s.office, [])); cfg.admin = lower(unpack(s.admin, []));
+    cfg.names = unpack(s.firstNames, {});
+  }
+  function readWho(done) {
+    try {
+      W.getFieldsValueById([cfg.emailField], function (res) {
+        ((res && res.data) || []).forEach(function (f) { if (digits(f.selector || f.id) === cfg.emailField && clean(f.value)) state.email = clean(f.value).toLowerCase(); });
+        done();
+      });
+    } catch (e) { done(); }
+  }
+  function load() {
+    if (!state.email) {
+      if (++state.tries > 12) { paint(); return; }             // sign-in not found: show the screen without personal numbers
+      setTimeout(function () { readWho(load); }, 500); return;
+    }
+    paint();
+    if (!cfg.statusUrl || !cfg.statusKey || state.busy) return;
+    state.busy = true;
+    var url = cfg.statusUrl + (cfg.statusUrl.indexOf('?') < 0 ? '?' : '&') + 'view=safety&mine=1&todo=1&e=' + encodeURIComponent(state.email) + '&k=' + encodeURIComponent(cfg.statusKey);
+    fetch(url, { method: 'GET', redirect: 'follow' }).then(function (r) { return r.json(); }).then(function (d) {
+      state.busy = false; if (!d || !d.ok) throw new Error('no');
+      var sign = {};
+      if (d.tools) d.tools.forEach(function (t) { sign[t.key] = { n: parseInt(t.n, 10) || 0, late: parseInt(t.late, 10) || 0 }; });
+      else { var due = d.due || []; sign.safety = { n: due.length, late: due.filter(function (t) { return t.late; }).length }; }
+      state.sign = sign; state.loaded = true; paint();
+    }).catch(function () { state.busy = false; });                // could not check: no numbers rather than wrong ones
+  }
+
+  if (DEMO) {
+    var who = (/[?&]who=(\w+)/.exec(location.search) || [])[1] || 'admin', all = {};
+    AREAS.forEach(function (a) { if (a.link) all[a.link] = 'https://example.com/'; (a.items || []).forEach(function (it) { if (!it.soon) all[it.link] = 'https://example.com/'; }); });
+    state.email = 'demo@vanta-chem.com'; cfg.links = all; cfg.names = { 'demo@vanta-chem.com': 'Mark' };
+    cfg.office = who === 'office' || who === 'admin' ? [state.email] : []; cfg.admin = who === 'admin' ? [state.email] : [];
+    cfg.counts = who === 'driver' ? {} : { 'demo@vanta-chem.com': 3 };
+    state.sign = /[?&]quiet=1/.test(location.search) ? {} : { safety: { n: 2, late: 1 }, company: { n: 1, late: 0 } };
+    if (/[?&]quiet=1/.test(location.search)) cfg.counts = {};
+    paint(); window.addEventListener('resize', resize);
+    return;
+  }
+  W.subscribe('ready', function () {
+    readSettings();
+    var onBuilder = false; try { onBuilder = !!W.isWidgetOnBuilder(); } catch (e) {}
+    if (onBuilder) { wrap.innerHTML = '<div class="hd"><h1><img src="noisiv-logo-760.png" alt="NoisiV" width="156" height="40"></h1><div class="hi">Main screen: each person sees their own numbers and areas</div></div>'; resize(); return; }
+    paint(); readWho(load);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && state.email) load(); });
+    window.addEventListener('focus', function () { if (state.email) load(); });
+    setInterval(function () { if (!document.hidden && state.email) load(); }, 120000);
+  });
+  W.subscribe('submit', function () { try { W.sendSubmit({ valid: true, value: '' }); } catch (e) {} });
+  window.addEventListener('resize', resize);
+})();
+</script>
+</body>
+</html>
