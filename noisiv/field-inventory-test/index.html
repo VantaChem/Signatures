@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, TEST version (t68)
+  NoisiV - TankIQ, TEST version (t69)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -781,18 +781,18 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">‹ NoisiV Main Page</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t68 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t68') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t69 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t69') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
-      return shell('TankIQ', '', '<div class="card"><div class="nm">' + (S.passBad ? 'Your sign-in has run out' : 'Sign in from NoisiV') + '</div><div class="ds">Open NoisiV, go to Customer Area and press Tank Inventory on a customer. That opens this page signed in as you. After that it works from this phone, with or without service.</div></div>' +
+      return shell('TankIQ', '', '<div class="card"><div class="nm">' + (S.passBad ? 'Your sign-in has run out' : 'Sign in from NoisiV') + '</div><div class="ds">Open NoisiV, go to Customer Area and press TankIQ on a customer. That opens this page signed in as you. After that it works from this phone, with or without service.</div></div>' +
         '<div class="card form"><div class="nm">Using the home screen icon?</div><div class="ds">The icon keeps its own sign-in. Open the page from NoisiV first, press <b>Copy my sign-in</b> at the bottom of that page, then come back here and press Paste.</div>' +
         '<button class="btn" data-act="pastepass">Paste my sign-in</button>' +
         '<label>Or paste it here<input type="text" id="passbox" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="press and hold, then Paste"></label>' +
         '<div id="err" class="err"></div><button class="btn light" data-act="usepass">Sign in</button></div>');
     }
     var pd = LIVE ? passDays() : NaN;
-    var notice = !LIVE ? '' : (!S.passBad && pd >= 0 && pd <= 7 ? '<div class="warn">Your sign-in runs out ' + (pd < 1 ? 'today' : 'in ' + pd + ' day' + (pd === 1 ? '' : 's')) + '. While you have service, open NoisiV \u2192 Customer Area \u2192 Tank Inventory once to renew it. Readings keep saving on this phone either way.</div>' : '') + (S.passBad ? '<div class="warn">Your sign-in has run out. Open this page from NoisiV again to send readings.</div>' : '') +
+    var notice = !LIVE ? '' : (!S.passBad && pd >= 0 && pd <= 7 ? '<div class="warn">Your sign-in runs out ' + (pd < 1 ? 'today' : 'in ' + pd + ' day' + (pd === 1 ? '' : 's')) + '. While you have service, open NoisiV \u2192 Customer Area \u2192 TankIQ once to renew it. Readings keep saving on this phone either way.</div>' : '') + (S.passBad ? '<div class="warn">Your sign-in has run out. Open this page from NoisiV again to send readings.</div>' : '') +
       (!S.customers.length ? '<div class="card"><div class="ds">' + (S.syncedAt ? 'No customers are assigned to you yet. Ask Mark to add you on the customer\'s inventory file.' : 'Getting your tanks\u2026 this needs service the first time.') + '</div></div>' : '');
     var body = '<div class="who">Signed in as <b>' + esc(S.user.name || 'you') + '</b>' + (S.user.canAdd ? ' (account manager)' : '') + '</div>' + notice +
       '<div id="custs">' +
@@ -1559,7 +1559,7 @@ var FI_PDF = (function () {
   }
   function downloadCsv() {
     var csv = FI.toCsv([FI.TABLE_HEADERS].concat(allRows())), blob = new Blob(['﻿' + csv], { type: 'text/csv' }), a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = 'chemical-field-inventory-test.csv'; document.body.appendChild(a); a.click();
+    a.href = URL.createObjectURL(blob); a.download = 'tankiq-test.csv'; document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
 
