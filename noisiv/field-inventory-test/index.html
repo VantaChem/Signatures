@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, TEST version (t75)
+  NoisiV - TankIQ, TEST version (t76)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -140,6 +140,10 @@ input:disabled { opacity: .5; }
 .frow .fpick { display: flex; gap: 10px; align-items: center; }
 .frow .fck { width: 22px; height: 22px; margin: 0; flex: none; }
 .frow .nrow { align-items: center; margin: 8px 0 0; }
+  /* view only (a customer's own people, from the CustomerIQ app): nothing to enter or change */
+  body.ro a[href^="#/add"], body.ro a[href^="#/manage"], body.ro a[href^="#/fill"], body.ro a[href^="#/maint"], body.ro a[href^="#/deliv"], body.ro a[href^="#/dpick"], body.ro a[href^="#/install"],
+  body.ro a[href^="#/out"], body.ro a[href^="#/fix"], body.ro a[href^="#/editloc"], body.ro a[href^="#/wells"], body.ro details.mgr,
+  body.ro [data-act]:not([data-act="sync"]):not([data-act="csv"]):not([data-act="pmore"]):not([data-act="wopen"]) { display: none !important; }
 </style>
 </head>
 <body>
@@ -454,7 +458,11 @@ var FI_PDF = (function () {
   'use strict';
   var LIVE = null; var CLEAN = true; if (CLEAN) document.documentElement.className += ' clean';   // CLEAN: the simpler tank screen, on the test page only for now
   //                                               // null = the test page (made-up tanks); { api: '...' } = the real page
-  var KEY = LIVE ? 'vc_fi_live_v1' : 'vc_fi_test_v3', PASSKEY = 'vc_fi_pass_v1', app = document.getElementById('app'), S = null, toastTimer = 0, syncing = false;
+  /* VIEW = opened from the CustomerIQ app by a customer's own person ("#v=<sign-in>"). It keeps its own sign-in and its own saved copy, so a VantaChem phone
+     that looks at the customer view never loses its real sign-in or the readings waiting to send. Opening from NoisiV ("#t=") switches this tab back. */
+  var VIEW = (function () { try { var h = location.hash || ''; if (/^#v=/.test(h)) sessionStorage.setItem('vc_fi_view', '1'); else if (/^#t=/.test(h)) sessionStorage.removeItem('vc_fi_view');
+    return LIVE && sessionStorage.getItem('vc_fi_view') === '1'; } catch (e) { return false; } })();
+  var KEY = LIVE ? (VIEW ? 'vc_fi_view_v1' : 'vc_fi_live_v1') : 'vc_fi_test_v3', PASSKEY = VIEW ? 'vc_fi_viewpass_v1' : 'vc_fi_pass_v1', app = document.getElementById('app'), S = null, toastTimer = 0, syncing = false;
 
   /* ---------- small helpers ---------- */
   function text(v) { return v === undefined || v === null ? '' : String(v); }
@@ -486,10 +494,13 @@ var FI_PDF = (function () {
   /* The address may carry an OLDER sign-in than the phone holds (a home screen icon opens the same address every time, and the tracker renews the
      sign-in as the app is used), so the one that lasts longer is kept. "&install" = opened by the "Put it on my phone" button in NoisiV. */
   /* Opened from a customer's card in NoisiV (not from the home screen icon): the customer screen then offers "NoisiV Main Page" instead of Back. */
-  var NOISIV_HOME = 'https://vantachem.jotform.com/app/263206286377968';
+  var NOISIV_HOME = 'https://vantachem.jotform.com/app/263206286377968', CUSTOMERIQ_HOME = 'https://vantachem.jotform.com/app/263304014627954';
+  /* A customer's own people (signed in through the CustomerIQ app) get a VIEW ONLY TankIQ (Mark, 12/12): the tracker marks their data ro and refuses every save from their sign-in;
+     this page then shows levels, rates and history with nothing to enter or change. */
+  function RO() { return LIVE && (VIEW || (S && S.ro === true)); }
   function fromNoisiv() { try { return LIVE && !isInstalled() && sessionStorage.getItem('vc_fi_noisiv') === '1'; } catch (e) { return false; } }
   function takePass() {
-    var m = /^#t=([A-Za-z0-9_.\-]+)(&install)?(?:&c=(C[a-z0-9]+))?$/.exec(location.hash || '');     // "&c=<customer>" = the Customer Area card of ONE customer: open straight on it
+    var m = /^#[tv]=([A-Za-z0-9_.\-]+)(&install)?(?:&c=(C[a-z0-9]+))?$/.exec(location.hash || '');     // "&c=<customer>" = the Customer Area card of ONE customer: open straight on it
     if (!m) return;
     if (!(passEnd(pass()) > passEnd(m[1])) || S.passBad) { try { localStorage.setItem(PASSKEY, m[1]); } catch (e) {} S.passBad = false; }
     var to = m[2] ? '#/install' : m[3] ? '#/c/' + m[3] : '#/';
@@ -619,7 +630,7 @@ var FI_PDF = (function () {
       var mine = S.readings.filter(function (r) { return !r.sent; }), have = {};
       d.readings.forEach(function (r) { have[r.id] = 1; });
       S.user = { name: d.user.name, email: d.user.email, canAdd: false };
-      S.customers = d.customers; S.locations = d.locations; S.tanks = d.tanks; S.links = d.links; S.deliveries = d.deliveries || []; S.todo = d.todo || null; S.rules = d.rules || []; S.skipped = d.skipped || []; S.assign = d.assign === true; S.gpsOn = d.gps === true; S.wellEdit = d.wellEdit === true; S.maintOn = d.maint === true;
+      S.customers = d.customers; S.locations = d.locations; S.tanks = d.tanks; S.links = d.links; S.deliveries = d.deliveries || []; S.todo = d.todo || null; S.rules = d.rules || []; S.skipped = d.skipped || []; S.ro = d.ro === true; S.assign = d.assign === true; S.gpsOn = d.gps === true; S.wellEdit = d.wellEdit === true; S.maintOn = d.maint === true;
       S.maint = (d.maintenance || []).filter(function (m) { return tankOf(m.tid); }); maintReplay();
       S.gps = (S.gps || []).filter(function (x) { return tankOf(x.tid); });
       S.gps.forEach(function (x) { var g0 = tankOf(x.tid); if (!hasGps(g0)) { g0.lat = x.lat; g0.lng = x.lng; } });       // taken on this phone, not sent yet: the button stays away
@@ -682,7 +693,7 @@ var FI_PDF = (function () {
   function allTanksOf(lid) { return S.tanks.filter(function (t) { return t.lid === lid; }).sort(function (a, b) { return a.no - b.no; }); }
   function tanksOf(lid) { return allTanksOf(lid).filter(function (t) { return !t.inactive; }); }                // inactive tanks keep their history but stay out of the lists
   function mayAdd(cid) { return LIVE ? canManage(customer(cid)) : !!S.user.canAdd; }                           // who may add locations, tanks and wells
-  function canManage(c) { return LIVE ? !!(c && c.manager) : !!S.user.canAdd; }                                  // the account manager (and the people who see everything)
+  function canManage(c) { return RO() ? false : LIVE ? !!(c && c.manager) : !!S.user.canAdd; }                                  // the account manager (and the people who see everything)
   /* a well's SET RATE: what it is supposed to run at (the account manager keeps it, under Edit tank information); "found at" and "left at" are what the pump was actually on */
   function setText(w) { var v = w ? FI.num(w.set) : NaN; return isFinite(v) && v >= 0 && w.set !== null && w.set !== '' ? n1(v, 2) : '\u2014'; }
   function setTotal(ws) { var t = 0, any = false; (ws || []).forEach(function (w) { var v = FI.num(w.set); if (isFinite(v) && w.set !== null && w.set !== '' && !w.off) { t += v; any = true; } }); return any ? n1(t, 2) : '\u2014'; }
@@ -781,12 +792,13 @@ var FI_PDF = (function () {
   function shell(title, back, body, sub, tool) {
     var net = netLine();
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
-      '<header>' + (back ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">‹ NoisiV Main Page</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
+      '<header>' + (back ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer><a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · <a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t75 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t75') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · ') + '<a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t76 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t76') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
+      if (RO()) return shell('TankIQ', '', '<div class="card"><div class="nm">' + (S.passBad ? 'Your sign-in has run out' : 'Open TankIQ from CustomerIQ') + '</div><div class="ds">Open the CustomerIQ app and press TankIQ again.</div></div>');
       return shell('TankIQ', '', '<div class="card"><div class="nm">' + (S.passBad ? 'Your sign-in has run out' : 'Sign in from NoisiV') + '</div><div class="ds">Open NoisiV, go to Customer Area and press TankIQ on a customer. That opens this page signed in as you. After that it works from this phone, with or without service.</div></div>' +
         '<div class="card form"><div class="nm">Using the home screen icon?</div><div class="ds">The icon keeps its own sign-in. Open the page from NoisiV first, press <b>Copy my sign-in</b> at the bottom of that page, then come back here and press Paste.</div>' +
         '<button class="btn" data-act="pastepass">Paste my sign-in</button>' +
@@ -794,9 +806,9 @@ var FI_PDF = (function () {
         '<div id="err" class="err"></div><button class="btn light" data-act="usepass">Sign in</button></div>');
     }
     var pd = LIVE ? passDays() : NaN;
-    var notice = !LIVE ? '' : (!S.passBad && pd >= 0 && pd <= 7 ? '<div class="warn">Your sign-in runs out ' + (pd < 1 ? 'today' : 'in ' + pd + ' day' + (pd === 1 ? '' : 's')) + '. While you have service, open NoisiV \u2192 Customer Area \u2192 TankIQ once to renew it. Readings keep saving on this phone either way.</div>' : '') + (S.passBad ? '<div class="warn">Your sign-in has run out. Open this page from NoisiV again to send readings.</div>' : '') +
-      (!S.customers.length ? '<div class="card"><div class="ds">' + (S.syncedAt ? 'No customers are assigned to you yet. Ask Mark to add you on the customer\'s inventory file.' : 'Getting your tanks\u2026 this needs service the first time.') + '</div></div>' : '');
-    var body = '<div class="who">Signed in as <b>' + esc(S.user.name || 'you') + '</b>' + (S.user.canAdd ? ' (account manager)' : '') + '</div>' + notice +
+    var notice = !LIVE ? '' : (!S.passBad && pd >= 0 && pd <= 7 ? '<div class="warn">Your sign-in runs out ' + (pd < 1 ? 'today' : 'in ' + pd + ' day' + (pd === 1 ? '' : 's')) + '. ' + (RO() ? 'Open TankIQ from the CustomerIQ app once to renew it.' : 'While you have service, open NoisiV \u2192 Customer Area \u2192 TankIQ once to renew it. Readings keep saving on this phone either way.') + '</div>' : '') + (S.passBad ? '<div class="warn">' + (RO() ? 'Your sign-in has run out. Open TankIQ from the CustomerIQ app again.' : 'Your sign-in has run out. Open this page from NoisiV again to send readings.') + '</div>' : '') +
+      (!S.customers.length ? '<div class="card"><div class="ds">' + (S.syncedAt ? (RO() ? 'No tanks are set up for this login yet. Please contact your VantaChem representative.' : 'No customers are assigned to you yet. Ask Mark to add you on the customer\'s inventory file.') : 'Getting your tanks\u2026 this needs service the first time.') + '</div></div>' : '');
+    var body = (RO() ? '<div class="who">View only</div>' : '<div class="who">Signed in as <b>' + esc(S.user.name || 'you') + '</b>' + (S.user.canAdd ? ' (account manager)' : '') + '</div>') + notice +
       '<div id="custs">' +
       S.customers.map(function (c) {
         var ls = locationsOf(c.id), tanks = 0, n = { g: 0, y: 0, r: 0, none: 0 }, now = new Date().toISOString();
@@ -808,8 +820,8 @@ var FI_PDF = (function () {
         var dots = tanks ? '<div class="cdots" title="Tanks by days since the last inventory: 0 to 7 green, 8 to 14 yellow, 15 or more red">' + ['g', 'y', 'r'].map(function (k) { return '<span><span class="rdot ' + k + '"></span>' + n[k] + '</span>'; }).join('') + (n.none ? '<span><span class="rdot none"></span>' + n.none + '</span>' : '') + '</div>' : '';
         return '<a class="card link ccard" href="#/c/' + c.id + '"><div class="cmain">' + logoOf(c.id) + '<div class="nm">' + esc(c.name) + '</div><div class="ds">' + ls.length + ' location' + (ls.length === 1 ? '' : 's') + ' · ' + tanks + ' tank' + (tanks === 1 ? '' : 's') + '</div>' + (canManage(c) && todoOf(c.id).length ? '<div><span class="chip amber">' + needText(todoOf(c.id).length) + '</span></div>' : '') + '</div>' + dots + '</a>';
       }).join('') + '</div>' +
-      (isInstalled() ? '' : '<a class="btn light installbtn" href="#/install">Put this app on your phone</a>') +
-      (LIVE ? '<div class="tools"><button class="btn light small" data-act="sync">Send and refresh now</button>' + (pass() && !S.passBad ? ' <button class="btn light small" data-act="copypass">Copy my sign-in</button>' : '') + '</div>' + (pass() && !S.passBad ? '<div class="ds">Copy my sign-in is for the home screen icon: copy here, open the icon, press Paste my sign-in.</div>' +
+      (isInstalled() || RO() ? '' : '<a class="btn light installbtn" href="#/install">Put this app on your phone</a>') +
+      (RO() ? '<div class="tools"><button class="btn light small" data-act="sync">Refresh now</button></div>' : LIVE ? '<div class="tools"><button class="btn light small" data-act="sync">Send and refresh now</button>' + (pass() && !S.passBad ? ' <button class="btn light small" data-act="copypass">Copy my sign-in</button>' : '') + '</div>' + (pass() && !S.passBad ? '<div class="ds">Copy my sign-in is for the home screen icon: copy here, open the icon, press Paste my sign-in.</div>' +
         '<div id="copybox" class="card form" style="display:none"><div class="ds cmsg"></div><textarea readonly rows="3" style="font-size:12px;word-break:break-all"></textarea>' + (navigator.share ? '<button class="btn light small" data-act="sharepass">Send it another way (Share)</button>' : '') + '</div>' : '') : '<div class="tools"><button class="btn light small" data-act="reset">Start the test over</button></div>');
     return shell('TankIQ', '', body);
   }
@@ -852,7 +864,7 @@ var FI_PDF = (function () {
     if (maintOn()) { var mo = maintOfCustomer(cid).filter(function (m) { return m.open; }).length; body += '<a class="btn light mbtn" href="#/maint/' + cid + '">Maintenance requests' + (mo ? ' <span class="chip amber">' + mo + ' open</span>' : '') + '</a>'; }
     body += mayAdd(cid) ? '<a class="btn light" href="#/add/' + cid + '">+ Add a location</a>' : '';
     if (fromNoisiv() && S.customers.length > 1) body += '<a class="allc" href="#/">All my customers</a>';
-    return shell(c.name, fromNoisiv() ? NOISIV_HOME : '/', body, routes.length ? 'Pick a route or a location' : 'Pick a location', canManage(c) ? '<a class="back tool" href="#/manage/' + cid + '">Edit tank information</a>' : '');
+    return shell(c.name, fromNoisiv() ? (RO() ? CUSTOMERIQ_HOME : NOISIV_HOME) : '/', body, routes.length ? 'Pick a route or a location' : 'Pick a location', canManage(c) ? '<a class="back tool" href="#/manage/' + cid + '">Edit tank information</a>' : '');
   }
 
   /* ---------- account manager: put a tank inactive (kept, but out of the lists) or active again ---------- */
@@ -1136,6 +1148,10 @@ var FI_PDF = (function () {
         return CLEAN ? rates + '<details class="fold opts"' + (t.off ? ' open' : '') + '><summary><span class="tap">More options: tank off, comments</span></summary>' + sw + note + '</details>' + fill : sw + rates + note + fill;
       })() +
       '<div id="preview"></div><div id="err" class="err"></div><button class="btn" data-act="save" data-tid="' + tid + '">Save reading</button></div>';
+    if (RO()) form = t.batch ? '<div class="card"><div class="ttl">Batch / consignment tank</div><div class="ds">Chemical is pulled out by truck, so this tank has no rates.</div></div>'
+      : '<div class="card"><div class="ttl">Rates, quarts per day</div><div class="wells"><div class="wrow head" style="grid-template-columns:1fr 110px"><span>Well</span><span style="text-align:center">Rate now</span></div>' +
+        wells.map(function (w) { return '<div class="wrow" style="grid-template-columns:1fr 110px"><span class="wn">' + esc(w.well) + (w.off ? ' <span class="tap">off</span>' : '') + '</span><span class="tot">' + (w.off ? '0' : n1(FI.num(w.rate), 2)) + '</span></div>'; }).join('') +
+        '<div class="wrow total" style="grid-template-columns:1fr 110px"><span class="wn">Tank total</span><span class="tot">' + n1(FI.sumRates(wells, 'rate'), 2) + '</span></div></div></div>';
     var mgr = canManage(customer(l.cid)), dl = deliveriesOf(tid);
     var items = rs.map(function (r) { return { at: r.at, r: r }; }).concat(dl.map(function (d) { return { at: d.at, d: d }; })).sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; }).slice(0, 10), cut = CLEAN ? 3 : 10;
     var hist = '<div class="card"><div class="ttl">Readings' + (dl.length ? ' and deliveries' : '') + '</div>' +
@@ -1653,6 +1669,8 @@ var FI_PDF = (function () {
   function render() {
     gpsStop(); GPS.best = null; GPS.tid = '';
     var r = route(), h;
+    if (RO() && ['', 'c', 'l', 't', 'r', 'table'].indexOf(r.name) < 0) r = { name: '', arg: '', arg2: '' };      // view only: nothing that adds or changes
+    document.body.className = document.body.className.replace(/\s*\bro\b/g, '') + (RO() ? ' ro' : '');
     if (r.name !== 'install') installAddress(false);
     if (r.name === 'c') h = customerScreen(r.arg); else if (r.name === 'l') h = locationScreen(r.arg); else if (r.name === 't') h = tankScreen(r.arg);
     else if (r.name === 'add') h = addLocationScreen(r.arg, r.arg2); else if (r.name === 'r') h = routeScreen(r.arg, r.arg2); else if (r.name === 'addtank') h = addTankScreen(r.arg); else if (r.name === 'addwell') h = addWellScreen(r.arg); else if (r.name === 'wells') h = wellsScreen(r.arg);
@@ -1665,6 +1683,7 @@ var FI_PDF = (function () {
   document.addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('[data-act]') : null; if (!b) return;
     var act = b.getAttribute('data-act'); e.preventDefault();
+    if (RO() && ['sync', 'csv', 'pmore', 'wopen'].indexOf(act) < 0) return;                                       // view only
     if (act === 'save') saveReading(b.getAttribute('data-tid'));
     if (act === 'saveok') { okKey = b.getAttribute('data-key'); saveReading(b.getAttribute('data-tid')); }
     else if (act === 'morewell') b.parentNode.querySelector('.newwells').insertAdjacentHTML('beforeend', wellRow());
