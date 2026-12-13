@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My POs</title>
+<!--
+  NoisiV - "My POs" (v1): the person who asked for a PO sees their own requests here and marks one RECEIVED when it is picked up.
+  It sits inside a small sign-in-aware Jotform form. The tracker writes the list of requests into this field's settings (tn, t0 ... t11 =
+  one long base64 text in pieces, the same list the Approve POs screen gets); this screen shows only the signed-in person's own.
+  They pick ONE approved PO, type the total on the vendor's final ticket (it starts as the PO total) and press Received, add a photo of the
+  ticket in the upload box under this screen if they have one, then press the form's own button to send it.
+  This field's value is JSON: { id, action: 'received', final, note }.  A final total that is not the PO total goes back to the back office.
+  Settings: emailField, nameField, tn, t0 ... t11.   Practice view: open this file with ?demo=1
+-->
+<style>
+  :root { --bg: #0F1211; --card: #171C14; --dim: #9AA394; --ink: #E9EBE6; --lime: #A6CF45; --amber: #F2B84B; --red: #F28B82; }
+  html, body { margin: 0; padding: 0; background: transparent; }
+  body { font-family: Inter, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size: 15px; color: var(--ink); }
+  #wrap { max-width: 620px; margin: 0 auto; padding: 16px; background: var(--bg); border: 1px solid #262C22; border-radius: 12px; box-sizing: border-box; }
+  .demo { background: #3A2A08; color: #FFD27A; border-radius: 8px; padding: 8px 10px; font-size: 13px; font-weight: 600; margin: 0 0 12px; }
+  h2 { font-size: 22px; margin: 0 0 2px; color: #fff; } .sub { color: var(--dim); font-size: 13px; margin: 0 0 16px; }
+  h3 { margin: 18px 0 10px; font-size: 13px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--lime); }
+  .card { border: 1px solid #3A4334; border-left: 4px solid var(--lime); border-radius: 12px; background: var(--card); padding: 14px; margin: 0 0 14px; }
+  .card.rush { border-left-color: var(--amber); } .card.picked { box-shadow: 0 0 0 2px var(--lime); }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; } .top b { color: #fff; font-size: 17px; } .top .tt { color: #fff; font-size: 18px; font-weight: 800; white-space: nowrap; }
+  .meta { color: var(--dim); font-size: 13px; margin: 2px 0 10px; } .meta b { color: var(--ink); font-weight: 600; }
+  .pill { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .06em; padding: 2px 8px; border-radius: 999px; background: var(--amber); color: #201400; margin-left: 6px; vertical-align: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 0 0 8px; } th { text-align: left; color: var(--dim); font-weight: 700; font-size: 12px; padding: 4px 6px 4px 0; border-bottom: 1px solid #333C2D; }
+  td { padding: 6px 6px 6px 0; border-bottom: 1px solid #262C22; vertical-align: top; } td.r, th.r { text-align: right; padding-left: 12px; padding-right: 0; white-space: nowrap; } td .loc { color: var(--dim); font-size: 12.5px; }
+  .sum { text-align: right; color: var(--dim); font-size: 13px; margin: 0 0 10px; } .note { background: #10150E; border-radius: 8px; padding: 8px 10px; font-size: 13.5px; margin: 0 0 10px; }
+  a.q { color: var(--lime); font-size: 13.5px; font-weight: 700; }
+  .fl { display: block; font-size: 12px; font-weight: 700; color: var(--dim); margin: 12px 0 4px; }
+  input[type=text], textarea { display: block; width: 100%; box-sizing: border-box; padding: 12px; border-radius: 10px; border: 1px solid #3A4334; background: #0B0E0A; color: #fff; font-size: 16px; font-family: inherit; outline: none; }
+  input:focus, textarea:focus { border-color: var(--lime); } textarea { min-height: 60px; resize: vertical; }
+  .btns { display: flex; gap: 8px; margin: 12px 0 0; flex-wrap: wrap; }
+  .b { flex: 1 1 120px; padding: 12px; border-radius: 10px; border: 1px solid #4B5544; background: transparent; color: var(--ink); font-size: 15px; font-weight: 700; font-family: inherit; cursor: pointer; }
+  .b.go { flex: 2 1 200px; background: var(--lime); border-color: var(--lime); color: #10140B; } .x { border: 0; background: transparent; color: var(--dim); font-size: 13px; text-decoration: underline; cursor: pointer; font-family: inherit; padding: 6px 0 0; }
+  .ready { background: #16210F; border: 1px solid #3A4A1E; border-radius: 10px; padding: 10px 12px; margin: 12px 0 0; color: #CFE6A0; font-size: 14px; } .ready b { color: #fff; }
+  .err { color: var(--red); font-size: 13px; margin: 6px 0 0; } .empty { color: var(--dim); padding: 6px 0 10px; }
+  .row { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid #262C22; font-size: 14px; } .row .s { color: var(--dim); font-size: 12.5px; } .row .ok { color: var(--lime); font-weight: 700; white-space: nowrap; } .row .no { color: var(--red); font-weight: 700; white-space: nowrap; }
+  .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: #26301C; color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.5); max-width: 90%; }
+  .po { font-size: 20px; font-weight: 800; color: var(--lime); margin: 0 0 8px; } .po small { font-size: 12px; font-weight: 700; color: var(--dim); letter-spacing: .06em; text-transform: uppercase; display: block; }
+  .warn { background: #3A2A08; color: #FFD27A; border-radius: 8px; padding: 8px 10px; font-size: 13.5px; margin: 8px 0 0; } .row .wt { color: var(--amber); font-weight: 700; white-space: nowrap; }
+  .send { display: block; width: 100%; margin: 14px 0 0; padding: 14px; border-radius: 10px; border: 0; background: var(--lime); color: #10140B; font-size: 16px; font-weight: 800; font-family: inherit; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="wrap"><div class="empty">Loading&hellip;</div></div>
+<script src="https://js.jotform.com/JotFormCustomWidget.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  var DEMO = /[?&]demo=1/.test(location.search), W = window.JFCustomWidget, wrap = document.getElementById('wrap');
+  var cfg = { emailField: '3', nameField: '2' }, lastHeight = 0, lastSent = null, painted = null;
+  var state = { data: null, email: '', name: '', pick: null, open: '', fin: {}, note: {}, err: '' };   // pick = { id, action: 'received', final, note } = what will be sent
+
+  function text(v) { return v === null || v === undefined ? '' : String(v); }
+  function clean(v) { return text(v).replace(/\s+/g, ' ').trim(); }
+  function esc(s) { return text(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function money(n) { return '$' + (Math.round((Number(n) || 0) * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function num(v) { var n = parseFloat(text(v).replace(/[$,\s]/g, '')); return isFinite(n) ? Math.round(n * 100) / 100 : NaN; }
+  function usd(v) { var t = text(v).replace(/[^0-9.]/g, ''), i = t.indexOf('.'); if (i >= 0) t = t.slice(0, i + 1) + t.slice(i + 1).replace(/\./g, '').slice(0, 2); var p = t.split('.'); p[0] = p[0].replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ','); return p.join('.'); }
+  function day(iso) { var d = new Date(iso); return isFinite(d.getTime()) ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''; }
+  function decodeList(s) {
+    var count = parseInt(text(s.tn), 10), parts = [];
+    for (var i = 0; i < 12 && (!(count >= 0) || i < count); i++) { var p = text(s['t' + i]).replace(/\s+/g, ''); if (!p) break; parts.push(p); }
+    var b64 = parts.join(''); if (!b64) return null;
+    b64 = b64.replace(/-/g, '+').replace(/_/g, '/'); while (b64.length % 4) b64 += '=';
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var j = 0; j < bin.length; j++) bytes[j] = bin.charCodeAt(j);
+    return JSON.parse(window.TextDecoder ? new TextDecoder('utf-8').decode(bytes) : decodeURIComponent(escape(bin)));
+  }
+  /* what this person sent in the last 15 minutes: those show as "sent" until the tracker's list catches up */
+  function sent() { try { var now = Date.now(); return JSON.parse(localStorage.getItem('vc_po_got') || '[]').filter(function (x) { return x && now - x.at < 15 * 60000; }); } catch (e) { return []; } }
+  function remember(p) { try { var l = sent(); l.push({ at: Date.now(), id: p.id, final: p.final }); localStorage.setItem('vc_po_got', JSON.stringify(l)); } catch (e) {} }
+
+  function mine() { return (state.data && Array.isArray(state.data.pos) ? state.data.pos : []).filter(function (p) { return state.email && clean(p.email).toLowerCase() === state.email; }); }
+  function lines(p) {
+    return '<table><tr><th>Item</th><th class="r">Qty</th><th class="r">Each</th><th class="r">Total</th></tr>' + (p.lines || []).map(function (l) {
+      return '<tr><td>' + esc(l.d) + (l.l ? '<div class="loc">' + esc(l.l) + (l.code ? ' &middot; code ' + esc(l.code) : '') + '</div>' : '') + '</td><td class="r">' + esc(l.q) + '</td><td class="r">' + money(l.p) + '</td><td class="r">' + money(l.t) + '</td></tr>'; }).join('') + '</table>' +
+      ((p.tax || p.freight) ? '<div class="sum">Items ' + money(p.sub) + (p.tax ? ' &middot; Tax ' + money(p.tax) : '') + (p.freight ? ' &middot; Freight ' + money(p.freight) : '') + '</div>' : '');
+  }
+  function card(p) {
+    var picked = state.pick && state.pick.id === p.id, was = sent().filter(function (x) { return x.id === p.id; }).pop(), open = state.open === p.id;
+    var h = '<div class="card' + (picked ? ' picked' : '') + '"><div class="top"><b>' + esc(p.vendor) + '</b><span class="tt">' + money(p.total) + '</span></div>' +
+      '<div class="meta">' + esc(p.id) + ' &middot; asked ' + esc(day(p.at)) + (p.dby ? ' &middot; approved by <b>' + esc(p.dby) + '</b>' : '') + (p.cust ? '<br>Rebill to <b>' + esc(p.cust) + '</b>' : '') + '</div>' +
+      '<div class="po"><small>PO number</small>' + esc(p.po) + '</div>' + lines(p) + (p.note ? '<div class="note">Back office: ' + esc(p.note) + '</div>' : '');
+    if (was && !picked) return h + '<div class="ready">You marked this one received a few minutes ago (final ticket <b>' + money(was.final) + '</b>). It moves down the list on the next refresh.</div></div>';
+    if (picked) return h + '<div class="ready">Ready to send: <b>received, final ticket ' + money(state.pick.final) + '</b>.' + (state.pick.final !== p.total ? ' That is not the PO total, so the back office will approve the new total.' : '') + '<br>If you have the vendor&rsquo;s ticket, add a photo of it in the box below. Then press <b>the button at the bottom of the page</b>.</div><button type="button" class="x" data-undo="1">Change it</button></div>';
+    if (!open) return h + '<div class="btns"><button type="button" class="b go" data-open="' + esc(p.id) + '">Mark received</button></div></div>';
+    var v = state.fin[p.id] === undefined ? usd(Number(p.total).toFixed(2)) : state.fin[p.id], n = num(v);
+    return h + '<span class="fl">Total on the vendor&rsquo;s final ticket (USD)</span><input type="text" inputmode="decimal" data-fin="' + esc(p.id) + '" maxlength="14" autocomplete="off" value="' + esc(v) + '">' +
+      '<div class="warn" data-warn="' + esc(p.id) + '"' + (isFinite(n) && n !== p.total ? '' : ' style="display:none"') + '>That is not the PO total (' + money(p.total) + '). The back office will need to approve the new total.</div>' +
+      (state.err === p.id ? '<div class="err">Type the total from the ticket first.</div>' : '') +
+      '<span class="fl">Anything the back office should know (optional)</span><textarea data-note="' + esc(p.id) + '" maxlength="400">' + esc(state.note[p.id] || '') + '</textarea>' +
+      '<div class="btns"><button type="button" class="b go" data-do="' + esc(p.id) + '">Received</button><button type="button" class="b" data-open="">Never mind</button></div></div>';
+  }
+  function row(p) {
+    var right, sub = esc(p.id) + ' &middot; asked ' + esc(day(p.at));
+    if (p.s === 'Requested') right = '<span class="wt">Waiting for a PO number</span>';
+    else if (p.s === 'Needs re-approval') { right = '<span class="wt">New total waiting</span>'; sub += ' &middot; PO ' + esc(p.po) + ' &middot; final ticket ' + money(p.final) + ' (PO was ' + money(p.total) + ')'; }
+    else if (p.s === 'Received') { right = '<span class="ok">Received ' + esc(day(p.got)) + '</span>'; sub += ' &middot; PO ' + esc(p.po) + (p.final !== null && p.final !== undefined && p.final !== p.total ? ' &middot; final ticket ' + money(p.final) : ''); }
+    else { right = '<span class="no">' + esc(p.s) + '</span>'; if (p.note) sub += '<br>Back office: ' + esc(p.note); }
+    return '<div class="row"><span><b>' + esc(p.vendor) + '</b> ' + money(p.total) + '<br><span class="s">' + sub + '</span></span>' + right + '</div>';
+  }
+  function render() {
+    var h = (DEMO ? '<div class="demo">Practice view with made-up POs. Nothing is sent anywhere.</div>' : '') + '<h2>My POs</h2>';
+    if (!state.data) h += '<div class="empty">The PO list has not loaded yet. Close this and open it again in a minute.</div>';
+    else if (!state.email) h += '<div class="empty">Checking who is signed in&hellip;</div>';
+    else {
+      var all = mine(), ready = all.filter(function (p) { return p.s === 'Approved'; }), wait = all.filter(function (p) { return p.s === 'Requested' || p.s === 'Needs re-approval'; }),
+          done = all.filter(function (p) { return p.s !== 'Approved' && p.s !== 'Requested' && p.s !== 'Needs re-approval'; });
+      h += '<div class="sub">' + (ready.length ? ready.length + ' approved and ready to pick up. When you have it, press Mark received.' : all.length ? 'Nothing is waiting to be picked up.' : 'You have no PO requests yet.') + '</div>';
+      if (ready.length) h += '<h3>Ready to pick up</h3>' + ready.map(card).join('');
+      if (wait.length) h += '<h3>Waiting on the back office</h3>' + wait.map(row).join('');
+      if (done.length) h += '<h3>Finished lately</h3>' + done.slice(0, 40).map(row).join('');
+      if (DEMO && state.pick) h += '<button type="button" class="send" data-send="1">Send</button>';
+    }
+    if (painted !== h) { painted = h; wrap.innerHTML = h; }
+    push(); resize(); setTimeout(resize, 300);
+  }
+  function push() { if (!W) return; var v = state.pick ? JSON.stringify(state.pick) : ''; if (v !== lastSent) { lastSent = v; try { W.sendData({ value: v }); } catch (e) {} } }
+  function resize() { var h = Math.ceil(wrap.getBoundingClientRect().height) + 4; if (W && h !== lastHeight) { lastHeight = h; try { W.requestFrameResize({ height: h }); } catch (e) {} } }
+  function toast(t) { var el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(function () { el.remove(); }, 3200); }
+
+  wrap.addEventListener('input', function (ev) {
+    var t = ev.target, a;
+    if ((a = t.getAttribute('data-fin'))) {                              // dollars with commas while typing; nothing is redrawn, so the box keeps the cursor
+      var f = usd(t.value); if (f !== t.value) t.value = f; state.fin[a] = f;
+      var p = mine().filter(function (x) { return x.id === a; })[0], w = wrap.querySelector('[data-warn="' + a + '"]'), n = num(f);
+      if (w && p) { w.style.display = isFinite(n) && n !== p.total ? '' : 'none'; resize(); }
+    }
+    if ((a = t.getAttribute('data-note'))) state.note[a] = t.value;
+  });
+  wrap.addEventListener('focusout', function (ev) {
+    var t = ev.target, a = t.getAttribute && t.getAttribute('data-fin'); if (!a) return;
+    var n = num(t.value); if (isFinite(n)) { t.value = usd(n.toFixed(2)); state.fin[a] = t.value; }
+  });
+  wrap.addEventListener('click', function (ev) {
+    var t = ev.target.closest ? ev.target.closest('button') : null; if (!t) return;
+    var a;
+    if (t.hasAttribute('data-open')) { state.open = t.getAttribute('data-open'); state.err = ''; }
+    else if ((a = t.getAttribute('data-do'))) {
+      var p = mine().filter(function (x) { return x.id === a; })[0]; if (!p) return;
+      var n = state.fin[a] === undefined ? p.total : num(state.fin[a]);
+      if (!(n >= 0)) state.err = a;
+      else { state.err = ''; state.pick = { id: a, action: 'received', final: n, note: clean(state.note[a]).slice(0, 400) }; }
+    }
+    else if (t.getAttribute('data-undo')) { state.open = state.pick ? state.pick.id : ''; state.pick = null; }
+    else if (t.getAttribute('data-send')) { toast('On the real screen this sends: ' + state.pick.id + ' received, final ticket ' + money(state.pick.final) + '.'); remember(state.pick); state.pick = null; state.open = ''; }
+    else return;
+    render();
+  });
+
+  if (DEMO || !W) {
+    state.email = 'demo@vanta-chem.com'; state.name = 'Test User';
+    state.data = { v: 1, who: [], test: true, pos: [
+      { id: 'PR-26-0007', s: 'Approved', at: '2026-12-10T15:10:00Z', by: 'Test User', email: 'demo@vanta-chem.com', vendor: 'Acme Supply', cust: 'TEST Customer A', sub: 5002, tax: 61.5, freight: 40, total: 5103.5, po: '10431', dby: 'Office Tester', dat: '2026-12-10T22:00:00Z', note: '',
+        lines: [{ d: 'Chemical tank 330 gal', q: 3, p: 1250.5, t: 3751.5, l: 'ALPHA 1-12H', code: 'CC-1001' }, { d: 'Chemical tank 330 gal', q: 1, p: 1250.5, t: 1250.5, l: 'BRAVO SWD', code: '' }] },
+      { id: 'PR-26-0008', s: 'Approved', at: '2026-12-11T15:10:00Z', by: 'Test User', email: 'demo@vanta-chem.com', vendor: 'Bolt Barn', cust: '', sub: 155.4, tax: 0, freight: 0, total: 155.4, po: '10440', dby: 'Office Tester', dat: '2026-12-11T22:00:00Z', note: 'Ask for Dave at the counter.', lines: [{ d: '90 degree compression fitting', q: 12, p: 12.95, t: 155.4 }] },
+      { id: 'PR-26-0009', s: 'Requested', at: '2026-12-12T15:10:00Z', by: 'Test User', email: 'demo@vanta-chem.com', vendor: 'Pump Parts Co', total: 880, lines: [] },
+      { id: 'PR-26-0006', s: 'Needs re-approval', at: '2026-12-09T15:10:00Z', by: 'Test User', email: 'demo@vanta-chem.com', vendor: 'Hose World', total: 64.2, final: 71.9, po: '10402', lines: [] },
+      { id: 'PR-26-0005', s: 'Received', at: '2026-12-08T15:10:00Z', by: 'Test User', email: 'demo@vanta-chem.com', vendor: 'Valve Shop', total: 300, final: 300, po: '10399', got: '2026-12-09T18:00:00Z', lines: [] },
+      { id: 'PR-26-0004', s: 'Sent back', at: '2026-12-07T15:10:00Z', by: 'Test User', email: 'demo@vanta-chem.com', vendor: 'Tank Depot', total: 1200, note: 'Need the quote attached.', lines: [] },
+      { id: 'PR-26-0003', s: 'Approved', at: '2026-12-07T15:10:00Z', by: 'Someone Else', email: 'other@vanta-chem.com', vendor: 'NOT MINE', total: 9, po: '1', lines: [] }] };
+    render(); window.addEventListener('resize', resize); return;
+  }
+  W.subscribe('ready', function () {
+    var s = {}; try { s = W.getWidgetSettings() || {}; } catch (e) {}
+    cfg.emailField = clean(s.emailField).replace(/\D/g, '') || '3'; cfg.nameField = clean(s.nameField).replace(/\D/g, '') || '2';
+    try { state.data = decodeList(s); } catch (e) { state.data = null; }
+    var onBuilder = false; try { onBuilder = !!W.isWidgetOnBuilder(); } catch (e) {}
+    if (onBuilder) { wrap.innerHTML = '<div class="empty">My POs: each person sees their own PO requests here and marks them received.</div>'; resize(); return; }
+    render();
+    var tries = 0, who = function () {
+      try { W.getFieldsValueById([cfg.emailField], function (res) {
+        ((res && res.data) || []).forEach(function (x) { if (text(x && (x.selector || x.id)).replace(/\D/g, '') === cfg.emailField && clean(x.value)) state.email = clean(x.value).toLowerCase(); });
+        if (!state.email && ++tries < 12) setTimeout(who, 500); else render();
+      }); } catch (e) {}
+    };
+    who();
+  });
+  W.subscribe('submit', function () {
+    if (!state.pick) { toast('Press Mark received on a PO first.'); try { W.sendSubmit({ valid: false, value: '' }); } catch (e) {} return; }
+    remember(state.pick);
+    try { W.sendSubmit({ valid: true, value: JSON.stringify(state.pick) }); } catch (e) {}
+  });
+  window.addEventListener('resize', resize);
+})();
+</script>
+</body>
+</html>
