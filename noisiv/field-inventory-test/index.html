@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, TEST version (t78)
+  NoisiV - TankIQ, TEST version (t79)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -767,6 +767,8 @@ var FI_PDF = (function () {
   function waiting() { return S.readings.filter(function (r) { return !r.sent && !r.bad; }).length + S.events.filter(function (e) { return !e.sent && !e.bad; }).length + S.adds.filter(function (a) { return !a.sent; }).length; }
   /* t78 - CHANGES SAVED WITHOUT A TANK VOLUME: a well or the whole tank switched off or on, or a rate changed, with nobody gauging the tank.
      They are not readings: the last reading stays the last reading and the "not read in" count keeps running. The rates count from the time of the change. */
+  /** What a change did, as a list of lines. The phone keeps a list; the tracker hands it back as one line of text (r65). */
+  function whatList(e) { var w = e && e.what; if (Array.isArray(w)) return w; return String(w || '').replace(/(qt\/day|turned off|turned back on),/g, '$1\u0001').split('\u0001').filter(Boolean); }
   function eventsOf(tid) { return S.events.filter(function (e) { return e.tid === tid && !e.bad; }).sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }); }
   function changesBetween(tid, fromIso, toIso) { return eventsOf(tid).filter(function (e) { return e.at > fromIso && e.at < toIso; }); }
   /** Puts the tank's switches and rates back to what its readings and changes say, in time order (after one is removed). */
@@ -863,7 +865,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · ') + '<a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t78 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t78') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · ') + '<a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t79 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t79') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -1241,7 +1243,7 @@ var FI_PDF = (function () {
       (st.since > 0 ? '<div class="ds">' + n1(st.since) + ' gal delivered since the last reading. It is counted in the days until empty.</div>' : '') + (items.length ? items.map(function (it, hi) { return (CLEAN && hi === cut ? '<details class="fold"><summary><span class="tap">Show all ' + items.length + '</span></summary>' : '') + (function () {
       if (it.d) return '<div class="hrow"><div><b>+' + n1(FI.num(it.d.gallons)) + ' gal delivered</b> · ' + (it.d.date ? dDay(it.d.date) : dDate(it.d.at)) + (mgr && S.assign && it.d.n ? ' <a class="flink" href="#/dpick/' + l.cid + '/' + encodeURIComponent(it.d.id) + '">Wrong tank?</a>' : '') + '</div><div class="ds">field ticket ' + esc(it.d.ticket) +
         (it.d.loc && FI.nameKey(it.d.loc) !== FI.nameKey(l.name) ? ' · billed to ' + esc(it.d.loc) : '') + (it.d.how === 'pick' ? ' · placed by hand' : '') + '</div></div>';
-      if (it.e) return '<div class="hrow ev"><div><b>Change, no volume</b> · ' + dTime(it.e.at) + (mgr ? ' <a class="flink" href="#" data-act="evdel" data-eid="' + esc(it.e.id) + '">Remove</a>' : '') + '</div><div class="ds">' + (it.e.what || []).map(esc).join('<br>') +
+      if (it.e) return '<div class="hrow ev"><div><b>Change, no volume</b> · ' + dTime(it.e.at) + (mgr ? ' <a class="flink" href="#" data-act="evdel" data-eid="' + esc(it.e.id) + '">Remove</a>' : '') + '</div><div class="ds">' + whatList(it.e).map(esc).join('<br>') +
         (it.e.tankOn === false && it.e.tankWhy ? '<br><b>Why:</b> ' + esc(it.e.tankWhy) : '') + (it.e.wells || []).filter(function (w) { return w.note; }).map(function (w) { return '<br>' + esc(w.well) + ': ' + esc(w.note); }).join('') + (it.e.note ? '<br>' + esc(it.e.note) : '') +
         '<br>' + esc(it.e.by || '') + (it.e.sent ? '' : ' · <span class="wait">on this phone</span>') + '</div></div>';
       var r = it.r, i = rs.indexOf(r), b = btw(tid, rs[i - 1] || null, r);
@@ -1678,7 +1680,7 @@ var FI_PDF = (function () {
     var rs = S.readings.filter(function (r) { return !r.sent && !r.bad; }), as = S.adds.filter(function (a) { return !a.sent; });
     var bad = S.readings.filter(function (r) { return r.bad; });
     var es = S.events.filter(function (e) { return !e.sent && !e.bad; }), badE = S.events.filter(function (e) { return e.bad; });
-    var evCard = function (e, head) { var t = tankOf(e.tid), l = t ? locationOf(t.lid) : null; return '<div class="card"><div class="nm">' + head + (l ? ' · ' + esc(l.name) + ' · ' + tankName(t) : '') + '</div><div class="ds">' + dTime(e.at) + ' · ' + (e.what || []).map(esc).join(', ') + (e.bad ? ' · ' + esc(e.bad) : '') + '</div></div>'; };
+    var evCard = function (e, head) { var t = tankOf(e.tid), l = t ? locationOf(t.lid) : null; return '<div class="card"><div class="nm">' + head + (l ? ' · ' + esc(l.name) + ' · ' + tankName(t) : '') + '</div><div class="ds">' + dTime(e.at) + ' · ' + whatList(e).map(esc).join(', ') + (e.bad ? ' · ' + esc(e.bad) : '') + '</div></div>'; };
     var body = '<div class="card"><div class="ds">' + (LIVE ? 'Everything here goes to the customer\'s file by itself as soon as the phone has service.' : 'In the real version, everything here goes to the tank log by itself as soon as the phone has service. In this test it stays on this phone.') + '</div>' +
       (LIVE ? '<button class="btn light small" data-act="sync">Send now</button>' : '') + '</div>' +
       bad.map(function (r) { var t = tankOf(r.tid), l = t ? locationOf(t.lid) : null; return '<div class="card"><div class="nm">Not accepted: ' + n1(FI.num(r.gallons)) + ' gal' + (l ? ' · ' + esc(l.name) + ' · ' + tankName(t) : '') + '</div><div class="ds">' + dTime(r.at) + ' · ' + esc(r.bad) + '</div></div>'; }).join('') +
