@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, TEST version (t79)
+  NoisiV - TankIQ, TEST version (t80)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -492,6 +492,292 @@ var FI_PDF = (function () {
   return { fillSheet: fillSheet, build: build, Page: Page, width: width };
 })();
 
+/* TankIQ inventory sheet (r66): builds a real Excel file on the phone, with no library and no service needed.
+   FI_XLSX.inventory(model, logoPngBytes) -> Uint8Array (.xlsx). Pure: no DOM, so the same code is checked in node.
+   Every formula is written WITH its answer, so the numbers show in previews that do not calculate (phone previews, Google Drive). */
+var FI_XLSX = (function () {
+  'use strict';
+  var DARK = '0B0F08', GREEN = '799B2C', LIME = 'A6CF45', INK = '1F2A14', SOFT = 'F3F6EC', LINE = 'C9CFC4', GREY = '5B6455';
+  function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function col(n) { var s = ''; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = (n - m - 1) / 26; } return s; }
+  function ref(r, c) { return col(c) + r; }
+  function serial(d) { return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()) / 86400000 + 25569; }
+  function day(d) { return Math.floor(serial(d)); }
+  function num(v) { return typeof v === 'number' && isFinite(v); }
+  function utf8(s) { return new TextEncoder().encode(s); }
+
+  /* ---------- zip (stored, no compression) ---------- */
+  var CRC = (function () { var t = [], n, c, k; for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(b) { var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  function zip(files) {
+    var parts = [], central = [], off = 0, total = 0;
+    function head(sig, f, extra) {
+      var n = f.nameBytes, b = new Uint8Array((extra ? 46 : 30) + n.length), v = new DataView(b.buffer), p = 0;
+      v.setUint32(p, sig, true); p += 4;
+      if (extra) { v.setUint16(p, 20, true); p += 2; }
+      v.setUint16(p, 20, true); p += 2; v.setUint16(p, 0x0800, true); p += 2; v.setUint16(p, 0, true); p += 2;
+      v.setUint16(p, 0, true); p += 2; v.setUint16(p, 0x21, true); p += 2;                          // time 00:00, date 1980-01-01
+      v.setUint32(p, f.crc, true); p += 4; v.setUint32(p, f.data.length, true); p += 4; v.setUint32(p, f.data.length, true); p += 4;
+      v.setUint16(p, n.length, true); p += 2; v.setUint16(p, 0, true); p += 2;
+      if (extra) { v.setUint16(p, 0, true); p += 2; v.setUint16(p, 0, true); p += 2; v.setUint16(p, 0, true); p += 2; v.setUint32(p, 0, true); p += 4; v.setUint32(p, f.off, true); p += 4; }
+      b.set(n, p); return b;
+    }
+    files.forEach(function (f) {
+      f.nameBytes = utf8(f.name); f.crc = crc32(f.data); f.off = off;
+      var h = head(0x04034b50, f, false); parts.push(h, f.data); off += h.length + f.data.length;
+    });
+    var cdStart = off;
+    files.forEach(function (f) { var h = head(0x02014b50, f, true); central.push(h); off += h.length; });
+    var end = new Uint8Array(22), ev = new DataView(end.buffer);
+    ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true); ev.setUint32(12, off - cdStart, true); ev.setUint32(16, cdStart, true);
+    var all = parts.concat(central, [end]); all.forEach(function (p) { total += p.length; });
+    var out = new Uint8Array(total), at = 0; all.forEach(function (p) { out.set(p, at); at += p.length; });
+    return out;
+  }
+
+  /* ---------- styles ---------- */
+  function Styles() {
+    this.fonts = ['{"sz":10}']; this.fills = ['none', 'gray125']; this.fmts = []; this.xfs = ['0|0|0|0|'];
+  }
+  Styles.prototype.id = function (s) {
+    s = s || {};
+    var fk = JSON.stringify({ sz: s.sz || 10, b: s.b ? 1 : 0, color: s.color || '' }), fi = this.fonts.indexOf(fk); if (fi < 0) fi = this.fonts.push(fk) - 1;
+    var li = 0; if (s.fill) { li = this.fills.indexOf(s.fill); if (li < 0) li = this.fills.push(s.fill) - 1; }
+    var ni = 0; if (s.fmt) { var k = this.fmts.indexOf(s.fmt); if (k < 0) k = this.fmts.push(s.fmt) - 1; ni = 164 + k; }
+    var al = (s.h || '') + ',' + (s.v || 'center') + ',' + (s.wrap ? 1 : 0) + ',' + (s.indent || 0);
+    var key = [fi, li, s.box ? 1 : 0, ni, al].join('|'), xi = this.xfs.indexOf(key); if (xi < 0) xi = this.xfs.push(key) - 1;
+    return xi;
+  };
+  Styles.prototype.xml = function () {
+    var x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
+    if (this.fmts.length) x += '<numFmts count="' + this.fmts.length + '">' + this.fmts.map(function (f, i) { return '<numFmt numFmtId="' + (164 + i) + '" formatCode="' + esc(f) + '"/>'; }).join('') + '</numFmts>';
+    x += '<fonts count="' + this.fonts.length + '">' + this.fonts.map(function (k) { var f = JSON.parse(k); return '<font>' + (f.b ? '<b/>' : '') + '<sz val="' + f.sz + '"/>' + (f.color ? '<color rgb="FF' + f.color + '"/>' : '') + '<name val="Arial"/><family val="2"/></font>'; }).join('') + '</fonts>';
+    x += '<fills count="' + this.fills.length + '">' + this.fills.map(function (f) { return f === 'none' || f === 'gray125' ? '<fill><patternFill patternType="' + f + '"/></fill>' : '<fill><patternFill patternType="solid"><fgColor rgb="FF' + f + '"/><bgColor indexed="64"/></patternFill></fill>'; }).join('') + '</fills>';
+    var side = function (n) { return '<' + n + ' style="thin"><color rgb="FF' + LINE + '"/></' + n + '>'; };
+    x += '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>' + side('left') + side('right') + side('top') + side('bottom') + '<diagonal/></border></borders>';
+    x += '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>';
+    x += '<cellXfs count="' + this.xfs.length + '">' + this.xfs.map(function (k) {
+      var p = k.split('|'), a = (p[4] || '').split(','), al = '';
+      if (p[4]) al = '<alignment' + (a[0] ? ' horizontal="' + a[0] + '"' : '') + ' vertical="' + (a[1] || 'center') + '"' + (a[2] === '1' ? ' wrapText="1"' : '') + (Number(a[3]) > 0 ? ' indent="' + a[3] + '"' : '') + '/>';
+      return '<xf numFmtId="' + p[3] + '" fontId="' + p[0] + '" fillId="' + p[1] + '" borderId="' + p[2] + '" xfId="0"' + (p[3] !== '0' ? ' applyNumberFormat="1"' : '') + ' applyFont="1"' + (p[1] !== '0' ? ' applyFill="1"' : '') + (p[2] !== '0' ? ' applyBorder="1"' : '') + (al ? ' applyAlignment="1">' + al + '</xf>' : '/>');
+    }).join('') + '</cellXfs>';
+    return x + '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  };
+
+  /* ---------- one sheet ---------- */
+  function Sheet(name, st) { this.name = name; this.st = st; this.rows = {}; this.heights = {}; this.widths = []; this.merges = []; this.maxR = 1; this.maxC = 1; }
+  /** v: text, number or Date. o: style ({sz,b,color,fill,box,h,v,wrap,indent,fmt}) plus f = formula (v is then its answer). */
+  Sheet.prototype.set = function (r, c, v, o) {
+    o = o || {}; (this.rows[r] = this.rows[r] || {})[c] = { v: v, f: o.f || '', s: this.st.id(o) };
+    if (r > this.maxR) this.maxR = r; if (c > this.maxC) this.maxC = c; return this;
+  };
+  Sheet.prototype.xml = function (idx, hasImg) {
+    var me = this, x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">';
+    x += '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:' + ref(this.maxR, this.maxC) + '"/>';
+    x += '<sheetViews><sheetView showGridLines="0"' + (idx === 0 ? ' tabSelected="1"' : '') + ' workbookViewId="0">';
+    if (this.freeze) {
+      var fr = this.freeze.r - 1, fc = (this.freeze.c || 1) - 1;
+      x += '<pane' + (fc ? ' xSplit="' + fc + '"' : '') + (fr ? ' ySplit="' + fr + '"' : '') + ' topLeftCell="' + ref(this.freeze.r, this.freeze.c || 1) + '" activePane="' + (fc && fr ? 'bottomRight' : fr ? 'bottomLeft' : 'topRight') + '" state="frozen"/>';
+    }
+    x += '</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>';
+    if (this.widths.length) x += '<cols>' + this.widths.map(function (w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols>';
+    x += '<sheetData>';
+    Object.keys(this.rows).map(Number).sort(function (a, b) { return a - b; }).forEach(function (r) {
+      var cells = me.rows[r], ht = me.heights[r];
+      x += '<row r="' + r + '"' + (ht ? ' ht="' + ht + '" customHeight="1"' : '') + '>';
+      Object.keys(cells).map(Number).sort(function (a, b) { return a - b; }).forEach(function (c) {
+        var k = cells[c], v = k.v, a = ' r="' + ref(r, c) + '" s="' + k.s + '"';
+        if (v instanceof Date) v = isNaN(v) ? '' : serial(v);
+        if (k.f) x += num(v) ? '<c' + a + '><f>' + esc(k.f) + '</f><v>' + v + '</v></c>' : '<c' + a + ' t="str"><f>' + esc(k.f) + '</f><v>' + esc(v) + '</v></c>';
+        else if (num(v)) x += '<c' + a + '><v>' + v + '</v></c>';
+        else if (v === null || v === undefined || v === '') x += '<c' + a + '/>';
+        else x += '<c' + a + ' t="inlineStr"><is><t xml:space="preserve">' + esc(v) + '</t></is></c>';
+      });
+      x += '</row>';
+    });
+    x += '</sheetData>';
+    if (this.filter) x += '<autoFilter ref="' + this.filter + '"/>';
+    if (this.merges.length) x += '<mergeCells count="' + this.merges.length + '">' + this.merges.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>';
+    x += '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.6" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>';
+    x += '<headerFooter><oddFooter>&amp;L&amp;8TankIQ inventory sheet - VantaChem&amp;R&amp;8Page &amp;P of &amp;N</oddFooter></headerFooter>';
+    if (hasImg) x += '<drawing r:id="rId1"/>';
+    return x + '</worksheet>';
+  };
+
+  function workbook(sheets, st, logo) {
+    var files = [], X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', PK = 'http://schemas.openxmlformats.org/package/2006/relationships';
+    var add = function (name, text) { files.push({ name: name, data: typeof text === 'string' ? utf8(text) : text }); };
+    var ct = X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' + (logo ? '<Default Extension="png" ContentType="image/png"/>' : '') +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+      sheets.map(function (s, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' + (logo ? '<Override PartName="/xl/drawings/drawing' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>' : ''); }).join('') + '</Types>';
+    add('[Content_Types].xml', ct);
+    add('_rels/.rels', X + '<Relationships xmlns="' + PK + '"><Relationship Id="rId1" Type="' + REL + '/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+    var names = sheets.map(function (s, i) { return s.titleRow ? '<definedName name="_xlnm.Print_Titles" localSheetId="' + i + '">\'' + s.name.replace(/'/g, "''") + '\'!$' + s.titleRow + ':$' + s.titleRow + '</definedName>' : ''; }).join('');
+    add('xl/workbook.xml', X + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="' + REL + '"><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="24000" windowHeight="12000"/></bookViews><sheets>' +
+      sheets.map(function (s, i) { return '<sheet name="' + esc(s.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets>' + (names ? '<definedNames>' + names + '</definedNames>' : '') + '<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>');
+    add('xl/_rels/workbook.xml.rels', X + '<Relationships xmlns="' + PK + '">' + sheets.map(function (s, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="' + REL + '/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') +
+      '<Relationship Id="rId' + (sheets.length + 1) + '" Type="' + REL + '/styles" Target="styles.xml"/></Relationships>');
+    sheets.forEach(function (s, i) {
+      add('xl/worksheets/sheet' + (i + 1) + '.xml', s.xml(i, !!logo));
+      if (!logo) return;
+      add('xl/worksheets/_rels/sheet' + (i + 1) + '.xml.rels', X + '<Relationships xmlns="' + PK + '"><Relationship Id="rId1" Type="' + REL + '/drawing" Target="../drawings/drawing' + (i + 1) + '.xml"/></Relationships>');
+      var cx = logo.w * 9525, cy = logo.h * 9525;
+      add('xl/drawings/drawing' + (i + 1) + '.xml', X + '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>57150</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>38100</xdr:rowOff></xdr:from><xdr:ext cx="' + cx + '" cy="' + cy + '"/>' +
+        '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="VantaChem"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="' + REL + '" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>' +
+        '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>');
+      add('xl/drawings/_rels/drawing' + (i + 1) + '.xml.rels', X + '<Relationships xmlns="' + PK + '"><Relationship Id="rId1" Type="' + REL + '/image" Target="../media/image1.png"/></Relationships>');
+    });
+    if (logo) add('xl/media/image1.png', logo.bytes);
+    add('xl/styles.xml', st.xml());
+    return zip(files);
+  }
+
+  /* ---------- the report ---------- */
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function dText(d) { return MON[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear(); }
+  function pkey(p) { return String(p || '').toLowerCase().replace(/[^a-z0-9]+/g, '').replace(/^vc/, ''); }
+  function round(n, d) { var m = Math.pow(10, d || 0); return Math.round(n * m) / m; }
+
+  function band(sh, ncol, title, sub) {
+    for (var r = 1; r <= 4; r++) { sh.heights[r] = 20; for (var c = 1; c <= ncol; c++) sh.set(r, c, '', { fill: DARK }); }
+    sh.set(1, 3, title, { fill: DARK, sz: 20, b: 1, color: 'FFFFFF', h: 'right', v: 'bottom', indent: 1 }); sh.merges.push('C1:' + ref(2, ncol));
+    sh.set(3, 3, sub, { fill: DARK, sz: 10, color: LIME, h: 'right', v: 'top', indent: 1 }); sh.merges.push('C3:' + ref(4, ncol));
+    for (var c2 = 1; c2 <= ncol; c2++) sh.set(5, c2, '', { fill: GREEN }); sh.heights[5] = 4;
+  }
+  function info(sh, r, label, value, o) { sh.set(r, 1, label, { sz: 9, b: 1, color: GREY }); o = o || {}; o.sz = 10; o.b = 1; o.color = INK; o.h = 'left'; sh.set(r, 2, value, o); }
+  function header(sh, r, heads, widths) { sh.heights[r] = 34; sh.widths = widths; heads.forEach(function (h, i) { sh.set(r, i + 1, h, { sz: 9, b: 1, color: 'FFFFFF', fill: INK, box: 1, h: 'center', wrap: 1 }); }); sh.titleRow = r; }
+  function totalRow(sh, r, ncol, label, labelCol) { for (var c = 1; c <= ncol; c++) sh.set(r, c, '', { fill: GREEN, box: 1 }); sh.set(r, labelCol, label, { fill: GREEN, box: 1, sz: 10, b: 1, color: 'FFFFFF' }); sh.heights[r] = 22; }
+  var TOT = function (fmt) { return { fill: GREEN, box: 1, sz: 10, b: 1, color: 'FFFFFF', h: 'center', fmt: fmt }; };
+  var STATUS = { 'OK': ['DFF0C2', '2E5E0E'], 'Low': ['F8D7DA', '9C1C28'], 'Not read': ['FFE8B3', '7A4B00'], 'Tank off': ['E2E3E5', '41464B'], 'No reading yet': ['DCE9F9', '1F4E79'] };
+
+  /** One tank's numbers, the same way the sheet's formulas work them out. */
+  function tankMath(t, m) {
+    var o = { status: 'OK' }, has = num(t.gal), today = day(m.runAt);
+    o.since = t.at ? today - day(t.at) + 0 : null;
+    if (t.at) o.since = Math.floor(serial(m.runAt) - serial(t.at));
+    o.est = has && t.since > 0 ? t.gal + t.since : null;
+    o.now = o.est !== null ? o.est : has ? t.gal : null;
+    o.pct = o.now !== null && t.size > 0 ? o.now / t.size : null;
+    o.days = o.now !== null && t.set > 0 && !t.off ? Math.max(0, Math.round(o.now / (t.set / 4) - o.since)) : null;
+    o.empty = o.days !== null ? today + o.days : null;
+    if (t.off) o.status = 'Tank off'; else if (!t.at || !has) o.status = 'No reading yet'; else if (m.lowGal > 0 && o.now <= m.lowGal) o.status = 'Low'; else if (m.staleDays > 0 && o.since > m.staleDays) o.status = 'Not read';
+    return o;
+  }
+
+  function inventory(m, logoBytes) {
+    var st = new Styles(), sheets = [], want = m.want || {}, tanks = m.tanks || [], dels = want.spend ? (m.deliveries || []) : [];
+    var calc = tanks.map(function (t) { return tankMath(t, m); });
+    var period = 'Last ' + m.days + ' day' + (m.days === 1 ? '' : 's') + ': ' + dText(new Date(m.runAt.getTime() - m.days * 86400000)) + ' to ' + dText(m.runAt);
+    var sample = m.sample ? 'SAMPLE: the tanks, readings, deliveries and prices in this file are made up.' : '';
+
+    if (want.inv) {
+      var sh = new Sheet('Inventory', st), N = 18, H = 10, r0 = H + 1, r1 = r0 + Math.max(tanks.length, 1) - 1, tr = r1 + 1;
+      band(sh, N, 'Tank Inventory', 'TankIQ  |  chemical field inventory');
+      info(sh, 6, 'Customer', m.customer); info(sh, 7, 'Run on', m.runAt, { fmt: 'mmm d, yyyy h:mm AM/PM' }); info(sh, 8, 'Run by', m.by);
+      sh.set(6, 5, 'Not read after (days)', { sz: 9, b: 1, color: GREY }); sh.merges.push('E6:G6'); sh.set(6, 8, m.staleDays > 0 ? m.staleDays : 'off', { sz: 10, b: 1, color: INK, h: 'left' });
+      sh.set(7, 5, 'Low at or below (gal)', { sz: 9, b: 1, color: GREY }); sh.merges.push('E7:G7'); sh.set(7, 8, m.lowGal > 0 ? m.lowGal : 'off', { sz: 10, b: 1, color: INK, h: 'left' });
+      var cnt = function (s) { return calc.filter(function (c) { return c.status === s; }).length; };
+      sh.set(6, 10, tanks.length + ' active tank' + (tanks.length === 1 ? '' : 's') + '   |   ' + tanks.filter(function (t) { return t.at; }).length + ' read   |   ' + cnt('Low') + ' low   |   ' + cnt('Not read') + ' not read' + (m.staleDays > 0 ? ' in ' + m.staleDays + ' days' : '') + '   |   ' + cnt('Tank off') + ' off   |   ' + cnt('No reading yet') + ' never read', { sz: 10, color: INK, h: 'right', wrap: 1 });
+      sh.merges.push('J6:R8');
+      header(sh, H, ['Route', 'Location', 'Tank #', 'Product', 'Tank size (gal)', 'Last reading', 'Read by', 'Days since reading', 'Gallons at last reading', '% full', 'Delivered since reading (gal)', 'Est. in tank now (gal)', 'Set rate (qt/day)', 'Actual rate (qt/day)', 'Days until empty', 'Est. empty date', 'Status', 'Notes'],
+        [9, 26, 7, 13, 10, 21, 16, 9, 11, 9, 12, 11, 9, 9, 9, 13, 14, 48]);
+      tanks.forEach(function (t, i) {
+        var r = r0 + i, c = calc[i], z = i % 2 ? SOFT : '', C = function (o) { o = o || {}; o.sz = 9; o.box = 1; if (!o.h) o.h = 'center'; if (z && !o.fill) o.fill = z; return o; };
+        sh.heights[r] = 24;
+        sh.set(r, 1, t.route || '', C()); sh.set(r, 2, t.loc, C({ h: 'left' })); sh.set(r, 3, t.no, C()); sh.set(r, 4, t.product || '', C());
+        sh.set(r, 5, num(t.size) ? t.size : '', C({ fmt: '#,##0' }));
+        sh.set(r, 6, t.at || '', C({ fmt: 'mmm d, yyyy h:mm AM/PM' })); sh.set(r, 7, t.by || '', C({ h: 'left' }));
+        sh.set(r, 8, c.since === null ? '' : c.since, C({ fmt: '0', f: 'IF(F' + r + '="","",INT($B$7-F' + r + '))', b: m.staleDays > 0 && c.since > m.staleDays ? 1 : 0, color: m.staleDays > 0 && c.since > m.staleDays ? 'B45309' : '' }));
+        sh.set(r, 9, num(t.gal) ? t.gal : '', C({ fmt: '#,##0', b: 1 }));
+        sh.set(r, 10, c.pct === null ? '' : c.pct, C({ fmt: '0%', f: 'IF(OR(I' + r + '="",E' + r + '="",E' + r + '=0),"",IF(L' + r + '<>"",L' + r + ',I' + r + ')/E' + r + ')' }));
+        sh.set(r, 11, t.since > 0 ? t.since : 0, C({ fmt: '#,##0;-#,##0;"-"' }));
+        sh.set(r, 12, c.est === null ? '' : c.est, C({ fmt: '#,##0', b: 1, f: 'IF(AND(K' + r + '>0,I' + r + '<>""),I' + r + '+K' + r + ',"")' }));
+        sh.set(r, 13, num(t.set) ? t.set : '', C({ fmt: '0.##' })); sh.set(r, 14, num(t.actual) ? t.actual : '', C({ fmt: '0.#' }));
+        sh.set(r, 15, c.days === null ? '' : c.days, t.off ? C({ fmt: '0' }) : C({ fmt: '0', f: 'IF(OR(I' + r + '="",M' + r + '="",M' + r + '<=0),"",MAX(0,ROUND(IF(L' + r + '<>"",L' + r + ',I' + r + ')/(M' + r + '/4)-H' + r + ',0)))' }));
+        sh.set(r, 16, c.empty === null ? '' : c.empty, C({ fmt: 'mmm d, yyyy', f: 'IF(O' + r + '="","",INT($B$7)+O' + r + ')' }));
+        var sc = STATUS[c.status]; sh.set(r, 17, c.status, { sz: 9, b: 1, box: 1, h: 'center', fill: sc[0], color: sc[1] });
+        sh.set(r, 18, [t.off ? 'Off' + (t.offWhy ? ': ' + t.offWhy : '') : '', t.note || ''].filter(Boolean).join('. '), C({ h: 'left', wrap: 1 }));
+      });
+      totalRow(sh, tr, N, 'Total, active tanks', 2);
+      var S = function (c, v, fmt) { sh.set(tr, c, v, (function (o) { o.f = 'SUM(' + ref(r0, c) + ':' + ref(r1, c) + ')'; return o; })(TOT(fmt))); };
+      var sum = function (fn) { return tanks.reduce(function (a, t, i) { var v = fn(t, calc[i]); return a + (num(v) ? v : 0); }, 0); };
+      sh.set(tr, 3, tanks.length, TOT('#,##0'));
+      S(5, sum(function (t) { return t.size; }), '#,##0'); S(9, sum(function (t) { return t.gal; }), '#,##0'); S(11, sum(function (t) { return t.since; }), '#,##0'); S(13, sum(function (t) { return t.set; }), '#,##0.##');
+      var notes = ['How to read this sheet',
+        'Gallons at last reading is what the crew read off the tank. Est. in tank now is filled in only when a delivery went on the tank after that reading: reading + delivered.',
+        'Days until empty uses the set rate and counts from the day this sheet was run. Actual rate is the measured use between the last two readings.',
+        'Notes are the comments typed in with the last reading, plus the reason when a tank is off.',
+        'Inactive tanks are left off. Tanks that are switched off stay on, marked "Tank off".'].concat(sample ? [sample] : []);
+      notes.forEach(function (t, i) { sh.set(tr + 2 + i, 1, t, { sz: 9, b: i === 0 ? 1 : 0, color: i === 0 ? INK : t === sample ? '9C1C28' : GREY }); });
+      if (tanks.length) sh.filter = 'A' + H + ':' + ref(r1, N);
+      sh.freeze = { r: r0, c: 3 }; sheets.push(sh);
+    }
+
+    /* totals: one row per location or per product */
+    function summary(name, title, keyOf, labelOf, dKeyOf, dLabelOf) {
+      var rows = {}, order = [];
+      var row = function (k, label) { if (!rows[k]) { rows[k] = { label: label, n: 0, cap: 0, gal: 0, since: 0, dgal: 0, spend: 0, priced: true }; order.push(k); } return rows[k]; };
+      if (want.inv) tanks.forEach(function (t, i) { var x = row(keyOf(t), labelOf(t)); x.n++; x.cap += num(t.size) ? t.size : 0; x.gal += num(t.gal) ? t.gal : 0; x.since += num(t.gal) && t.since > 0 ? t.since : 0; });
+      dels.forEach(function (d) { var x = row(dKeyOf(d), dLabelOf(d)); x.dgal += num(d.gallons) ? d.gallons : 0; if (num(d.price)) x.spend += round(d.gallons * d.price, 2); else x.priced = false; });
+      order.sort(function (a, b) { return rows[a].label.toLowerCase() < rows[b].label.toLowerCase() ? -1 : 1; });
+      var heads = [title], widths = [title === 'Location' ? 34 : 18], fm = ['@'];
+      if (want.inv) { heads = heads.concat(['Active tanks', 'Total capacity (gal)', 'Gallons at last reading', 'Delivered since reading (gal)', 'Est. on hand now (gal)', '% of capacity']); widths = widths.concat([9, 12, 13, 14, 13, 10]); }
+      if (want.spend) { heads = heads.concat(['Delivered in period (gal)', 'Spend in period ($)']); widths = widths.concat([13, 15]); }
+      var sh = new Sheet(name, st), N = heads.length, H = want.spend ? 9 : 8, p0 = H + 1, p1 = p0 + Math.max(order.length, 1) - 1, pt = p1 + 1;
+      band(sh, Math.max(N, 4), 'Totals by ' + title, [want.inv ? 'On hand' : '', want.spend ? 'delivered and spend' : ''].filter(Boolean).join(', ').replace(/^d/, 'D'));
+      info(sh, 6, 'Customer', m.customer); if (want.spend) info(sh, 7, 'Period', period);
+      header(sh, H, heads, widths);
+      order.forEach(function (k, i) {
+        var x = rows[k], r = p0 + i, z = i % 2 ? SOFT : '', C = function (o) { o = o || {}; o.sz = 10; o.box = 1; if (!o.h) o.h = 'center'; if (z) o.fill = z; return o; }, c = 1;
+        sh.heights[r] = 22; sh.set(r, c++, x.label, C({ h: 'left', b: 1 }));
+        if (want.inv) {
+          sh.set(r, c++, x.n, C({ fmt: '#,##0;-#,##0;"-"' })); sh.set(r, c++, x.cap, C({ fmt: '#,##0;-#,##0;"-"' })); sh.set(r, c++, x.gal, C({ fmt: '#,##0;-#,##0;"-"' })); sh.set(r, c++, x.since, C({ fmt: '#,##0;-#,##0;"-"' }));
+          sh.set(r, c++, x.gal + x.since, C({ fmt: '#,##0;-#,##0;"-"', b: 1, f: 'D' + r + '+E' + r })); sh.set(r, c++, x.cap > 0 ? (x.gal + x.since) / x.cap : '', C({ fmt: '0%', f: 'IF(C' + r + '=0,"",F' + r + '/C' + r + ')' }));
+        }
+        if (want.spend) { sh.set(r, c++, x.dgal, C({ fmt: '#,##0;-#,##0;"-"' })); sh.set(r, c++, x.spend, C({ fmt: '$#,##0.00;-$#,##0.00;"-"', b: 1 })); }
+      });
+      totalRow(sh, pt, N, 'Total', 1);
+      for (var c = 2; c <= N; c++) {
+        var isPct = want.inv && c === 7, isMoney = want.spend && c === N;
+        var v = order.reduce(function (a, k) { var x = rows[k], list = [x.label].concat(want.inv ? [x.n, x.cap, x.gal, x.since, x.gal + x.since, 0] : [], want.spend ? [x.dgal, x.spend] : []); return a + (num(list[c - 1]) ? list[c - 1] : 0); }, 0);
+        if (isPct) { var cap = order.reduce(function (a, k) { return a + rows[k].cap; }, 0), on = order.reduce(function (a, k) { return a + rows[k].gal + rows[k].since; }, 0); sh.set(pt, c, cap > 0 ? on / cap : '', (function (o) { o.f = 'IF(C' + pt + '=0,"",F' + pt + '/C' + pt + ')'; return o; })(TOT('0%'))); }
+        else sh.set(pt, c, isMoney ? round(v, 2) : v, (function (o) { o.f = 'SUM(' + ref(p0, c) + ':' + ref(p1, c) + ')'; return o; })(TOT(isMoney ? '$#,##0.00' : '#,##0')));
+      }
+      var ft = [want.inv ? 'Est. on hand now = gallons at last reading + deliveries that went on the tank after it.' : '', want.spend ? 'Spend = tank deliveries in the period at the price billed on the field ticket.' : '',
+        want.spend && order.some(function (k) { return !rows[k].priced; }) ? 'Some deliveries have no price on file yet; their spend is not in these totals.' : '', sample].filter(Boolean);
+      ft.forEach(function (t, i) { sh.set(pt + 2 + i, 1, t, { sz: 9, color: t === sample ? '9C1C28' : GREY }); });
+      sh.freeze = { r: p0, c: 2 }; sheets.push(sh);
+    }
+    if (want.byLoc) summary('By Location', 'Location', function (t) { return 'L' + String(t.loc).toLowerCase(); }, function (t) { return t.loc; }, function (d) { return 'L' + String(d.loc).toLowerCase(); }, function (d) { return d.loc; });
+    if (want.byProd) summary('By Product', 'Product', function (t) { return pkey(t.product); }, function (t) { return t.product || '(no product)'; }, function (d) { return pkey(d.product); }, function (d) { return d.product || '(no product)'; });
+
+    if (want.spend) {
+      var sd = new Sheet('Deliveries', st), ND = 8, HD = 9, d0 = HD + 1, d1 = d0 + Math.max(dels.length, 1) - 1, dt = d1 + 1;
+      band(sd, ND, 'Deliveries and Spend', 'Tank deliveries from field tickets');
+      info(sd, 6, 'Customer', m.customer); info(sd, 7, 'Period', period);
+      header(sd, HD, ['Delivery date', 'Ticket #', 'Location', 'Tank #', 'Product', 'Gallons', 'Price ($/gal)', 'Spend ($)'], [14, 15, 34, 8, 16, 11, 12, 15]);
+      dels.forEach(function (d, i) {
+        var r = d0 + i, z = i % 2 ? SOFT : '', C = function (o) { o = o || {}; o.sz = 9; o.box = 1; if (!o.h) o.h = 'center'; if (z) o.fill = z; return o; };
+        sd.heights[r] = 20;
+        sd.set(r, 1, d.date || '', C({ fmt: 'mmm d, yyyy' })); sd.set(r, 2, d.ticket || '', C()); sd.set(r, 3, d.loc || '', C({ h: 'left' })); sd.set(r, 4, num(d.no) ? d.no : '', C()); sd.set(r, 5, d.product || '', C());
+        sd.set(r, 6, num(d.gallons) ? d.gallons : '', C({ fmt: '#,##0.##' })); sd.set(r, 7, num(d.price) ? d.price : '', C({ fmt: '$#,##0.00' }));
+        sd.set(r, 8, num(d.price) && num(d.gallons) ? round(d.gallons * d.price, 2) : '', C({ fmt: '$#,##0.00', b: 1, f: 'IF(OR(F' + r + '="",G' + r + '=""),"",ROUND(F' + r + '*G' + r + ',2))' }));
+      });
+      if (!dels.length) sd.set(d0, 1, 'No tank deliveries in this period.', { sz: 9, color: GREY });
+      totalRow(sd, dt, ND, 'Total', 3);
+      sd.set(dt, 6, dels.reduce(function (a, d) { return a + (num(d.gallons) ? d.gallons : 0); }, 0), (function (o) { o.f = 'SUM(F' + d0 + ':F' + d1 + ')'; return o; })(TOT('#,##0.##')));
+      sd.set(dt, 8, round(dels.reduce(function (a, d) { return a + (num(d.price) && num(d.gallons) ? round(d.gallons * d.price, 2) : 0); }, 0), 2), (function (o) { o.f = 'SUM(H' + d0 + ':H' + d1 + ')'; return o; })(TOT('$#,##0.00')));
+      ['Price is the price billed on the field ticket line. Location is the tank the delivery was put on, or where the ticket billed it when it is still waiting for a tank.'].concat(sample ? [sample] : []).forEach(function (t, i) { sd.set(dt + 2 + i, 1, t, { sz: 9, color: t === sample ? '9C1C28' : GREY }); });
+      if (dels.length) sd.filter = 'A' + HD + ':' + ref(d1, ND);
+      sd.freeze = { r: d0, c: 1 }; sheets.push(sd);
+    }
+    if (!sheets.length) return null;
+    return workbook(sheets, st, logoBytes ? { bytes: logoBytes, w: 152, h: 66 } : null);
+  }
+  return { inventory: inventory, _zip: zip, _crc32: crc32 };
+})();
+if (typeof module !== 'undefined') module.exports = FI_XLSX;
+
 /* TankIQ - TEST version. Everything is kept on this phone (localStorage); nothing is sent anywhere. */
 (function () {
   'use strict';
@@ -865,7 +1151,7 @@ var FI_PDF = (function () {
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · ') + '<a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t79 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t79') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · ') + '<a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t80 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t80') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -933,6 +1219,7 @@ var FI_PDF = (function () {
     if (loose.length) body += (routes.length ? '<div class="lbl sec">Not on a route</div>' : '') + loose.map(function (l) { return locCard(l); }).join('');
     if (!routes.length && !loose.length) body += '<div class="empty">No locations yet.</div>';
     body += '</div><a class="btn light" href="#/fill/' + cid + '">Fill planner</a>';
+    if (canManage(c)) body += '<a class="btn light mbtn" href="#/inv/' + cid + '">Inventory sheet (Excel)</a>';      // r66: the account manager only (Mark, 12/15)
     if (maintOn()) { var mo = maintOfCustomer(cid).filter(function (m) { return m.open; }).length; body += '<a class="btn light mbtn" href="#/maint/' + cid + '">Maintenance requests' + (mo ? ' <span class="chip amber">' + mo + ' open</span>' : '') + '</a>'; }
     body += mayAdd(cid) ? '<a class="btn light" href="#/add/' + cid + '">+ Add a location</a>' : '';
     return shell(c.name, fromNoisiv() ? (RO() ? CUSTOMERIQ_HOME : NOISIV_HOME) : '/', body, routes.length ? 'Pick a route or a location' : 'Pick a location', canManage(c) ? '<a class="back tool" href="#/manage/' + cid + '">Edit tank information</a>' : '');
@@ -1724,6 +2011,69 @@ var FI_PDF = (function () {
     }); });
     return rows.sort(function (a, b) { return (isFinite(a.days) ? a.days : 1e9) - (isFinite(b.days) ? b.days : 1e9); });
   }
+  /* ---------- r66: the account manager's inventory sheet, an Excel file built on this device ---------- */
+  function invScreen(cid) {
+    var c = customer(cid); if (!c || !canManage(c)) return home();
+    var body = '<div class="card"><div class="lbl">What goes on the sheet</div>' +
+      '<label class="check"><input type="checkbox" id="iv_inv" checked> Inventory: every active tank and its last reading</label>' +
+      '<label class="check"><input type="checkbox" id="iv_spend"> Spend: tank deliveries and what they cost</label>' +
+      '<div class="lbl sp">Totals broken down by</div>' +
+      '<label class="check"><input type="radio" name="iv_by" value="prod" checked> Product</label>' +
+      '<label class="check"><input type="radio" name="iv_by" value="loc"> Location</label>' +
+      '<label class="check"><input type="radio" name="iv_by" value="both"> Both</label>' +
+      '<div class="lbl sp">Deliveries and spend: how many days back</div><label class="ds" for="iv_days">Number of days (30 = the last 30 days)</label><input id="iv_days" type="text" inputmode="numeric" value="30">' +
+      '<div class="ds">' + (LIVE ? 'Inventory works with no service. Spend needs service, because the prices come from the field tickets.' : 'In this test the deliveries and prices on the sheet are made up.') + '</div></div>' +
+      '<div class="err" id="iv_err"></div><button class="btn" type="button" data-act="invxlsx" data-cid="' + esc(cid) + '">Download the inventory sheet (Excel)</button>' +
+      '<div class="ds line">The file downloads to this device and opens in Excel, Google Sheets or Numbers. Only the account manager sees this button.</div>';
+    return shell('Inventory sheet', '/c/' + cid, body, c.name);
+  }
+  /** Every active tank of a customer with its last reading, for the sheet. */
+  function invTanks(cid) {
+    var out = [];
+    locationsOf(cid).forEach(function (l) { tanksOf(l.id).forEach(function (t) {
+      var st = status(t.id), last = st.last, g = last ? FI.num(last.gallons) : NaN;
+      var since = last ? (st.since > 0 ? st.since : 0) : deliveriesOf(t.id).reduce(function (a, d) { return a + (FI.num(d.gallons) || 0); }, 0);
+      out.push({ route: routeOf(l), loc: l.name, no: t.no, product: t.product || '', size: t.size > 0 ? t.size : null, at: last ? new Date(last.at) : null, by: last ? last.by || '' : '', gal: isFinite(g) ? g : null, since: since,
+        set: t.batch ? null : FI.round(st.setQpd, 2), actual: st.b && isFinite(st.b.actualQpd) ? FI.round(st.b.actualQpd, 1) : null, off: !!st.off, offWhy: t.offWhy || '', note: last ? FI.clean(last.note) : '' });
+    }); });
+    return out.sort(function (a, b) { return String(a.route).localeCompare(String(b.route), 'en', { numeric: true }) || a.loc.localeCompare(b.loc, 'en', { numeric: true }) || a.no - b.no; });
+  }
+  /** The tank deliveries of the last `days` days with their price. The real page asks the tracker (account manager only); the test page makes them up. */
+  function invDeliveries(cid, days) {
+    if (!LIVE) {
+      var cut = new Date(Date.now() - days * 86400000).toISOString(), price = function (p) { var k = prodKey(p), n = 0; for (var i = 0; i < k.length; i++) n += k.charCodeAt(i); return 9 + (n % 1200) / 100; };
+      return Promise.resolve((S.deliveries || []).filter(function (d) { var t = tankOf(d.tid), l = t && locationOf(t.lid); return l && l.cid === cid && d.at >= cut; }).map(function (d) {
+        var t = tankOf(d.tid), l = locationOf(t.lid); return { date: new Date(d.at), ticket: d.ticket, loc: l.name, no: t.no, product: d.product || t.product, gallons: FI.num(d.gallons), price: price(d.product || t.product) };
+      }).sort(function (a, b) { return a.date - b.date; }));
+    }
+    if (!navigator.onLine || !pass()) return Promise.reject(new Error('Spend needs service. Try again when you have it, or untick Spend.'));
+    return fetch(LIVE.api + '?fi=save', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t: pass(), act: 'report', cid: cid, days: days }) }).then(jsonOf).then(function (a) {
+      if (!a || !a.ok || !a.deliveries) throw new Error(a && a.why === 'pass' ? 'Your sign-in has run out. Open this page from NoisiV again.' : (a && a.msg) || 'The tracker could not send the deliveries right now. Try again in a minute, or untick Spend.');
+      return a.deliveries.map(function (d) { var p = String(d.date || '').split('-'); return { date: p.length === 3 ? new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])) : null, ticket: d.ticket, loc: d.to || d.loc, no: d.no === null || d.no === undefined ? null : FI.num(d.no), product: d.product, gallons: FI.num(d.gallons), price: d.price === null || d.price === undefined || d.price === '' ? null : FI.num(d.price) }; });
+    });
+  }
+  function invSheet(cid, btn) {
+    var c = customer(cid), err = document.getElementById('iv_err'); if (!c || !canManage(c)) return;
+    var by = (document.querySelector('input[name="iv_by"]:checked') || {}).value || 'prod', days = Math.round(FI.num(document.getElementById('iv_days').value));
+    var want = { inv: document.getElementById('iv_inv').checked, spend: document.getElementById('iv_spend').checked, byLoc: by === 'loc' || by === 'both', byProd: by === 'prod' || by === 'both' };
+    var say = function (t) { if (err) err.textContent = t; if (btn) { btn.disabled = false; btn.textContent = 'Download the inventory sheet (Excel)'; } };
+    if (!want.inv && !want.spend) return say('Tick Inventory, Spend, or both.');
+    if (want.spend && !(days >= 1 && days <= 730)) return say('Type the number of days, from 1 to 730.');
+    if (!(days >= 1)) days = 30;
+    if (err) err.textContent = ''; if (btn) { btn.disabled = true; btn.textContent = 'Building the sheet…'; }
+    var logo = fetch('vantachem-logo.png').then(function (r) { return r.ok ? r.arrayBuffer() : null; }).then(function (b) { return b ? new Uint8Array(b) : null; }).catch(function () { return null; });
+    Promise.all([want.spend ? invDeliveries(cid, days) : Promise.resolve([]), logo]).then(function (got) {
+      var now = new Date(), sd = FI.num(c.staleDays);
+      var file = FI_XLSX.inventory({ customer: c.name, runAt: now, by: S.user.name || S.user.email || '', staleDays: sd >= 0 ? sd : 14, lowGal: FI.num(c.lowGal) > 0 ? FI.num(c.lowGal) : 0, days: days, want: want, sample: !LIVE,
+        tanks: want.inv ? invTanks(cid) : [], deliveries: got[0] }, got[1]);
+      if (!file) return say('There is nothing to put on the sheet.');
+      var day = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
+      var blob = new Blob([file], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'Inventory sheet - ' + c.name.replace(/[^A-Za-z0-9 &.-]+/g, ' ').trim() + ' - ' + day + '.xlsx'; document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+      say(''); toast('Inventory sheet downloaded.');
+    }).catch(function (e) { say(String((e && e.message) || 'The sheet could not be built.')); });
+  }
   function fillScreen(cid) {
     var c = customer(cid); if (!c) return home();
     var body = '<button class="btn" type="button" data-act="fillpdf" data-cid="' + esc(cid) + '">Download the fill sheet (PDF)</button>' +
@@ -1800,7 +2150,7 @@ var FI_PDF = (function () {
     if (r.name !== 'install') installAddress(false);
     if (r.name === 'c') h = customerScreen(r.arg); else if (r.name === 'l') h = locationScreen(r.arg); else if (r.name === 't') h = tankScreen(r.arg);
     else if (r.name === 'add') h = addLocationScreen(r.arg, r.arg2); else if (r.name === 'r') h = routeScreen(r.arg, r.arg2); else if (r.name === 'addtank') h = addTankScreen(r.arg); else if (r.name === 'addwell') h = addWellScreen(r.arg); else if (r.name === 'wells') h = wellsScreen(r.arg);
-    else if (r.name === 'manage') h = manageScreen(r.arg); else if (r.name === 'fix') h = fixScreen(decodeURIComponent(r.arg)); else if (r.name === 'editloc') h = editLocScreen(r.arg); else if (r.name === 'fill') h = fillScreen(r.arg); else if (r.name === 'deliv') h = delivScreen(r.arg); else if (r.name === 'dpick') h = pickScreen(r.arg, r.arg2); else if (r.name === 'maint') h = maintScreen(r.arg); else if (r.name === 'install') h = installScreen(); else if (r.name === 'out') h = outScreen(); else if (r.name === 'table') h = tableScreen(); else h = home();
+    else if (r.name === 'manage') h = manageScreen(r.arg); else if (r.name === 'fix') h = fixScreen(decodeURIComponent(r.arg)); else if (r.name === 'editloc') h = editLocScreen(r.arg); else if (r.name === 'fill') h = fillScreen(r.arg); else if (r.name === 'inv') h = invScreen(r.arg); else if (r.name === 'deliv') h = delivScreen(r.arg); else if (r.name === 'dpick') h = pickScreen(r.arg, r.arg2); else if (r.name === 'maint') h = maintScreen(r.arg); else if (r.name === 'install') h = installScreen(); else if (r.name === 'out') h = outScreen(); else if (r.name === 'table') h = tableScreen(); else h = home();
     app.innerHTML = h;
     if (r.name === 't' && document.getElementById('tf')) preview(r.arg);
     if (r.name === 'fill') fillList.last = fillList(r.arg);
@@ -1832,6 +2182,7 @@ var FI_PDF = (function () {
     else if (act === 'pmore') { b.style.display = 'none'; document.getElementById('prest').style.display = ''; }
     else if (act === 'fillcsv') fillCsv(b.getAttribute('data-cid'));
     else if (act === 'fillpdf') fillPdf(b.getAttribute('data-cid'));
+    else if (act === 'invxlsx') invSheet(b.getAttribute('data-cid'), b);
     else if (act === 'reset') { if (b.getAttribute('data-sure')) { seed(); toast('Test data is back to the start.'); render(); } else { b.setAttribute('data-sure', '1'); b.textContent = 'Tap again to erase what you entered'; } }
   });
   document.addEventListener('change', function (e) { if (e.target && e.target.classList && e.target.classList.contains('tact')) setActive(e.target); else if (e.target && e.target.name === 'pt') pickNote(); });
