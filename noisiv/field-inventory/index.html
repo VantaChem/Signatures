@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, version (r67)
+  NoisiV - TankIQ, version (r69)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -1090,7 +1090,10 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     if (ch.length) o.changes = ch;                                   // the rates between the two readings are weighted by the days each one ran
     return o;
   }
-  function btw(tid, prev, cur) { return FI.between(prev, withDel(tid, prev, cur), ratioOf(custOfTank(tid))); }
+  /* r69 (Mark, 12/16): a starting volume (id START...) or a reading imported from notes (id IMP...) was not an inventory taken in the app. The over/under
+     pumped warning needs a real inventory at BOTH ends, so it starts with the second real inventory. The usage numbers themselves are still shown. */
+  function realRead(r) { return !!r && !/^(START|IMP)/i.test(String(r.id || '')); }
+  function btw(tid, prev, cur) { var b = FI.between(prev, withDel(tid, prev, cur), ratioOf(custOfTank(tid))); if (b.flag && prev && !realRead(prev)) { b.flagHeld = b.flag; b.flag = ''; } return b; }
   /* deliveries the tracker could not place on its own (billed to one location, pumped into a tank at another): the account manager says where they went */
   function prodKey(p) { return FI.nameKey(p).replace(/^vc/, ''); }                                            // "VC-SCW193" on a ticket = "SCW-193" on a tank
   function dDay(day) { return dDate(day + 'T12:00:00'); }                                                    // a plain day (2026-12-07), the same on every phone
@@ -1166,7 +1169,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · ') + '<a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r67 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r67') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · ') + '<a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r69 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r69') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -1234,7 +1237,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     if (loose.length) body += (routes.length ? '<div class="lbl sec">Not on a route</div>' : '') + loose.map(function (l) { return locCard(l); }).join('');
     if (!routes.length && !loose.length) body += '<div class="empty">No locations yet.</div>';
     body += '</div><a class="btn light" href="#/fill/' + cid + '">Fill planner</a>';
-    if (canManage(c)) body += '<a class="btn light mbtn" href="#/inv/' + cid + '">Inventory sheet (Excel)</a>';      // r66: the account manager only (Mark, 12/15)
+    if (canManage(c)) body += '<a class="btn light" href="#/inv/' + cid + '">Inventory sheet (Excel)</a>';      // r66: the account manager only (Mark, 12/15)
     if (maintOn()) { var mo = maintOfCustomer(cid).filter(function (m) { return m.open; }).length; body += '<a class="btn light mbtn" href="#/maint/' + cid + '">Maintenance requests' + (mo ? ' <span class="chip amber">' + mo + ' open</span>' : '') + '</a>'; }
     body += mayAdd(cid) ? '<a class="btn light" href="#/add/' + cid + '">+ Add a location</a>' : '';
     return shell(c.name, fromNoisiv() ? (RO() ? CUSTOMERIQ_HOME : NOISIV_HOME) : '/', body, routes.length ? 'Pick a route or a location' : 'Pick a location', canManage(c) ? '<a class="back tool" href="#/manage/' + cid + '">Edit tank information</a>' : '');
@@ -1265,7 +1268,8 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     var body = '<div class="card"><div class="ds">Tank deliveries come from field tickets. When a ticket is billed to a location that is not where the tank is, say here which tank got it. Until then it is not counted in any tank.' + (LIVE ? ' This needs service.' : '') + '</div></div>' +
       '<div id="err" class="err"></div><div class="lbl sec">Need a tank</div>' + (td.length ? td.map(function (x) {
         return '<div class="card"><div class="nm">' + n1(FI.num(x.gallons)) + ' gal of ' + esc(x.product) + '</div><div class="ds">Billed to ' + esc(x.loc) + ' · ' + dDay(x.date) + ' · field ticket ' + esc(x.ticket) + '<br>' +
-          (x.cands.length ? x.cands.length + ' tanks could have taken it.' : 'No ' + esc(x.product) + ' tank at that location.') + '</div><a class="btn" href="#/dpick/' + cid + '/' + encodeURIComponent(x.id) + '">' + (x.cands.length ? 'Pick the tank' : 'Assign to a tank') + '</a></div>';
+          (x.cands.length ? x.cands.length + ' tanks could have taken it.' : 'No ' + esc(x.product) + ' tank at that location.') + '</div><a class="btn" href="#/dpick/' + cid + '/' + encodeURIComponent(x.id) + '">' + (x.cands.length ? 'Pick the tank' : 'Assign to a tank') + '</a>' +
+          '<button class="btn light" type="button" data-act="daside" data-cid="' + cid + '" data-id="' + esc(x.id) + '">Not for a tank we inventory: set it aside</button></div>';      // r68 (Mark, 12/16): one tap, e.g. a temporary tank
       }).join('') : '<div class="empty">Every delivery has a tank.</div>');
     if (rules.length) body += '<div class="lbl sec">Remembered</div>' + rules.map(function (r, i) {
       return '<div class="card"><div class="nm">' + esc(r.product) + ' billed to ' + esc(r.loc) + '</div><div class="ds">' + (r.ask ? 'Asks each time. One of the choices: ' : 'Goes to ') + tankLine(r.tid) + (r.ask ? '' : ', every time') + '.</div>' +
@@ -1332,6 +1336,15 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     if (remember === 'every') { S.todo.filter(function (q) { return q.cid === cid && FI.nameKey(q.loc) === FI.nameKey(x.loc) && prodKey(q.product) === prodKey(x.product); }).forEach(function (q) { S.deliveries.push({ id: q.id, tid: tid, at: new Date(q.date + 'T02:00:00').toISOString(), gallons: q.gallons, ticket: q.ticket, n: q.n, date: q.date, loc: q.loc, product: q.product, how: 'rule' }); });
       S.todo = S.todo.filter(function (q) { return !(q.cid === cid && FI.nameKey(q.loc) === FI.nameKey(x.loc) && prodKey(q.product) === prodKey(x.product)); }); }
     save(); toast(none ? 'Set aside.' : 'Delivery placed.'); location.hash = back;
+  }
+  /** r68: straight from the Deliveries list, set a waiting delivery aside (it did not go into a tank we inventory). The same save as that choice on the pick screen; "Put it back" undoes it. */
+  function asideDelivery(btn) {
+    var cid = btn.getAttribute('data-cid'), x = delivItem(cid, btn.getAttribute('data-id')), back = '#/deliv/' + cid; if (!x) return;
+    if (LIVE) return liveAdd(btn, { act: 'dassign', cid: cid, ticket: x.ticket, n: x.n, tid: '', none: true, remember: '' }, function () { return back; }, 'Set aside.');
+    var keep = function (q) { return q.id !== x.id; };
+    S.todo = (S.todo || []).filter(keep); S.skipped = (S.skipped || []).filter(keep); S.deliveries = (S.deliveries || []).filter(keep);
+    S.skipped.push({ cid: cid, id: x.id, ticket: x.ticket, n: x.n, date: x.date, gallons: x.gallons, product: x.product, loc: x.loc });
+    save(); toast('Set aside.'); render();
   }
   function unpickDelivery(btn) {
     var cid = btn.getAttribute('data-cid'), x = delivItem(cid, btn.getAttribute('data-id')); if (!x) return;
@@ -2190,6 +2203,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     else if (act === 'editloc') saveLocEdit(b);
     else if (act === 'fixsave') fixReading(b, false); else if (act === 'fixdel') fixReading(b, true);
     else if (act === 'evdel') { e.preventDefault(); removeChange(b); }
+    else if (act === 'daside') asideDelivery(b);
     else if (act === 'dplace') placeDelivery(b); else if (act === 'dunpick') unpickDelivery(b); else if (act === 'drulestop') stopRule(b);
     else if (act === 'mopen') maintOpen(b.getAttribute('data-tid')); else if (act === 'mclose') maintClose(b.getAttribute('data-mid'), b);
     else if (act === 'gps') gpsStart(b.getAttribute('data-tid')); else if (act === 'gpssave') gpsSave(b.getAttribute('data-tid')); else if (act === 'gpscancel') gpsCancel(b.getAttribute('data-tid'));
