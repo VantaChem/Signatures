@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, TEST version (t80)
+  NoisiV - TankIQ, TEST version (t81)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -1036,6 +1036,14 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   function ratioOf(c) { var p = c ? FI.num(c.warnPct) : NaN; return p > 0 ? p / 100 : FI.FLAG_RATIO; }      // the customer's own warning percentage (blank = 25)
   function checkNote(b) { var over = b.flag === 'over';      // over = used more than the rates say; under = used less
     return '<div class="warn"><b>' + (over ? 'This tank might have over pumped.' : 'This tank might have under pumped.') + ' Please check it.</b> Actual use is ' + n1(b.actualQpd) + ' qt/day; the rates add up to ' + n1(b.setQpdBetween) + '.</div>'; }
+  /** The flag note on a tank's summary. After a rate change saved without a volume it says what happened and how the new rates compare (r67). */
+  function flagNote(b, st) {
+    if (!b.flag) return '';
+    if (!st || !st.flagWas || !st.changed) return checkNote(b);
+    var when = dTime(st.changed.at);
+    if (st.flag) return '<div class="warn"><b>The rates still do not match what this tank uses. Please check it.</b> Actual use was ' + n1(b.actualQpd) + ' qt/day between the last two readings; the rates were changed ' + when + ' and now add up to ' + n1(st.rateNow) + '.</div>';
+    return '<div class="chg">' + (b.flag === 'over' ? 'Over' : 'Under') + ' pumped between the last two readings: <b>' + n1(b.actualQpd) + ' qt/day</b> used, ' + n1(b.setQpdBetween) + ' set. The rates were changed ' + when + (st.off ? ' and the tank is off.' : ' and now add up to <b>' + n1(st.rateNow) + '</b>.') + '</div>';
+  }
   function tankName(t) { return 'Tank ' + t.no; }
   function routeOf(l) { return FI.clean(l.route); }
   /** The routes a customer has, each once, in order (1, 2, 10 ... East, West). Spelling = the first one on file. */
@@ -1124,6 +1132,13 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     var soonest = [out.emptySet, out.emptyActual].filter(Boolean).sort()[0];
     if (soonest) out.soon = FI.daysBetween(new Date().toISOString(), soonest);       // days from TODAY until the earlier of the two
     out.flag = out.b.flag;
+    // r67 (Mark, 12/16): the flag is about the stretch between the last two readings. When the rates were changed AFTER that (saved without a volume),
+    // judge the same actual use against the rates as they are now: close enough = no flag; still far apart = still flagged. flagWas keeps the original.
+    if (out.b.flag && out.changed && isFinite(out.b.actualQpd) && Math.abs(out.setQpd - out.b.setQpdBetween) > 0.005) {
+      out.flagWas = out.b.flag; out.rateNow = out.setQpd;
+      if (out.off || !(out.setQpd > 0)) out.flag = '';
+      else { var rr = (out.b.actualQpd - out.setQpd) / out.setQpd, lim = ratioOf(custOfTank(tid)); out.flag = rr > lim ? 'over' : rr < -lim ? 'under' : ''; }
+    }
     return out;
   }
   function chip(st) {
@@ -1151,7 +1166,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · ') + '<a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t80 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t80') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · ') + '<a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t81 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t81') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -1488,7 +1503,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (st.emptyActual ? 'empty around ' + dDate(st.emptyActual) : b.first ? 'needs a second reading' : b.filled ? 'tank was filled – count restarted' : 'no usage measured') + '</div></div></div>';
     var use = '';
     if (!b.first && !b.filled && isFinite(b.usage)) use = '<div class="ds line">Used <b>' + n1(b.usage) + ' gal</b> in ' + n1(b.days, 1) + ' days = <b' + (b.flag ? ' class="hot"' : '') + '>' + n1(b.actualQpd) + ' qt/day</b> actual, against ' + n1(b.setQpdBetween) + ' set.</div>';
-    var flag = b.flag ? checkNote(b) : '';
+    var flag = flagNote(b, st);
     if (st.changed) flag += '<div class="chg">Changed ' + dTime(st.changed.at) + ' <b>without a tank volume</b>. The rates say about <b>' + n1(st.changed.est) + ' gal</b> was in the tank then; the days count from there.</div>';
     if (st.off) flag += '<div class="offnote"><b>Tank is OFF.</b> ' + esc(t.offWhy || '') + '</div>';
     else if (st.offWells.length) flag += '<div class="offnote">' + st.offWells.map(function (k) { return '<b>' + esc(k.well) + ' is off.</b> ' + esc(k.why || ''); }).join('<br>') + '</div>';
