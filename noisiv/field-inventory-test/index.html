@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, TEST version (t83)
+  NoisiV - TankIQ, TEST version (t84)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -34,6 +34,14 @@
   .net { font-size: 13px; color: #9AA394; }
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
   .dot.on { background: #A6CF45; } .dot.off { background: #E0A030; }
+  .sendbar { margin: 8px 0 0; padding: 9px 12px; border-radius: 8px; font-size: 14px; line-height: 1.35; }
+  .sendbar[hidden] { display: none; }
+  .sendbar.go { background: #1F2A14; border: 1px solid #6F8F2A; color: #DDE8C4; }
+  .sendbar.hold { background: #2E2410; border: 1px solid #B07A1E; color: #F1DDB4; }
+  .sendbar.ok { background: #16281A; border: 1px solid #3F8A52; color: #CFE9D5; }
+  .sendbar a { color: inherit; font-weight: 700; text-decoration: underline; margin-left: 4px; }
+  .spin { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 2px solid #A6CF45; border-top-color: transparent; border-radius: 50%; animation: vcspin .8s linear infinite; }
+  @keyframes vcspin { to { transform: rotate(360deg); } }
   h1 { font-size: 23px; margin: 12px 0 2px; color: #FFFFFF; }
   h1.logo { margin: 14px 0 10px; } h1.logo img { display: block; width: 100%; max-width: 400px; height: auto; }
   .vc { display: inline-block; line-height: 0; } .vc img { display: block; height: 44px; width: auto; }
@@ -908,6 +916,31 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   }
   function jsonOf(res) { return res.text().then(function (t) { try { return JSON.parse(t); } catch (e) { return { ok: false, why: 'answer' }; } }); }
   /** Sends what is waiting, then gets the newest tanks and readings. Safe to call any time; does nothing with no service or no pass. */
+  /* t84 - SENDING SHOWS, AND A STUCK SEND LETS GO. A phone with a bar of signal and no data says it has service, so a send could hang for minutes
+     with nothing on the screen. Now every call in sync() gives up after a set time (the readings stay on the phone, as before), a failed sync is tried
+     again on its own (1, 2, then every 5 minutes, while something is waiting), and a bar under the header says what is happening. */
+  var sentAt = 0, syncFails = 0, retryT = null;
+  function fetchT(ms, url, opts) {
+    if (typeof AbortController === 'undefined') return fetch(url, opts);
+    var ac = new AbortController(), o = opts || {}, t = setTimeout(function () { try { ac.abort(); } catch (e) {} }, ms);
+    o.signal = ac.signal;
+    return fetch(url, o).then(function (r) { clearTimeout(t); return r; }, function (e) { clearTimeout(t); throw e; });
+  }
+  function retryLater() {
+    if (retryT) { clearTimeout(retryT); retryT = null; }
+    if (!LIVE || !syncFails || !waiting()) return;
+    retryT = setTimeout(function () { retryT = null; if (!waiting()) return; if (navigator.onLine && !document.hidden && pass()) sync(); else retryLater(); }, syncFails === 1 ? 60000 : syncFails === 2 ? 120000 : 300000);
+  }
+  function sendBar() {
+    if (!LIVE || RO()) return { cls: '', html: '' };
+    var n = waiting(), one = n === 1;
+    if (syncing && n) return { cls: 'go', html: '<span class="spin"></span>Sending ' + n + ' to the tracker\u2026' };
+    if (n && !navigator.onLine) return { cls: 'hold', html: n + ' saved on this phone. No service right now \u2013 ' + (one ? 'it' : 'they') + ' will send on ' + (one ? 'its' : 'their') + ' own when it is back.' };
+    if (n) return { cls: 'hold', html: n + ' not sent yet. ' + (syncFails ? 'The tracker could not be reached. Trying again shortly.' : 'Waiting to send.') + ' <a href="#" data-act="sync">Send now</a>' };
+    if (sentAt && Date.now() - sentAt < 6000) return { cls: 'ok', html: 'Sent. Everything is on the tracker.' };
+    return { cls: '', html: '' };
+  }
+  function waitText() { return 'Saved on this phone: ' + waiting() + ' waiting to send'; }
   function sync(loud) {
     if (!LIVE || syncing) return;
     var p = pass();
@@ -917,7 +950,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     var gpsNo = [], maintNo = [];
     var out = S.readings.filter(function (r) { return !r.sent && !r.bad; });
     var outE = S.events.filter(function (e) { return !e.sent && !e.bad; });                      // changes saved without a tank volume
-    var send = out.length || outE.length ? fetch(LIVE.api + '?fi=save', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    var send = out.length || outE.length ? fetchT(45000, LIVE.api + '?fi=save', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ t: p, readings: out.map(function (r) { return { id: r.id, tid: r.tid, at: r.at, gallons: r.gallons, note: r.note, tankOn: r.tankOn, tankWhy: r.tankWhy, wells: r.wells }; }),
         events: outE.map(function (e) { return { id: e.id, tid: e.tid, at: e.at, note: e.note, tankOn: e.tankOn, tankWhy: e.tankWhy, wells: e.wells, what: e.what }; }) }) }).then(jsonOf) : Promise.resolve({ ok: true, saved: [], refused: [] });
     send.then(function (a) {
@@ -927,9 +960,10 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (a.savedEvents || []).forEach(function (eid) { S.events.forEach(function (e) { if (e.id === eid) e.sent = true; }); });      // a tracker that does not know changes yet answers without these: they stay on the phone
       (a.refusedEvents || []).forEach(function (x) { S.events.forEach(function (e) { if (e.id === x.id) e.bad = x.why || 'not accepted'; }); });
       save();
+      if ((a.saved || []).length + (a.savedEvents || []).length) { sentAt = Date.now(); setTimeout(updateNet, 6500); }      // t84: the bar says "Sent" for a few seconds
       var pts = (S.gps || []).slice(0, 100);                              // tank locations taken on this phone and not sent yet
       if (!pts.length) return null;
-      return fetch(LIVE.api + '?fi=save', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t: p, act: 'gps', points: pts }) }).then(jsonOf).then(function (g) {
+      return fetchT(45000, LIVE.api + '?fi=save', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t: p, act: 'gps', points: pts }) }).then(jsonOf).then(function (g) {
         if (g && g.why === 'pass') { S.passBad = true; throw new Error('pass'); }
         if (!g || g.gps !== true) return;                                 // not handled this time: they stay on the phone
         var done = {};
@@ -940,7 +974,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     }).then(function () {
       var q = (S.maintQ || []).slice(0, 100);                             // maintenance requests opened or closed on this phone and not sent yet
       if (!q.length) return null;
-      return fetch(LIVE.api + '?fi=save', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t: p, act: 'maint', items: q }) }).then(jsonOf).then(function (g) {
+      return fetchT(45000, LIVE.api + '?fi=save', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t: p, act: 'maint', items: q }) }).then(jsonOf).then(function (g) {
         if (g && g.why === 'pass') { S.passBad = true; throw new Error('pass'); }
         if (!g || g.maint !== true) return;                               // not handled this time: they stay on the phone
         var done = {};
@@ -950,7 +984,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     }).then(function () {
       // "have" = the stamp of the last full answer on this phone: when nothing was saved since, the tracker answers { same: true } in a moment instead of
       // sending every tank again. "Send and refresh now" (loud) always asks for everything.
-      return fetch(LIVE.api + '?view=safety&fi=data&t=' + encodeURIComponent(p) + (loud ? '&force=1' : S.stamp && S.customers.length ? '&have=' + encodeURIComponent(S.stamp) : '')).then(jsonOf);
+      return fetchT(90000, LIVE.api + '?view=safety&fi=data&t=' + encodeURIComponent(p) + (loud ? '&force=1' : S.stamp && S.customers.length ? '&have=' + encodeURIComponent(S.stamp) : '')).then(jsonOf);
     }).then(function (d) {
       if (d && d.why === 'pass') { S.passBad = true; throw new Error('pass'); }
       if (d && d.ok && d.same) { S.syncedAt = new Date().toISOString(); S.passBad = false; save(); loadLogos(); return; }      // nothing new: what is on the phone is current
@@ -976,11 +1010,12 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       if (maintNo.length) toast('A maintenance request was not accepted: ' + (maintNo[0].why || 'try again') + '.', true);
       else if (gpsNo.length) toast('A tank location was not accepted: ' + (gpsNo[0].why || 'try again at the tank') + '.', true);
       else if (loud) toast('Up to date.');
-    }).catch(function (e) {
-      save();
+    }).then(function () { syncFails = 0; }).catch(function (e) {
+      save(); syncFails++;
       if (loud || String(e && e.message) === 'pass') toast(String(e && e.message) === 'pass' ? (VIEW ? 'Your sign-in has run out. Open TankIQ from the CustomerIQ app again.' : 'Your sign-in has run out. Open this page from NoisiV again.') : 'Could not reach the tracker. Readings stay on this phone and will be sent later.', true);
     }).then(function () {
       syncing = false;
+      retryLater();
       var r = route().name;
       if (r === 't') maintRedraw();
       if (r === 't' || r === 'add' || r === 'addtank' || r === 'addwell' || r === 'wells' || r === 'fill' || r === 'edit' || r === 'editloc' || r === 'fix' || r === 'dpick') updateNet(); else if (r === 'maint') { updateNet(); maintRedraw(); } else render();   // never redraw under someone who is halfway through a reading
@@ -1167,9 +1202,9 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   function shell(title, back, body, sub, tool) {
     var net = netLine();
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
-      '<header>' + (back ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' +
+      '<header>' + (back ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out">Saved on this phone: ' + waiting() + ' waiting to send</a> · ') + '<a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t83 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t83') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · ') + '<a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t84 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t84') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -2237,7 +2272,9 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     render(); window.scrollTo(0, y);
     if (y > 0) setTimeout(function () { if (Math.abs((window.pageYOffset || 0) - y) > 4) window.scrollTo(0, y); }, 60);
   });
-  function updateNet() { var n = document.querySelector('.net'); if (n) n.innerHTML = netLine(); var sy = document.getElementById('synced'); if (sy && LIVE) sy.textContent = syncedLine(); }      // never redraw the whole screen here: someone may be halfway through a reading
+  function updateNet() { var n = document.querySelector('.net'); if (n) n.innerHTML = netLine(); var sy = document.getElementById('synced'); if (sy && LIVE) sy.textContent = syncedLine();
+    var w = document.getElementById('waitn'); if (w) w.textContent = waitText();                                // t84: the count and the bar follow a send on every screen
+    var sbEl = document.getElementById('sendbar'); if (sbEl) { var sb = sendBar(); sbEl.className = 'sendbar ' + sb.cls; sbEl.innerHTML = sb.html; sbEl.hidden = !sb.html; } }      // never redraw the whole screen here: someone may be halfway through a reading
   window.addEventListener('online', function () { updateNet(); sync(); }); window.addEventListener('offline', updateNet);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) sync(); });
   load(); render(); sync(); loadLogos();
