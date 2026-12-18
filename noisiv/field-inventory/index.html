@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, version (r71)
+  NoisiV - TankIQ, version (r72)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -39,6 +39,9 @@
   .sendbar.go { background: #1F2A14; border: 1px solid #6F8F2A; color: #DDE8C4; }
   .sendbar.hold { background: #2E2410; border: 1px solid #B07A1E; color: #F1DDB4; }
   .sendbar.ok { background: #16281A; border: 1px solid #3F8A52; color: #CFE9D5; }
+  .savedcard { margin: 8px 0 0; padding: 11px 13px; border-radius: 8px; font-size: 14.5px; line-height: 1.4; background: #183320; border: 2px solid #4CAF68; color: #DDF3E2; }
+  .savedcard b { color: #FFFFFF; font-size: 16px; }
+  #savebtn[disabled] { opacity: .65; }
   .sendbar a { color: inherit; font-weight: 700; text-decoration: underline; margin-left: 4px; }
   .spin { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 2px solid #A6CF45; border-top-color: transparent; border-radius: 50%; animation: vcspin .8s linear infinite; }
   @keyframes vcspin { to { transform: rotate(360deg); } }
@@ -1204,7 +1207,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · ') + '<a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r71 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r71') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · ') + '<a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r72 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r72') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -1868,13 +1871,37 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     if (only) {                                                      // t78: a change with no tank volume - not a reading
       S.events.push({ id: id('E'), tid: tid, at: f.at.toISOString(), by: S.user.name, note: fillNote(f.note).text, tankOn: f.tankOn, tankWhy: f.tankOn ? '' : f.tankWhy, wells: f.wells, what: whatChanged(tid, f), offline: !navigator.onLine, sent: false });
       applyReading(S.events[S.events.length - 1]);
-      if (save()) { toast('Change saved on this phone.'); render(); window.scrollTo(0, 0); sync(); }
+      if (save()) { toast('Change saved on this phone.'); render(); window.scrollTo(0, 0); sync(); return { change: true, at: f.at }; }
+      S.events.pop();                                                  // t85: the phone could not keep it, so it is not left half-saved
       return;
     }
     S.readings.push({ id: id('R'), tid: tid, at: f.at.toISOString(), gallons: f.gallons, by: S.user.name, note: f.note, tankOn: f.tankOn, tankWhy: f.tankOn ? '' : f.tankWhy, wells: f.wells, offline: !navigator.onLine, sent: false });
     f.wells.forEach(function (w) { S.links.forEach(function (k) { if (k.tid === tid && FI.nameKey(k.well) === FI.nameKey(w.well)) { k.rate = w.left; k.off = !w.on; k.why = w.on ? '' : (w.note || f.tankWhy); } }); });
     var tk = tankOf(tid); tk.off = !f.tankOn; tk.offWhy = f.tankOn ? '' : f.tankWhy;
-    if (save()) { toast('Saved on this phone.'); render(); window.scrollTo(0, 0); sync(); }
+    if (save()) { toast('Saved on this phone.'); render(); window.scrollTo(0, 0); sync(); return { gallons: f.gallons, at: f.at }; }
+    S.readings.pop();                                                  // t85: the phone could not keep it, so it is not left half-saved
+  }
+  /* t85 - THE SAVE BUTTON ALWAYS ANSWERS. A tap on Save reading turns the button to "Saving..." at once, and then one of three things shows where the
+     person is looking: a green "Saved" card at the top of the tank, the note above the button (scrolled into view, with a red message at the bottom of
+     the screen saying it is NOT saved yet), or, if the page itself breaks, the reason in plain sight instead of nothing at all. */
+  function saveTap(tid) {
+    var btn = document.getElementById('savebtn'), label = btn ? btn.textContent : 'Save reading';
+    if (btn) { if (btn.disabled) return; btn.disabled = true; btn.textContent = 'Saving\u2026'; }
+    setTimeout(function () {                                           // a moment for the phone to draw "Saving..." before the work starts
+      var done = null, broke = '';
+      try { done = saveReading(tid); } catch (e) { broke = String((e && e.message) || e).slice(0, 160); }
+      if (done) { savedCard(done); return; }
+      var b2 = document.getElementById('savebtn'), err = document.getElementById('err');
+      if (b2) { b2.disabled = false; b2.textContent = label; }
+      if (broke && err) err.textContent = 'This was NOT saved. The page ran into a problem (' + broke + '). Your entry is still here: take a screenshot of this screen and send it to Mark, then try again.';
+      if (err && err.textContent) { try { err.scrollIntoView({ block: 'center' }); } catch (e) {} toast(broke ? 'NOT saved. See the red note.' : /Does this look correct/.test(err.textContent) ? 'Not saved yet. Answer the question above the button.' : 'Not saved yet. See the note above the button.', true); }
+    }, 40);
+  }
+  function savedCard(d) {
+    var at = document.getElementById('sendbar'); if (!at) return;
+    var old = document.getElementById('savedcard'); if (old && old.parentNode) old.parentNode.removeChild(old);
+    at.insertAdjacentHTML('afterend', '<div id="savedcard" class="savedcard"><b>\u2713 ' + (d.change ? 'Change saved' : 'Reading saved: ' + n1(d.gallons) + ' gal') + '</b>, ' + esc(dTime(d.at.toISOString())) + '.<br>' +
+      (LIVE ? (navigator.onLine ? 'It is on this phone and is being sent now.' : 'It is on this phone. No service right now \u2013 it will send on its own.') : 'Test version: nothing is sent.') + '</div>');
   }
 
   /* ---------- adding a location, a tank, a well ---------- */
@@ -2223,8 +2250,8 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     var b = e.target.closest ? e.target.closest('[data-act]') : null; if (!b) return;
     var act = b.getAttribute('data-act'); e.preventDefault();
     if (RO() && ['sync', 'csv', 'pmore', 'wopen'].indexOf(act) < 0) return;                                       // view only
-    if (act === 'save') saveReading(b.getAttribute('data-tid'));
-    if (act === 'saveok') { okKey = b.getAttribute('data-key'); saveReading(b.getAttribute('data-tid')); }
+    if (act === 'save') saveTap(b.getAttribute('data-tid'));
+    if (act === 'saveok') { okKey = b.getAttribute('data-key'); saveTap(b.getAttribute('data-tid')); }
     else if (act === 'morewell') b.parentNode.querySelector('.newwells').insertAdjacentHTML('beforeend', wellRow());
     else if (act === 'moretank') { var n = document.querySelectorAll('.tankblock').length + 1; document.getElementById('tanks').insertAdjacentHTML('beforeend', tankBlock(n)); }
     else if (act === 'addloc') addLocation(b.getAttribute('data-cid'));
@@ -2292,6 +2319,8 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       window.addEventListener('online', check);
     }).catch(function () {});
   }
+  var errAt = 0;
+  window.addEventListener('error', function (e) { if (!e || !e.message || Date.now() - errAt < 10000) return; errAt = Date.now(); try { toast('The page ran into a problem: ' + String(e.message).slice(0, 90), true); } catch (x) {} });      // t85: a broken screen says so
   window.__fi = { state: function () { return S; }, render: render, FI: FI, sync: sync };
 })();
 
