@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, version (r75)
+  NoisiV - TankIQ, version (r76)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -158,7 +158,8 @@ input:disabled { opacity: .5; }
   /* view only (a customer's own people, from the CustomerIQ app): nothing to enter or change */
   body.ro a[href^="#/add"], body.ro a[href^="#/manage"], body.ro a[href^="#/fill"], body.ro a[href^="#/maint"], body.ro a[href^="#/deliv"], body.ro a[href^="#/dpick"], body.ro a[href^="#/install"],
   body.ro a[href^="#/out"], body.ro a[href^="#/fix"], body.ro a[href^="#/editloc"], body.ro a[href^="#/wells"], body.ro details.mgr,
-  body.ro [data-act]:not([data-act="sync"]):not([data-act="csv"]):not([data-act="pmore"]):not([data-act="wopen"]) { display: none !important; }
+  body.ro [data-act]:not([data-act="sync"]):not([data-act="csv"]):not([data-act="pmore"]):not([data-act="wopen"]):not([data-act="creport"]) { display: none !important; }
+  .crbox textarea { width: 100%; box-sizing: border-box; margin-top: 8px; } .crbox .btn { margin-top: 10px; } .crhelp { margin-top: 6px; }
 </style>
 </head>
 <body>
@@ -999,7 +1000,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       var mine = S.readings.filter(function (r) { return !r.sent; }), have = {};
       d.readings.forEach(function (r) { have[r.id] = 1; });
       S.user = { name: d.user.name, email: d.user.email, canAdd: false };
-      S.customers = d.customers; S.locations = d.locations; S.tanks = d.tanks; S.links = d.links; S.deliveries = d.deliveries || []; S.todo = d.todo || null; S.rules = d.rules || []; S.skipped = d.skipped || []; S.ro = d.ro === true; S.assign = d.assign === true; S.gpsOn = d.gps === true; S.wellEdit = d.wellEdit === true; S.maintOn = d.maint === true;
+      S.customers = d.customers; S.locations = d.locations; S.tanks = d.tanks; S.links = d.links; S.deliveries = d.deliveries || []; S.todo = d.todo || null; S.rules = d.rules || []; S.skipped = d.skipped || []; S.ro = d.ro === true; S.assign = d.assign === true; S.gpsOn = d.gps === true; S.wellEdit = d.wellEdit === true; S.maintOn = d.maint === true; S.maintReport = d.maintReport === true;
       S.maint = (d.maintenance || []).filter(function (m) { return tankOf(m.tid); }); maintReplay();
       S.gps = (S.gps || []).filter(function (x) { return tankOf(x.tid); });
       S.gps.forEach(function (x) { var g0 = tankOf(x.tid); if (!hasGps(g0)) { g0.lat = x.lat; g0.lng = x.lng; } });       // taken on this phone, not sent yet: the button stays away
@@ -1225,7 +1226,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (VIEW ? '<div class="ciqrow"><a class="ciqback" href="' + CUSTOMERIQ_HOME + '">\u2190 Back to CustomerIQ</a></div>' : '') +      /* r75: a customer's own people get the way back to CustomerIQ on every screen (Mark, 12/19) */
       '<header>' + (back && !(VIEW && /^https:/.test(back)) ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · ') + '<a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r75 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r75') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r76 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r76') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   /* r75: Back to CustomerIQ closes this tab (TankIQ opens in its own tab from the app); when the tab cannot close, it goes to the app instead. */
   document.addEventListener('click', function (e) {
@@ -1625,7 +1626,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     })(); }).join('') + (CLEAN && items.length > cut ? '</details>' : '') : '<div class="empty">No readings yet.</div>') + '</div>';
     var add = mayAdd(l.cid) && !t.batch ? '<a class="btn light" href="#/addwell/' + tid + '">+ Add a well to this tank</a>' + (linksOf(tid).length && (LIVE ? S.wellEdit === true : true) ? '<a class="btn light" href="#/wells/' + tid + '">Rename or remove a well</a>' : '') : '';
     if (CLEAN && add) add = '<details class="fold mgr"><summary><span class="tap">Manage this tank</span></summary>' + add + '</details>';
-    return shell(tankName(t) + ' · ' + t.product + (t.batch ? ' · batch' : ''), '/l/' + l.id, summaryCard(t, st) + gpsCard(t) + (maintHot(tid) ? maintCard(t) + form : form + maintCard(t)) + hist + add, esc(l.name) + ' · ' + esc(customer(l.cid).name));
+    return shell(tankName(t) + ' · ' + t.product + (t.batch ? ' · batch' : ''), '/l/' + l.id, summaryCard(t, st) + gpsCard(t) + (maintHot(tid) ? maintCard(t) + form : form + maintCard(t)) + custReportCard(t) + hist + add, esc(l.name) + ' · ' + esc(customer(l.cid).name));
   }
 
   /* ---------- maintenance requests per tank (Mark, 12/9): anyone opens one on a tank and closes it out; the customer screen lists every open one ---------- */
@@ -1676,11 +1677,36 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     var box = document.getElementById('maintbox'), list = document.getElementById('maintlist');
     if (box && !box.querySelector('details[open]')) { var tid = box.getAttribute('data-tid'); box.innerHTML = maintBox(tid); box.className = 'card' + (maintHot(tid) ? ' mhot' : ''); }
     if (list && !list.querySelector('details.fold[open] textarea')) list.innerHTML = maintList(list.getAttribute('data-cid'));
+    var cr = document.getElementById('crbox'), ta = cr && cr.querySelector('textarea');
+    if (cr && !(ta && ta.value)) cr.innerHTML = custReportBox(cr.getAttribute('data-tid'));
   }
   function maintForce() {
     var box = document.getElementById('maintbox'), list = document.getElementById('maintlist');
     if (box) { var tid = box.getAttribute('data-tid'); box.innerHTML = maintBox(tid); box.className = 'card' + (maintHot(tid) ? ' mhot' : ''); }
     if (list) list.innerHTML = maintList(list.getAttribute('data-cid'));
+  }
+  /* r76 - a customer's own people (view only) can REPORT a maintenance problem on a tank: the one thing their sign-in sends (Mark, 12/19). The tracker
+     puts it on the customer's Maintenance tab and emails the account manager, with a copy to the person who sent it. They see their company's open reports here. */
+  function custReportOn() { return LIVE && VIEW && S.maintReport === true; }
+  function custReportBox(tid) {
+    var open = maintOf(tid).filter(function (m) { return m.open; });
+    return '<div class="ttl">Report a maintenance problem' + (open.length ? ' <span class="chip amber">' + open.length + ' open</span>' : '') + '</div>' +
+      open.map(function (m) { return '<div class="mreq"><div class="mtext">' + esc(m.text) + '</div><div class="ds">Reported ' + dTime(m.at) + (m.local ? ' · <span class="wait">sending</span>' : ' · sent to VantaChem') + '</div></div>'; }).join('') +
+      '<div class="ds crhelp">See something wrong with this tank? Tell us here. Your VantaChem account manager is emailed and you get a copy.</div>' +
+      '<textarea id="mtext" class="grow" rows="3" autocomplete="off" maxlength="1000" placeholder="What is wrong? Example: the pump is leaking, the gauge is not reading, the tank is damaged."></textarea>' +
+      '<div id="merr" class="err"></div><button class="btn" data-act="creport" data-tid="' + esc(tid) + '">Send to VantaChem</button>';
+  }
+  function custReportCard(t) { return custReportOn() ? '<div id="crbox" data-tid="' + esc(t.id) + '" class="card crbox">' + custReportBox(t.id) + '</div>' : ''; }
+  function custReport(tid) {
+    if (!custReportOn() || !tankOf(tid)) return;
+    var box = document.getElementById('mtext'), err = document.getElementById('merr'), words = text(box && box.value).replace(/\s+/g, ' ').trim().slice(0, 1000);
+    if (words.length < 3) { if (err) err.textContent = 'Write what is wrong first.'; return; }
+    var m = { id: id('M'), tid: tid, at: new Date().toISOString(), by: '', text: words, open: true, local: true };
+    maintAll().push(m);
+    (S.maintQ = S.maintQ || []).push({ k: 'o:' + m.id, op: 'open', id: m.id, tid: tid, at: m.at, text: words });
+    var kept = save(), cr = document.getElementById('crbox'); if (cr) cr.innerHTML = custReportBox(tid);
+    if (kept) toast(navigator.onLine ? 'Thank you. Your report is being sent to VantaChem.' : 'Saved. It will be sent to VantaChem when there is service.');
+    sync();
   }
   function maintOpen(tid) {
     var box = document.getElementById('mtext'), err = document.getElementById('merr'), words = text(box && box.value).replace(/\s+/g, ' ').trim().slice(0, 1000);
@@ -2254,7 +2280,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   function render() {
     gpsStop(); GPS.best = null; GPS.tid = '';
     var r = route(), h;
-    if (RO() && ['', 'c', 'l', 't', 'r', 'table'].indexOf(r.name) < 0) r = { name: '', arg: '', arg2: '' };      // view only: nothing that adds or changes
+    if (RO() && ['', 'c', 'l', 't', 'r'].indexOf(r.name) < 0) r = { name: '', arg: '', arg2: '' };      // view only: nothing that adds or changes
     document.body.className = document.body.className.replace(/\s*\bro\b/g, '') + (RO() ? ' ro' : '');
     if (r.name !== 'install') installAddress(false);
     if (r.name === 'c') h = customerScreen(r.arg); else if (r.name === 'l') h = locationScreen(r.arg); else if (r.name === 't') h = tankScreen(r.arg);
@@ -2268,7 +2294,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   document.addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('[data-act]') : null; if (!b) return;
     var act = b.getAttribute('data-act'); e.preventDefault();
-    if (RO() && ['sync', 'csv', 'pmore', 'wopen'].indexOf(act) < 0) return;                                       // view only
+    if (RO() && ['sync', 'pmore', 'wopen', 'creport'].indexOf(act) < 0) return;                                       // view only
     if (act === 'save') saveTap(b.getAttribute('data-tid'));
     if (act === 'saveok') { okKey = b.getAttribute('data-key'); saveTap(b.getAttribute('data-tid')); }
     else if (act === 'morewell') b.parentNode.querySelector('.newwells').insertAdjacentHTML('beforeend', wellRow());
@@ -2286,7 +2312,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     else if (act === 'evdel') { e.preventDefault(); removeChange(b); }
     else if (act === 'daside') asideDelivery(b);
     else if (act === 'dplace') placeDelivery(b); else if (act === 'dunpick') unpickDelivery(b); else if (act === 'drulestop') stopRule(b);
-    else if (act === 'mopen') maintOpen(b.getAttribute('data-tid')); else if (act === 'mclose') maintClose(b.getAttribute('data-mid'), b);
+    else if (act === 'creport') custReport(b.getAttribute('data-tid')); else if (act === 'mopen') maintOpen(b.getAttribute('data-tid')); else if (act === 'mclose') maintClose(b.getAttribute('data-mid'), b);
     else if (act === 'gps') gpsStart(b.getAttribute('data-tid')); else if (act === 'gpssave') gpsSave(b.getAttribute('data-tid')); else if (act === 'gpscancel') gpsCancel(b.getAttribute('data-tid'));
     else if (act === 'wopen') { var wb = b.parentNode.parentNode; wb.className = /\bopen\b/.test(wb.className) ? wb.className.replace(/\s*\bopen\b/, '') : wb.className + ' open'; }
     else if (act === 'pmore') { b.style.display = 'none'; document.getElementById('prest').style.display = ''; }
