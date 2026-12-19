@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, version (r73)
+  NoisiV - TankIQ, version (r74)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -69,6 +69,7 @@
   .card.lc { display: flex; align-items: center; gap: 10px; } .lcm { flex: 1; min-width: 0; } .lcd { flex: none; display: flex; flex-direction: column; gap: 6px; min-width: 118px; margin-right: 6px; } .offtag { font-size: 11px; font-weight: 800; letter-spacing: .04em; color: #FFCB6B; background: #4A3306; border-radius: 6px; padding: 1px 6px; } .lcr { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #C9D0C3; white-space: nowrap; } .lcd .rdot { margin: 0; flex: none; width: 14px; height: 14px; } .lcd .rdot.none { width: 10px; height: 10px; }
   .prow { display: flex; align-items: flex-start; gap: 10px; border-top: 1px solid #262C22; padding: 11px 0; margin: 0; font-weight: 400; color: #E9EBE6; font-size: 15px; } .prow input { width: 22px; height: 22px; flex: none; margin: 2px 0 0; accent-color: #A6CF45; } .prow > span { flex: 1; min-width: 0; }
   .wlink { display: block; text-decoration: none; margin: 0 0 12px; } .flink.more { display: inline-block; margin: 10px 0 6px; } #pnote { margin-top: 10px; } #prest .search { margin: 8px 0 0; }
+  .dkey { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; color: #8A9285; margin: 2px 4px 14px; } .dkey > span { display: inline-flex; align-items: center; white-space: nowrap; } .dkey .kt { font-weight: 700; } .dkey .rdot { width: 9px; height: 9px; margin-right: 5px; vertical-align: 0; } .dkey .rdot.none { width: 5px; height: 5px; }
   .rdot { display: inline-block; width: 13px; height: 13px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; } .rdot.g { background: #4CC24A; } .rdot.y { background: #F2C230; } .rdot.r { background: #E5483D; } .rdot.none { border: 2px solid #6F7869; width: 9px; height: 9px; }
   .chip.gray { background: #23281F; color: #A9B1A3; } .chip.blue { background: #10304A; color: #8CC8FF; }
   .btn { display: block; width: 100%; text-align: center; background: #A6CF45; color: #10140B; text-decoration: none; font-weight: 800; padding: 14px; border-radius: 10px; border: 1px solid #A6CF45; font-size: 16px; cursor: pointer; margin: 0 0 12px; font-family: inherit; }
@@ -1208,6 +1209,10 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     }); });
     return { tanks: tanks, n: n, html: tanks ? '<div class="cdots" title="Tanks by days since the last inventory: 0 to 7 green, 8 to 14 yellow, 15 or more red">' + ['g', 'y', 'r'].map(function (k) { return '<span><span class="rdot ' + k + '"></span>' + n[k] + '</span>'; }).join('') + (n.none ? '<span><span class="rdot none"></span>' + n.none + '</span>' : '') + '</div>' : '' };
   }
+  /* r74: a small key under each list that shows the dots (main screen, a customer, a route, a location). */
+  function dotKey() {
+    return '<div class="dkey"><span class="kt">Days since last inventory</span><span><span class="rdot g"></span>0\u20137</span><span><span class="rdot y"></span>8\u201314</span><span><span class="rdot r"></span>15+</span><span><span class="rdot none"></span>none yet</span></div>';
+  }
   function staleChip(st) { return st.stale ? ' <span class="chip amber">Not read in ' + st.stale + ' days</span>' : ''; }
 
   /* ---------- screens ---------- */
@@ -1218,7 +1223,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · ') + '<a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r73 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r73') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · ') + '<a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r74 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r74') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -1237,7 +1242,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       S.customers.map(function (c) {
         var ls = locationsOf(c.id), ad = ageDots(ls), tanks = ad.tanks, dots = ad.html;
         return '<a class="card link ccard" href="#/c/' + c.id + '"><div class="cmain">' + logoOf(c.id) + '<div class="nm">' + esc(c.name) + '</div><div class="ds">' + ls.length + ' location' + (ls.length === 1 ? '' : 's') + ' · ' + tanks + ' tank' + (tanks === 1 ? '' : 's') + '</div>' + (canManage(c) && todoOf(c.id).length ? '<div><span class="chip amber">' + needText(todoOf(c.id).length) + '</span></div>' : '') + '</div>' + dots + '</a>';
-      }).join('') + '</div>' +
+      }).join('') + '</div>' + (S.customers.length ? dotKey() : '') +
       (isInstalled() || RO() ? '' : '<a class="btn light installbtn" href="#/install">Put this app on your phone</a>') +
       (RO() ? '<div class="tools"><button class="btn light small" data-act="sync">Refresh now</button></div>' : LIVE ? '<div class="tools"><button class="btn light small" data-act="sync">Send and refresh now</button>' + (pass() && !S.passBad ? ' <button class="btn light small" data-act="copypass">Copy my sign-in</button>' : '') + '</div>' + (pass() && !S.passBad ? '<div class="ds">Copy my sign-in is for the home screen icon: copy here, open the icon, press Paste my sign-in.</div>' +
         '<div id="copybox" class="card form" style="display:none"><div class="ds cmsg"></div><textarea readonly rows="3" style="font-size:12px;word-break:break-all"></textarea>' + (navigator.share ? '<button class="btn light small" data-act="sharepass">Send it another way (Share)</button>' : '') + '</div>' : '') : '<div class="tools"><button class="btn light small" data-act="reset">Start the test over</button></div>');
@@ -1280,7 +1285,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     }).join('');
     if (loose.length) body += (routes.length ? '<div class="lbl sec">Not on a route</div>' : '') + loose.map(function (l) { return locCard(l); }).join('');
     if (!routes.length && !loose.length) body += '<div class="empty">No locations yet.</div>';
-    body += '</div><a class="btn light" href="#/fill/' + cid + '">Fill planner</a>';
+    body += '</div>' + (routes.length || loose.length ? dotKey() : '') + '<a class="btn light" href="#/fill/' + cid + '">Fill planner</a>';
     if (canManage(c)) body += '<a class="btn light" href="#/inv/' + cid + '">Inventory sheet (Excel)</a>';      // r66: the account manager only (Mark, 12/15)
     if (maintOn()) { var mo = maintOfCustomer(cid).filter(function (m) { return m.open; }).length; body += '<a class="btn light mbtn" href="#/maint/' + cid + '">Maintenance requests' + (mo ? ' <span class="chip amber">' + mo + ' open</span>' : '') + '</a>'; }
     body += mayAdd(cid) ? '<a class="btn light" href="#/add/' + cid + '">+ Add a location</a>' : '';
@@ -1530,7 +1535,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     var c = customer(cid), ls = c ? inRoute(cid, key) : []; if (!c || !key || !ls.length) return customerScreen(cid);
     var need = ls.filter(function (l) { return gpsMissing(l) > 0; }).length;
     var body = (need ? '<div class="ds gpscount"><span class="chip red">' + need + ' of ' + ls.length + '</span> location' + (ls.length === 1 ? '' : 's') + ' on this route still need' + (need === 1 ? 's' : '') + ' lat and long.</div>' : '') +
-      ls.map(function (l) { return locCard(l); }).join('') + (mayAdd(cid) ? '<a class="btn light" href="#/add/' + cid + '/' + encodeURIComponent(key) + '">+ Add a location to this route</a>' : '');
+      ls.map(function (l) { return locCard(l); }).join('') + dotKey() + (mayAdd(cid) ? '<a class="btn light" href="#/add/' + cid + '/' + encodeURIComponent(key) + '">+ Add a location to this route</a>' : '');
     return shell('Route ' + routeOf(ls[0]), '/c/' + cid, body, esc(c.name));
   }
   function locationScreen(lid) {
@@ -1541,7 +1546,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       return '<a class="card link" href="#/t/' + t.id + '"><div class="nm">' + readDot(st) + tankName(t) + ' <span class="prod">' + esc(t.product) + '</span></div>' +
         '<div class="ds">' + (t.batch ? 'Batch tank' : wells.length + ' well' + (wells.length === 1 ? '' : 's') + ' · set at ' + n1(st.setQpd) + ' qt/day') +
         (st.last ? ' · ' + n1(FI.num(st.last.gallons)) + ' gal on ' + dDate(st.last.at) + (st.since > 0 ? ' + ' + n1(st.since) + ' delivered' : '') : '') + '</div><div>' + chip(st) + (maintOn() ? maintChip(maintOf(t.id).filter(function (m) { return m.open; }).length) : '') + '</div></a>';
-    }).join('') + (mayAdd(l.cid) ? '<a class="btn light" href="#/addtank/' + lid + '">+ Add a tank</a>' : '') + (!LIVE && S.user.canAdd ?
+    }).join('') + (ts.length ? dotKey() : '') + (mayAdd(l.cid) ? '<a class="btn light" href="#/addtank/' + lid + '">+ Add a tank</a>' : '') + (!LIVE && S.user.canAdd ?
       '<div class="card form"><label>Route (leave blank for none)<input id="routeedit" type="text" list="routes" autocomplete="off" value="' + esc(routeOf(l)) + '"></label>' + routeList(l.cid) + '<button class="btn light small" data-act="setroute" data-lid="' + lid + '">Save route</button></div>' : '');
     var rk = FI.nameKey(routeOf(l));
     return shell(l.name, rk ? '/r/' + l.cid + '/' + encodeURIComponent(rk) : '/c/' + l.cid, body, esc(customer(l.cid).name) + (rk ? ' · Route ' + esc(routeOf(l)) : '') + (l.added ? ' · added by ' + esc(l.added.by) + ' on ' + dDate(l.added.at) : ''));
