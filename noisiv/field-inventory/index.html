@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, version (r72)
+  NoisiV - TankIQ, version (r73)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -1197,6 +1197,17 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     var d = Math.max(0, Math.floor(FI.daysBetween(st.last.at, new Date().toISOString())));
     return '<span class="rdot ' + (d <= 7 ? 'g' : d <= 14 ? 'y' : 'r') + '" title="Last inventory ' + d + ' day' + (d === 1 ? '' : 's') + ' ago"></span>';
   }
+  /* The green / yellow / red counts for a set of locations (a customer's card, and each route's card since r73): the same
+     colors as the dot on each tank, days since its last inventory, plus a gray ring count for tanks with no reading yet. */
+  function ageDots(ls) {
+    var tanks = 0, n = { g: 0, y: 0, r: 0, none: 0 }, now = new Date().toISOString();
+    ls.forEach(function (l) { tanksOf(l.id).forEach(function (t) {
+      tanks++; var st = status(t.id);
+      if (!st.last) { n.none++; return; }
+      var d = Math.max(0, Math.floor(FI.daysBetween(st.last.at, now))); n[d <= 7 ? 'g' : d <= 14 ? 'y' : 'r']++;
+    }); });
+    return { tanks: tanks, n: n, html: tanks ? '<div class="cdots" title="Tanks by days since the last inventory: 0 to 7 green, 8 to 14 yellow, 15 or more red">' + ['g', 'y', 'r'].map(function (k) { return '<span><span class="rdot ' + k + '"></span>' + n[k] + '</span>'; }).join('') + (n.none ? '<span><span class="rdot none"></span>' + n.none + '</span>' : '') + '</div>' : '' };
+  }
   function staleChip(st) { return st.stale ? ' <span class="chip amber">Not read in ' + st.stale + ' days</span>' : ''; }
 
   /* ---------- screens ---------- */
@@ -1207,7 +1218,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
       '<header>' + (back ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · ') + '<a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r72 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r72') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · ') + '<a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r73 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r73') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
@@ -1224,13 +1235,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     var body = (RO() ? '<div class="who">View only</div>' : '<div class="who">Signed in as <b>' + esc(S.user.name || 'you') + '</b>' + (S.user.canAdd ? ' (account manager)' : '') + '</div>') + notice +
       '<div id="custs">' +
       S.customers.map(function (c) {
-        var ls = locationsOf(c.id), tanks = 0, n = { g: 0, y: 0, r: 0, none: 0 }, now = new Date().toISOString();
-        ls.forEach(function (l) { tanksOf(l.id).forEach(function (t) {        // the same colors as the dot on each tank: days since its last inventory
-          tanks++; var st = status(t.id);
-          if (!st.last) { n.none++; return; }
-          var d = Math.max(0, Math.floor(FI.daysBetween(st.last.at, now))); n[d <= 7 ? 'g' : d <= 14 ? 'y' : 'r']++;
-        }); });
-        var dots = tanks ? '<div class="cdots" title="Tanks by days since the last inventory: 0 to 7 green, 8 to 14 yellow, 15 or more red">' + ['g', 'y', 'r'].map(function (k) { return '<span><span class="rdot ' + k + '"></span>' + n[k] + '</span>'; }).join('') + (n.none ? '<span><span class="rdot none"></span>' + n.none + '</span>' : '') + '</div>' : '';
+        var ls = locationsOf(c.id), ad = ageDots(ls), tanks = ad.tanks, dots = ad.html;
         return '<a class="card link ccard" href="#/c/' + c.id + '"><div class="cmain">' + logoOf(c.id) + '<div class="nm">' + esc(c.name) + '</div><div class="ds">' + ls.length + ' location' + (ls.length === 1 ? '' : 's') + ' · ' + tanks + ' tank' + (tanks === 1 ? '' : 's') + '</div>' + (canManage(c) && todoOf(c.id).length ? '<div><span class="chip amber">' + needText(todoOf(c.id).length) + '</span></div>' : '') + '</div>' + dots + '</a>';
       }).join('') + '</div>' +
       (isInstalled() || RO() ? '' : '<a class="btn light installbtn" href="#/install">Put this app on your phone</a>') +
@@ -1270,7 +1275,8 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     body += '<div id="cbody">';
     if (routes.length) body += '<div class="lbl sec">Routes</div>' + routes.map(function (r) {
       var ls = inRoute(cid, FI.nameKey(r));
-      return '<a class="card link route" href="#/r/' + cid + '/' + encodeURIComponent(FI.nameKey(r)) + '"><div class="nm">Route ' + esc(r) + '</div><div class="ds">' + ls.length + ' location' + (ls.length === 1 ? '' : 's') + '</div><div>' + worstChip(ls) + '</div></a>';
+      var ad = ageDots(ls);      // r73: each route shows its own green / yellow / red counts, like the customer card
+      return '<a class="card link route ccard" href="#/r/' + cid + '/' + encodeURIComponent(FI.nameKey(r)) + '"><div class="cmain"><div class="nm">Route ' + esc(r) + '</div><div class="ds">' + ls.length + ' location' + (ls.length === 1 ? '' : 's') + ' · ' + ad.tanks + ' tank' + (ad.tanks === 1 ? '' : 's') + '</div><div>' + worstChip(ls) + '</div></div>' + ad.html + '</a>';
     }).join('');
     if (loose.length) body += (routes.length ? '<div class="lbl sec">Not on a route</div>' : '') + loose.map(function (l) { return locCard(l); }).join('');
     if (!routes.length && !loose.length) body += '<div class="empty">No locations yet.</div>';
