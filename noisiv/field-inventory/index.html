@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, version (r74)
+  NoisiV - TankIQ, version (r75)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -27,6 +27,7 @@
   header { display: flex; justify-content: space-between; align-items: center; padding: 12px 0 2px; }
   .back { color: #E9EBE6; text-decoration: none; font-weight: 600; font-size: 15px; border: 1px solid #4B5544; border-radius: 999px; padding: 7px 15px; }
   .back.ghost { border: 0; padding: 0; }
+  .ciqrow { padding: 12px 0 0; } .ciqback { display: inline-block; background: #A6CF45; color: #10140B !important; border: 1px solid #A6CF45; border-radius: 999px; font-weight: 700; font-size: 14px; padding: 8px 14px; text-decoration: none; white-space: nowrap; }
   .card.ccard { display: flex; align-items: center; gap: 12px; } .cmain { flex: 1; min-width: 0; }
   .cdots { flex: none; display: flex; flex-direction: column; gap: 9px; margin-right: 4px; font-size: 17px; font-weight: 700; color: #E9EBE6; } .cdots > span { display: flex; align-items: center; } .cdots .rdot { margin-right: 9px; vertical-align: 0; }
   .legal { font-size: 11.5px; line-height: 1.5; opacity: .85; margin: 12px 6px 0; }
@@ -1221,10 +1222,17 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   function shell(title, back, body, sub, tool) {
     var net = netLine();
     return (LIVE ? '' : '<div class="test">TEST VERSION – made-up tanks. Nothing is sent anywhere.</div>') +
-      '<header>' + (back ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
+      (VIEW ? '<div class="ciqrow"><a class="ciqback" href="' + CUSTOMERIQ_HOME + '">\u2190 Back to CustomerIQ</a></div>' : '') +      /* r75: a customer's own people get the way back to CustomerIQ on every screen (Mark, 12/19) */
+      '<header>' + (back && !(VIEW && /^https:/.test(back)) ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · ') + '<a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r74 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r74') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · ') + '<a href="#/table">Readings table</a><br>' + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r75 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r75') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
+  /* r75: Back to CustomerIQ closes this tab (TankIQ opens in its own tab from the app); when the tab cannot close, it goes to the app instead. */
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a.ciqback') : null; if (!a) return;
+    e.preventDefault(); try { window.close(); } catch (x) {}
+    setTimeout(function () { if (!window.closed) location.href = CUSTOMERIQ_HOME; }, 350);
+  });
   function home() {
     if (LIVE && (!pass() || S.passBad) && !S.customers.length) {
       if (RO()) return shell('TankIQ', '', '<div class="card"><div class="nm">' + (S.passBad ? 'Your sign-in has run out' : 'Open TankIQ from CustomerIQ') + '</div><div class="ds">Open the CustomerIQ app and press TankIQ again.</div></div>');
