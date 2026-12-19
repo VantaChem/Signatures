@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>VantageIQ</title>
+<!--
+  VantageIQ full screen (v1). Opened from the CustomerIQ app's VantageIQ button. The dashboard link arrives after the # (it is never
+  sent to this server and nothing is stored in this page); only a Power BI link is shown. The top bar has the way back to CustomerIQ.
+-->
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #0F1211; overflow: hidden; }
+  body { font-family: Inter, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #E9EBE6; display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+  .bar { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; padding: 8px 12px; padding-top: calc(8px + env(safe-area-inset-top)); background: #0F1211; border-bottom: 1px solid #262C22; }
+  .back { flex: 0 0 auto; color: #10140B; background: #A6CF45; border: 1px solid #A6CF45; border-radius: 999px; font: inherit; font-weight: 700; font-size: 14px; padding: 8px 14px; cursor: pointer; white-space: nowrap; }
+  .nm { flex: 1 1 auto; min-width: 0; font-weight: 600; font-size: 14px; color: #C9CFC4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lg { flex: 0 0 auto; height: 26px; width: auto; display: block; }
+  .main { flex: 1 1 auto; position: relative; min-height: 0; background: #1B1F1C; }
+  .main iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .msg { padding: 28px 18px; color: #C9CFC4; font-size: 15px; line-height: 1.5; }
+  @media (max-width: 520px) { .nm { display: none; } .bar { justify-content: space-between; } .lg { height: 22px; } }
+  @media (max-width: 370px) { .lg { height: 15px; } .back { font-size: 13px; padding: 8px 12px; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button class="back" id="back" type="button">&#8592; Back to CustomerIQ</button>
+  <div class="nm" id="nm"></div>
+  <img class="lg" src="vantageiq-logo.png" alt="VantageIQ" width="1341" height="200">
+</div>
+<div class="main" id="main"><div class="msg">Loading&hellip;</div></div>
+<script>
+(function () {
+  'use strict';
+  var APP = 'https://vantachem.jotform.com/app/263304014627954';      // CustomerIQ - where Back goes when this tab cannot simply close
+  var KEY = 'viq.view';
+  function ok(u) { return /^https:\/\/app\.powerbi\.com\/(view|reportEmbed)\?/i.test(String(u || '')); }   // only a Power BI dashboard is ever shown here
+  function read() {
+    var out = { u: '', n: '' };
+    try {
+      String(location.hash || '').replace(/^#/, '').split('&').forEach(function (p) {
+        var i = p.indexOf('='); if (i < 1) return;
+        var k = p.slice(0, i), v = decodeURIComponent(p.slice(i + 1));
+        if (k === 'u' || k === 'n') out[k] = v;
+      });
+    } catch (e) {}
+    if (ok(out.u)) {                                                  // keep it for a reload, then take the link out of the address bar
+      try { sessionStorage.setItem(KEY, JSON.stringify(out)); } catch (e) {}
+      try { history.replaceState(null, '', location.pathname); } catch (e) {}
+      return out;
+    }
+    try { var s = JSON.parse(sessionStorage.getItem(KEY) || '{}'); if (ok(s.u)) return { u: s.u, n: String(s.n || '') }; } catch (e) {}
+    return { u: '', n: '' };
+  }
+  var d = read(), main = document.getElementById('main');
+  document.getElementById('nm').textContent = d.n.slice(0, 80);
+  if (d.n) document.title = 'VantageIQ - ' + d.n.slice(0, 80);
+  if (d.u) {
+    var f = document.createElement('iframe');
+    f.src = d.u; f.title = (d.n || 'VantageIQ') + ' dashboard'; f.setAttribute('allowfullscreen', 'true');
+    main.innerHTML = ''; main.appendChild(f);
+  } else {
+    main.innerHTML = '<div class="msg">This dashboard opens from the CustomerIQ app. Tap <b>Back to CustomerIQ</b> and choose VantageIQ there.</div>';
+  }
+  document.getElementById('back').addEventListener('click', function () {
+    try { window.close(); } catch (e) {}
+    setTimeout(function () { if (!window.closed) location.href = APP; }, 350);   // the tab would not close (opened another way): go to the app instead
+  });
+})();
+</script>
+</body>
+</html>
