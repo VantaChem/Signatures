@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, TEST version (t90)
+  NoisiV - TankIQ, TEST version (t91)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -159,6 +159,7 @@ input:disabled { opacity: .5; }
   body.ro a[href^="#/add"], body.ro a[href^="#/manage"], body.ro a[href^="#/fill"], body.ro a[href^="#/maint"], body.ro a[href^="#/deliv"], body.ro a[href^="#/dpick"], body.ro a[href^="#/install"],
   body.ro a[href^="#/out"], body.ro a[href^="#/fix"], body.ro a[href^="#/editloc"], body.ro a[href^="#/wells"], body.ro details.mgr,
   body.ro [data-act]:not([data-act="sync"]):not([data-act="csv"]):not([data-act="pmore"]):not([data-act="wopen"]):not([data-act="creport"]) { display: none !important; }
+  .mtxt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 2px 0 4px; } .mtxt .btn.small { margin-top: 6px; width: auto; flex: none; color: #A6CF45; border-color: #3A4A1E; }
   .crbox textarea { width: 100%; box-sizing: border-box; margin-top: 8px; } .crbox .btn { margin-top: 10px; } .crhelp { margin-top: 6px; }
 </style>
 </head>
@@ -1226,7 +1227,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (VIEW ? '<div class="ciqrow"><a class="ciqback" href="' + CUSTOMERIQ_HOME + '">\u2190 Back to CustomerIQ</a></div>' : '') +      /* r75: a customer's own people get the way back to CustomerIQ on every screen (Mark, 12/19) */
       '<header>' + (back && !(VIEW && /^https:/.test(back)) ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t90 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t90') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t91 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t91') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   /* r75: Back to CustomerIQ closes this tab (TankIQ opens in its own tab from the app); when the tab cannot close, it goes to the app instead. */
   document.addEventListener('click', function (e) {
@@ -1649,9 +1650,27 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     var t = tankOf(m.tid), l = t && locationOf(t.lid), wait = m.local && LIVE ? ' · <span class="wait">on this phone</span>' : '';
     return '<div class="mreq" data-mid="' + esc(m.id) + '">' + (withTank && t ? '<a class="flink mwhere" href="#/t/' + esc(t.id) + '">' + esc(l.name) + ' · ' + tankName(t) + ' · ' + esc(t.product) + '</a>' : '') +
       '<div class="mtext">' + esc(m.text) + '</div><div class="ds">Opened ' + dTime(m.at) + (m.by ? ' by ' + esc(m.by) : '') + (m.open ? wait : '') + '</div>' +
+      (m.open && textOutOn(m) ? '<div class="mtxt"><button class="btn light small" data-act="mtext" data-mid="' + esc(m.id) + '">Send to customer</button>' + (textSentAt(m.id) ? '<span class="ds">Text opened ' + dTime(textSentAt(m.id)) + ' on this phone</span>' : '') + '</div>' : '') +
       (m.open ? '<details class="fold"><summary><span class="tap">Close this out</span></summary><textarea class="mdone grow" rows="2" autocomplete="off" placeholder="What was done? (optional)"></textarea>' +
                 '<button class="btn small" data-act="mclose" data-mid="' + esc(m.id) + '">Close it out</button></details>'
               : '<div class="ds"><b>Closed</b> ' + dTime(m.closedAt) + (m.closedBy ? ' by ' + esc(m.closedBy) : '') + (m.done ? ': ' + esc(m.done) : '') + wait + '</div>') + '</div>';
+  }
+  /* r77 - "Send to customer" on an open maintenance request (Mark, 12/19): only for customers whose Settings tab says so. It opens the phone's own share sheet
+     (or its text app) with the location, tank, product and problem already written; the person picks the group text and presses send. Nothing is sent by TankIQ. */
+  function textOutOn(m) { if (RO()) return false; var c = custOfTank(m.tid); return !!c && (LIVE ? c.textOut === true : true); }
+  function textSentAt(mid) { return (S.textSent || {})[mid] || ''; }
+  function textFor(m) {
+    var t = tankOf(m.tid), l = t && locationOf(t.lid); if (!t || !l) return '';
+    return 'VantaChem maintenance notice\nLocation: ' + l.name + '\nTank: #' + t.no + '\nProduct: ' + t.product + '\nProblem: ' + text(m.text).replace(/\s+/g, ' ').trim();
+  }
+  function textSend(mid) {
+    var m = maintAll().filter(function (x) { return x.id === mid; })[0]; if (!m || !m.open || !textOutOn(m)) return;
+    var msg = textFor(m); if (!msg) return;
+    function mark() { (S.textSent = S.textSent || {})[mid] = new Date().toISOString(); save(); maintForce(); }
+    function bySms() { mark(); location.href = (/iPhone|iPad|iPod/.test(navigator.userAgent) ? 'sms:&body=' : 'sms:?body=') + encodeURIComponent(msg); }
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(msg).catch(function () {}); } catch (e) {}      // a copy to paste, whatever happens next
+    if (navigator.share) { navigator.share({ text: msg }).then(mark, function (e) { if (!e || e.name !== 'AbortError') bySms(); }); return; }
+    bySms();
   }
   function maintBox(tid) {
     var all = maintOf(tid), open = all.filter(function (m) { return m.open; }), closed = all.filter(function (m) { return !m.open; });
@@ -2312,7 +2331,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     else if (act === 'evdel') { e.preventDefault(); removeChange(b); }
     else if (act === 'daside') asideDelivery(b);
     else if (act === 'dplace') placeDelivery(b); else if (act === 'dunpick') unpickDelivery(b); else if (act === 'drulestop') stopRule(b);
-    else if (act === 'creport') custReport(b.getAttribute('data-tid')); else if (act === 'mopen') maintOpen(b.getAttribute('data-tid')); else if (act === 'mclose') maintClose(b.getAttribute('data-mid'), b);
+    else if (act === 'mtext') textSend(b.getAttribute('data-mid')); else if (act === 'creport') custReport(b.getAttribute('data-tid')); else if (act === 'mopen') maintOpen(b.getAttribute('data-tid')); else if (act === 'mclose') maintClose(b.getAttribute('data-mid'), b);
     else if (act === 'gps') gpsStart(b.getAttribute('data-tid')); else if (act === 'gpssave') gpsSave(b.getAttribute('data-tid')); else if (act === 'gpscancel') gpsCancel(b.getAttribute('data-tid'));
     else if (act === 'wopen') { var wb = b.parentNode.parentNode; wb.className = /\bopen\b/.test(wb.className) ? wb.className.replace(/\s*\bopen\b/, '') : wb.className + ' open'; }
     else if (act === 'pmore') { b.style.display = 'none'; document.getElementById('prest').style.display = ''; }
