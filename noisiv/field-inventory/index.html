@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, version (r77)
+  NoisiV - TankIQ, version (r78)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -78,6 +78,8 @@
   .btn.small { width: auto; display: inline-block; padding: 9px 14px; font-size: 14px; margin: 6px 0 0; }
   label { display: block; color: #C9CFC4; font-size: 14px; font-weight: 600; margin: 0 0 12px; }
   input[type=text], input[type=search], input[type=datetime-local], textarea { display: block; width: 100%; margin-top: 5px; background: #0F1211; color: #FFFFFF; border: 1px solid #4B5544; border-radius: 9px; padding: 12px; font-size: 16px; font-family: inherit; }
+  select { display: block; width: 100%; margin-top: 5px; background: #0F1211; color: #FFFFFF; border: 1px solid #4B5544; border-radius: 9px; padding: 12px; font-size: 16px; font-family: inherit; } select:focus { outline: 2px solid #A6CF45; outline-offset: 1px; }
+  #iv_p_days, #iv_p_year, #iv_p_q, #iv_p_m { margin-top: 10px; } [hidden] { display: none !important; }
   input:focus, textarea:focus { outline: 2px solid #A6CF45; outline-offset: 1px; }
   .search { margin: 0 0 12px; }
   .wells { margin-top: 6px; }
@@ -682,7 +684,8 @@ var FI_XLSX = (function () {
   function inventory(m, logoBytes) {
     var st = new Styles(), sheets = [], want = m.want || {}, tanks = m.tanks || [], dels = want.spend ? (m.deliveries || []) : [];
     var calc = tanks.map(function (t) { return tankMath(t, m); });
-    var period = 'Last ' + m.days + ' day' + (m.days === 1 ? '' : 's') + ': ' + dText(new Date(m.runAt.getTime() - m.days * 86400000)) + ' to ' + dText(m.runAt);
+    var period = m.period ? m.period.label + ': ' + dText(m.period.from) + ' to ' + dText(m.period.to)      /* r78: last N days, or a year, a quarter or a month */
+      : 'Last ' + m.days + ' day' + (m.days === 1 ? '' : 's') + ': ' + dText(new Date(m.runAt.getTime() - m.days * 86400000)) + ' to ' + dText(m.runAt);
     var sample = m.sample ? 'SAMPLE: the tanks, readings, deliveries and prices in this file are made up.' : '';
 
     if (want.inv) {
@@ -1227,7 +1230,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (VIEW ? '<div class="ciqrow"><a class="ciqback" href="' + CUSTOMERIQ_HOME + '">\u2190 Back to CustomerIQ</a></div>' : '') +      /* r75: a customer's own people get the way back to CustomerIQ on every screen (Mark, 12/19) */
       '<header>' + (back && !(VIEW && /^https:/.test(back)) ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r77 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r77') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r78 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r78') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   /* r75: Back to CustomerIQ closes this tab (TankIQ opens in its own tab from the app); when the tab cannot close, it goes to the app instead. */
   document.addEventListener('click', function (e) {
@@ -2175,11 +2178,48 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       '<label class="check"><input type="radio" name="iv_by" value="prod" checked> Product</label>' +
       '<label class="check"><input type="radio" name="iv_by" value="loc"> Location</label>' +
       '<label class="check"><input type="radio" name="iv_by" value="both"> Both</label>' +
-      '<div class="lbl sp">Deliveries and spend: how many days back</div><label class="ds" for="iv_days">Number of days (30 = the last 30 days)</label><input id="iv_days" type="text" inputmode="numeric" value="30">' +
+      '<div class="lbl sp">Deliveries and spend: which period</div>' + invPeriodFields() +
       '<div class="ds">' + (LIVE ? 'Inventory works with no service. Spend needs service, because the prices come from the field tickets.' : 'In this test the deliveries and prices on the sheet are made up.') + '</div></div>' +
       '<div class="err" id="iv_err"></div><button class="btn" type="button" data-act="invxlsx" data-cid="' + esc(cid) + '">Download the inventory sheet (Excel)</button>' +
       '<div class="ds line">The file downloads to this device and opens in Excel, Google Sheets or Numbers. Only the account manager sees this button.</div>';
     return shell('Inventory sheet', '/c/' + cid, body, c.name);
+  }
+  /* r78 - the period for deliveries and spend (Mark, 12/19): the last number of days, or a whole year, or one quarter of a year, or one month of a year.
+     One choice at a time: picking Quarter shows the year and the quarter only, picking Month shows the year and the month only, so the two can never be mixed. */
+  var IV_FIRST_YEAR = 2026, IV_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], IV_QS = ['1st quarter (January - March)', '2nd quarter (April - June)', '3rd quarter (July - September)', '4th quarter (October - December)'];
+  function invPeriodFields() {
+    var now = new Date(), y = now.getFullYear(), years = '', i;
+    for (i = Math.max(y, IV_FIRST_YEAR); i >= IV_FIRST_YEAR; i--) years += '<option value="' + i + '"' + (i === y ? ' selected' : '') + '>' + i + '</option>';
+    return '<label class="ds" for="iv_kind">Show</label><select id="iv_kind"><option value="days" selected>The last number of days</option><option value="year">A whole year</option><option value="quarter">One quarter</option><option value="month">One month</option></select>' +
+      '<div id="iv_p_days"><label class="ds" for="iv_days">Number of days (30 = the last 30 days)</label><input id="iv_days" type="text" inputmode="numeric" value="30"></div>' +
+      '<div id="iv_p_year" hidden><label class="ds" for="iv_year">Year</label><select id="iv_year">' + years + '</select></div>' +
+      '<div id="iv_p_q" hidden><label class="ds" for="iv_q">Quarter</label><select id="iv_q">' + IV_QS.map(function (t, k) { return '<option value="' + (k + 1) + '"' + (k === Math.floor(now.getMonth() / 3) ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>' +
+      '<div id="iv_p_m" hidden><label class="ds" for="iv_m">Month</label><select id="iv_m">' + IV_MONTHS.map(function (t, k) { return '<option value="' + (k + 1) + '"' + (k === now.getMonth() ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>';
+  }
+  function invPeriodShow() {
+    var k = (document.getElementById('iv_kind') || {}).value || 'days', on = function (id, yes) { var e = document.getElementById(id); if (e) e.hidden = !yes; };
+    on('iv_p_days', k === 'days'); on('iv_p_year', k !== 'days'); on('iv_p_q', k === 'quarter'); on('iv_p_m', k === 'month');
+  }
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'iv_kind') invPeriodShow(); });
+  function ivDay(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  /** What was picked -> { kind, days, from, to (yyyy-mm-dd), fromD, toD, label } or { err }. A period still running ends today on the sheet. */
+  function invPeriod(now) {
+    now = now || new Date();
+    var kind = (document.getElementById('iv_kind') || {}).value || 'days', val = function (id) { return Math.round(FI.num((document.getElementById(id) || {}).value)); };
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), a, b, label, days = null;
+    if (kind === 'days') {
+      days = val('iv_days'); if (!(days >= 1 && days <= 730)) return { err: 'Type the number of days, from 1 to 730.' };
+      a = new Date(today.getTime()); a.setDate(a.getDate() - days); b = today; label = 'Last ' + days + ' day' + (days === 1 ? '' : 's');
+    } else {
+      var y = val('iv_year'); if (!(y >= IV_FIRST_YEAR && y <= now.getFullYear())) return { err: 'Pick the year.' };
+      if (kind === 'year') { a = new Date(y, 0, 1); b = new Date(y, 11, 31); label = 'Year ' + y; }
+      else if (kind === 'quarter') { var q = val('iv_q'); if (!(q >= 1 && q <= 4)) return { err: 'Pick the quarter.' }; a = new Date(y, (q - 1) * 3, 1); b = new Date(y, q * 3, 0); label = ['1st', '2nd', '3rd', '4th'][q - 1] + ' quarter ' + y; }
+      else if (kind === 'month') { var mo = val('iv_m'); if (!(mo >= 1 && mo <= 12)) return { err: 'Pick the month.' }; a = new Date(y, mo - 1, 1); b = new Date(y, mo, 0); label = IV_MONTHS[mo - 1] + ' ' + y; }
+      else return { err: 'Pick the period.' };
+      if (a > today) return { err: label + ' has not started yet.' };
+      if (b > today) { b = today; label += ' (so far)'; }
+    }
+    return { kind: kind, days: days, from: ivDay(a), to: ivDay(b), fromD: a, toD: b, label: label };
   }
   /** Every active tank of a customer with its last reading, for the sheet. */
   function invTanks(cid) {
@@ -2193,32 +2233,33 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     return out.sort(function (a, b) { return String(a.route).localeCompare(String(b.route), 'en', { numeric: true }) || a.loc.localeCompare(b.loc, 'en', { numeric: true }) || a.no - b.no; });
   }
   /** The tank deliveries of the last `days` days with their price. The real page asks the tracker (account manager only); the test page makes them up. */
-  function invDeliveries(cid, days) {
+  function invDeliveries(cid, per) {
     if (!LIVE) {
-      var cut = new Date(Date.now() - days * 86400000).toISOString(), price = function (p) { var k = prodKey(p), n = 0; for (var i = 0; i < k.length; i++) n += k.charCodeAt(i); return 9 + (n % 1200) / 100; };
-      return Promise.resolve((S.deliveries || []).filter(function (d) { var t = tankOf(d.tid), l = t && locationOf(t.lid); return l && l.cid === cid && d.at >= cut; }).map(function (d) {
+      var price = function (p) { var k = prodKey(p), n = 0; for (var i = 0; i < k.length; i++) n += k.charCodeAt(i); return 9 + (n % 1200) / 100; };
+      return Promise.resolve((S.deliveries || []).filter(function (d) { var t = tankOf(d.tid), l = t && locationOf(t.lid); return l && l.cid === cid && ivDay(new Date(d.at)) >= per.from && ivDay(new Date(d.at)) <= per.to; }).map(function (d) {
         var t = tankOf(d.tid), l = locationOf(t.lid); return { date: new Date(d.at), ticket: d.ticket, loc: l.name, no: t.no, product: d.product || t.product, gallons: FI.num(d.gallons), price: price(d.product || t.product) };
       }).sort(function (a, b) { return a.date - b.date; }));
     }
     if (!navigator.onLine || !pass()) return Promise.reject(new Error('Spend needs service. Try again when you have it, or untick Spend.'));
-    return fetch(LIVE.api + '?fi=save', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t: pass(), act: 'report', cid: cid, days: days }) }).then(jsonOf).then(function (a) {
+    return fetch(LIVE.api + '?fi=save', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(per.kind === 'days' ? { t: pass(), act: 'report', cid: cid, days: per.days } : { t: pass(), act: 'report', cid: cid, from: per.from, to: per.to }) }).then(jsonOf).then(function (a) {
+      if (a && a.ok && per.kind !== 'days' && (a.from !== per.from || a.to !== per.to)) throw new Error('The tracker cannot do a year, quarter or month yet. Use the number of days for now.');      // an older tracker would quietly answer with the last 30 days
       if (!a || !a.ok || !a.deliveries) throw new Error(a && a.why === 'pass' ? 'Your sign-in has run out. Open this page from NoisiV again.' : (a && a.msg) || 'The tracker could not send the deliveries right now. Try again in a minute, or untick Spend.');
       return a.deliveries.map(function (d) { var p = String(d.date || '').split('-'); return { date: p.length === 3 ? new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])) : null, ticket: d.ticket, loc: d.to || d.loc, no: d.no === null || d.no === undefined ? null : FI.num(d.no), product: d.product, gallons: FI.num(d.gallons), price: d.price === null || d.price === undefined || d.price === '' ? null : FI.num(d.price) }; });
     });
   }
   function invSheet(cid, btn) {
     var c = customer(cid), err = document.getElementById('iv_err'); if (!c || !canManage(c)) return;
-    var by = (document.querySelector('input[name="iv_by"]:checked') || {}).value || 'prod', days = Math.round(FI.num(document.getElementById('iv_days').value));
+    var by = (document.querySelector('input[name="iv_by"]:checked') || {}).value || 'prod', per = invPeriod(), days = per.days;
     var want = { inv: document.getElementById('iv_inv').checked, spend: document.getElementById('iv_spend').checked, byLoc: by === 'loc' || by === 'both', byProd: by === 'prod' || by === 'both' };
     var say = function (t) { if (err) err.textContent = t; if (btn) { btn.disabled = false; btn.textContent = 'Download the inventory sheet (Excel)'; } };
     if (!want.inv && !want.spend) return say('Tick Inventory, Spend, or both.');
-    if (want.spend && !(days >= 1 && days <= 730)) return say('Type the number of days, from 1 to 730.');
-    if (!(days >= 1)) days = 30;
+    if (want.spend && per.err) return say(per.err);
+    if (per.err) { per = { kind: 'days', days: 30, label: 'Last 30 days' }; days = 30; }                              // inventory only: the period is not used
     if (err) err.textContent = ''; if (btn) { btn.disabled = true; btn.textContent = 'Building the sheet…'; }
     var logo = fetch('vantachem-logo.png').then(function (r) { return r.ok ? r.arrayBuffer() : null; }).then(function (b) { return b ? new Uint8Array(b) : null; }).catch(function () { return null; });
-    Promise.all([want.spend ? invDeliveries(cid, days) : Promise.resolve([]), logo]).then(function (got) {
+    Promise.all([want.spend ? invDeliveries(cid, per) : Promise.resolve([]), logo]).then(function (got) {
       var now = new Date(), sd = FI.num(c.staleDays);
-      var file = FI_XLSX.inventory({ customer: c.name, runAt: now, by: S.user.name || S.user.email || '', staleDays: sd >= 0 ? sd : 14, lowGal: FI.num(c.lowGal) > 0 ? FI.num(c.lowGal) : 0, days: days, want: want, sample: !LIVE,
+      var file = FI_XLSX.inventory({ customer: c.name, runAt: now, by: S.user.name || S.user.email || '', staleDays: sd >= 0 ? sd : 14, lowGal: FI.num(c.lowGal) > 0 ? FI.num(c.lowGal) : 0, days: days, period: per.fromD ? { label: per.label, from: per.fromD, to: per.toD } : null, want: want, sample: !LIVE,
         tanks: want.inv ? invTanks(cid) : [], deliveries: got[0] }, got[1]);
       if (!file) return say('There is nothing to put on the sheet.');
       var day = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
