@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, version (r78)
+  NoisiV - TankIQ, version (r79)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -82,6 +82,7 @@
   #iv_p_days, #iv_p_year, #iv_p_q, #iv_p_m { margin-top: 10px; } [hidden] { display: none !important; }
   input:focus, textarea:focus { outline: 2px solid #A6CF45; outline-offset: 1px; }
   .search { margin: 0 0 12px; }
+  #fq { margin: 4px 0 6px; } #fqnote { margin: 0 0 4px; }
   .wells { margin-top: 6px; }
   .wrow { display: grid; grid-template-columns: 1fr 84px 84px; gap: 8px; align-items: center; margin-bottom: 8px; }
   .clogo { display: inline-block; background: #FFFFFF; border-radius: 8px; padding: 6px 10px; margin: 0 0 8px; line-height: 0; } .clogo img { display: block; height: 34px; width: auto; max-width: 100%; }
@@ -1230,7 +1231,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (VIEW ? '<div class="ciqrow"><a class="ciqback" href="' + CUSTOMERIQ_HOME + '">\u2190 Back to CustomerIQ</a></div>' : '') +      /* r75: a customer's own people get the way back to CustomerIQ on every screen (Mark, 12/19) */
       '<header>' + (back && !(VIEW && /^https:/.test(back)) ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r78 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r78') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r79 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r79') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   /* r75: Back to CustomerIQ closes this tab (TankIQ opens in its own tab from the app); when the tab cannot close, it goes to the app instead. */
   document.addEventListener('click', function (e) {
@@ -2278,6 +2279,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       '<div><label class="ds" for="fg">Gallons in tank</label><input id="fg" type="text" inputmode="decimal" value="' + esc(c.lowGal > 0 ? c.lowGal : '') + '" placeholder="off"></div></div>' +
       '<div class="lbl sp">Or with room for at least</div><label class="ds" for="fr">Gallons of empty space in the tank</label><input id="fr" type="text" inputmode="decimal" placeholder="off (for example 100)">' +
       '<div class="ds">The first two numbers come from the master file. Change any of them here for this look only. A tank shows when it meets any one of them.</div></div>' +
+      '<input class="search" id="fq" type="search" placeholder="Find a location, route or product" autocomplete="off"><div id="fqnote" class="ds" style="display:none"></div>' +
       '<div id="fills"></div>';
     return shell('Fill planner', '/c/' + cid, body, c.name);
   }
@@ -2291,10 +2293,27 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       var room = 0; g.rows.forEach(function (r) { if (isFinite(r.room)) room += r.room; });
       return '<div class="fgrp"><b>' + esc(g.name) + '</b> <span class="ds">' + g.rows.length + ' tank' + (g.rows.length === 1 ? '' : 's') + (room > 0 ? ' · can take ' + n1(room, 0) + ' gal in all' : '') + '</span></div>' + g.rows.map(fillCard).join('');
     }).join('') : '<div class="empty">No tank is at or below those numbers.</div>';
+    fillFind();
     return rows;
   }
+  /** t93: the search box on the fill planner. It only narrows what is on the screen: every ticked tank still goes on the fill sheet, shown or not. Each word typed has to be in the location, tank, route or product. */
+  function fillFind() {
+    var q = document.getElementById('fq'), box = document.getElementById('fills'), note = document.getElementById('fqnote'); if (!q || !box) return;
+    var words = String(q.value || '').split(/\s+/).map(FI.nameKey).filter(Boolean), all = 0, shown = 0, hidTick = 0, head = null, inHead = 0;
+    var close = function () { if (head) head.style.display = inHead ? '' : 'none'; };
+    Array.prototype.forEach.call(box.children, function (el) {
+      if (el.className.indexOf('fgrp') >= 0) { close(); head = el; inHead = 0; return; }
+      if (el.className.indexOf('frow') < 0) return;
+      var k = el.getAttribute('data-k') || '', hit = words.every(function (w) { return k.indexOf(w) >= 0; });
+      el.style.display = hit ? '' : 'none'; all++; if (hit) { shown++; inHead++; } else if (el.querySelector('.fck').checked) hidTick++;
+    });
+    close();
+    q.style.display = all ? '' : 'none';
+    if (note) { note.style.display = words.length && all ? '' : 'none';
+      note.textContent = !words.length ? '' : (shown ? 'Showing ' + shown + ' of ' + all + ' tanks.' : 'No tank on this list matches. A tank only shows here when it meets the numbers above.') + (hidTick ? ' The fill sheet still includes the ' + hidTick + ' ticked tank' + (hidTick === 1 ? '' : 's') + ' not shown.' : ''); }
+  }
   function fillCard(r) {
-      return '<div class="card frow" data-tid="' + esc(r.tid) + '"><label class="fpick"><input type="checkbox" class="fck" checked> <span class="nm">' + esc(r.location) + ' · ' + esc(r.tank) + '</span></label>' +
+      return '<div class="card frow" data-tid="' + esc(r.tid) + '" data-k="' + esc(FI.nameKey(r.location + ' ' + r.tank + ' ' + (r.route ? 'route ' + r.route : '') + ' ' + r.product)) + '"><label class="fpick"><input type="checkbox" class="fck" checked> <span class="nm">' + esc(r.location) + ' · ' + esc(r.tank) + '</span></label>' +
         '<div class="ds">' + esc(r.product || 'no product on file') + (r.route ? ' · Route ' + esc(r.route) : '') + '</div>' +
         '<div class="ds line"><b' + (r.why === 'gallons' || r.why === 'both' ? ' class="hot"' : '') + '>' + n1(r.gallons) + ' gal</b> in the tank' + (isFinite(r.size) ? ' of ' + n1(r.size, 0) : '') + ' · <b' + (r.why === 'days' || r.why === 'both' ? ' class="hot"' : '') + '>' + (isFinite(r.days) ? (r.days <= 0 ? 'may be empty' : 'about ' + Math.max(1, Math.round(r.days)) + ' days left') : 'no rate set') + '</b>' + (isFinite(r.room) ? ' · <b' + (r.why === 'room' ? ' class="hot"' : '') + '>room for ' + n1(r.room, 0) + ' gal</b>' : '') + ' · read ' + ago(r.read) + (r.since > 0 ? ' · includes ' + n1(r.since) + ' gal delivered since' : '') + '</div>' +
         '<div class="nrow"><span class="ds">Gallons to deliver</span><input class="fgal" type="text" inputmode="decimal" value="' + (isFinite(r.room) ? r.room : '') + '" placeholder="gal"></div></div>';
@@ -2388,6 +2407,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     else if (r.name === 'fill' && (el.id === 'fd' || el.id === 'fg' || el.id === 'fr')) fillList.last = fillList(r.arg);
     else if (r.name === 'add' && el.id === 'locname') dupCheck(r.arg);
     else if (el.id === 'mq') { var k = FI.nameKey(el.value), hit = 0; Array.prototype.forEach.call(document.querySelectorAll('.mcard'), function (c) { var on = !k || c.getAttribute('data-k').indexOf(k) >= 0; c.style.display = on ? '' : 'none'; if (on) hit++; }); document.getElementById('mnone').style.display = hit ? 'none' : ''; }
+    else if (el.id === 'fq') fillFind();
     else if (el.id === 'pq') { var pk2 = FI.nameKey(el.value); Array.prototype.forEach.call(document.querySelectorAll('#prest .prow'), function (c) { c.style.display = !pk2 || c.getAttribute('data-k').indexOf(pk2) >= 0 ? '' : 'none'; }); }
     else if (el.id === 'cq') document.getElementById('cresults').innerHTML = searchResults(el.value, el.getAttribute('data-cid')), document.getElementById('cbody').style.display = FI.nameKey(el.value).length >= 2 ? 'none' : '';
   });
