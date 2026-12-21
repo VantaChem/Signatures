@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, TEST version (t96)
+  NoisiV - TankIQ, TEST version (t97)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -115,6 +115,7 @@
   details.fold { margin: 8px 0 0; } details.fold > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 6px 0; } details.fold > summary::-webkit-details-marker { display: none; }
   .tap { color: #A6CF45; font-size: 13px; font-weight: 600; text-decoration: underline; } details.fold[open] > summary .tap { opacity: .7; }
   details.fold.mgr { margin: 4px 0 12px; text-align: center; } details.fold.mgr > summary { justify-content: center; }
+  details.fold.mgr > .card, details.fold.mgr > a.card { text-align: left; margin-top: 8px; }
   .clean .wblock .wsub { display: none; } .clean .wblock.open .wsub { display: grid; } .clean .wblock { padding: 8px 0 2px; border-top-width: 1px; } .clean .wn .tap { font-weight: 400; margin-left: 4px; }
   .clean .gpsbox .btn.light { padding: 9px; font-size: 14px; }
   .gpscount { margin: 2px 2px 10px; }
@@ -1040,7 +1041,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       retryLater();
       var r = route().name;
       if (r === 't') maintRedraw();
-      if (r === 't' || r === 'add' || r === 'addtank' || r === 'addwell' || r === 'wells' || r === 'fill' || r === 'edit' || r === 'editloc' || r === 'fix' || r === 'dpick') updateNet(); else if (r === 'maint') { updateNet(); maintRedraw(); } else render();   // never redraw under someone who is halfway through a reading
+      if (r === 't' || r === 'add' || r === 'addtank' || r === 'addwell' || r === 'wells' || r === 'fill' || r === 'edit' || r === 'editloc' || r === 'fix' || r === 'dpick' || (r === 'l' && document.querySelector('details.mgr[open]'))) updateNet(); else if (r === 'maint') { updateNet(); maintRedraw(); } else render();   // never redraw under someone who is halfway through a reading
     });
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { toast('This phone could not save. Free up space and try again.', true); return false; } }
@@ -1084,7 +1085,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   function tanksOf(lid) { return allTanksOf(lid).filter(function (t) { return !t.inactive; }); }                // inactive tanks keep their history but stay out of the lists
   function mayAdd(cid) { return LIVE ? canManage(customer(cid)) : !!S.user.canAdd; }                           // who may add locations, tanks and wells
   function canManage(c) { return RO() ? false : LIVE ? !!(c && c.manager) : !!S.user.canAdd; }                                  // the account manager (and the people who see everything)
-  /* a well's SET RATE: what it is supposed to run at (the account manager keeps it, under Edit tank information); "found at" and "left at" are what the pump was actually on */
+  /* a well's SET RATE: what it is supposed to run at (the account manager keeps it, under Manage this tank); "found at" and "left at" are what the pump was actually on */
   function setText(w) { var v = w ? FI.num(w.set) : NaN; return isFinite(v) && v >= 0 && w.set !== null && w.set !== '' ? n1(v, 2) : '\u2014'; }
   function setTotal(ws) { var t = 0, any = false; (ws || []).forEach(function (w) { var v = FI.num(w.set); if (isFinite(v) && w.set !== null && w.set !== '' && !w.off) { t += v; any = true; } }); return any ? n1(t, 2) : '\u2014'; }
   function linksOf(tid) { return S.links.filter(function (k) { return k.tid === tid; }); }
@@ -1270,7 +1271,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (VIEW ? '<div class="ciqrow"><a class="ciqback" href="' + CUSTOMERIQ_HOME + '">\u2190 Back to CustomerIQ</a></div>' : '') +      /* r75: a customer's own people get the way back to CustomerIQ on every screen (Mark, 12/19) */
       '<header>' + (back && !(VIEW && /^https:/.test(back)) ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t96 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t96') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t97 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t97') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   /* r75: Back to CustomerIQ closes this tab (TankIQ opens in its own tab from the app); when the tab cannot close, it goes to the app instead. */
   document.addEventListener('click', function (e) {
@@ -1328,6 +1329,8 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     var c = customer(cid); if (!c) return home();
     var routes = routesOf(cid), loose = inRoute(cid, ''), td = canManage(c) ? todoOf(cid) : [];
     var body = (fromNoisiv() && S.customers.length > 1 ? '<a class="btn light allc" href="#/">\u2039 All my customers</a>' : '') + logoOf(cid);      // r63: a real button at the top (Mark, 12/14)
+    var mgrC = canManage(c);      // r83 (Mark, 12/21): the "Edit tank information" page is gone. A tank is edited under "Manage this tank", a location under "Manage this location"; what was about the whole customer is on this screen.
+    if (mgrC) { var probs = (S.problems || []).filter(function (x) { return typeof x === 'string' && x.length > 20 && !(S.assign && /^Delivery not matched/.test(x)); }); if (probs.length) body += '<div class="warn">' + probs.map(esc).join('<br>') + '</div>'; }
     if (td.length) body += '<a class="warn wlink" href="#/deliv/' + cid + '"><b>' + needText(td.length) + '.</b> Tap here to say which tank got ' + (td.length === 1 ? 'it' : 'them') + '.</a>';
     if (routes.length || loose.length) body += '<input class="search" id="cq" data-cid="' + esc(cid) + '" type="search" placeholder="Find a location or well" autocomplete="off"><div id="cresults"></div>';
     body += '<div id="cbody">';
@@ -1341,26 +1344,14 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     body += '</div>' + (routes.length || loose.length ? dotKey() : '') + '<a class="btn light" href="#/fill/' + cid + '">Fill planner</a>';
     if (canManage(c)) body += '<a class="btn light" href="#/inv/' + cid + '">Inventory sheet (Excel)</a>';      // r66: the account manager only (Mark, 12/15)
     if (maintOn()) { var mo = maintOfCustomer(cid).filter(function (m) { return m.open; }).length; body += '<a class="btn light mbtn" href="#/maint/' + cid + '">Maintenance requests' + (mo ? ' <span class="chip amber">' + mo + ' open</span>' : '') + '</a>'; }
+    if (mgrC && S.assign) { var nd = todoOf(cid).length; body += '<a class="btn light" href="#/deliv/' + cid + '">Deliveries' + (nd ? ' (' + needText(nd) + ')' : '') + '</a>'; }
     body += mayAdd(cid) ? '<a class="btn light" href="#/add/' + cid + '">+ Add a location</a>' : '';
-    return shell(c.name, fromNoisiv() ? (RO() ? CUSTOMERIQ_HOME : NOISIV_HOME) : '/', body, routes.length ? 'Pick a route or a location' : 'Pick a location', canManage(c) ? '<a class="back tool" href="#/manage/' + cid + '">Edit tank information</a>' : '');
+    if (mgrC && gpsOn()) body += '<div class="ds gpscount">Lat and long captured: ' + gpsCount(cid) + '.</div>';
+    if (mgrC) { var hid = allLocationsOf(cid).filter(function (x) { return !shown(x); });      // every tank there is inactive: out of the lists, but the account manager can still get to it
+      if (hid.length) body += '<details class="fold mgr"><summary><span class="tap">Inactive locations (' + hid.length + ')</span></summary>' + hid.map(function (x) { return '<a class="card link" href="#/l/' + x.id + '"><div class="nm">' + esc(x.name) + '</div><div class="ds">Every tank here is inactive. Open it to make one active again.</div></a>'; }).join('') + '</details>'; }
+    return shell(c.name, fromNoisiv() ? (RO() ? CUSTOMERIQ_HOME : NOISIV_HOME) : '/', body, routes.length ? 'Pick a route or a location' : 'Pick a location', '');
   }
 
-  /* ---------- account manager: put a tank inactive (kept, but out of the lists) or active again ---------- */
-  function manageScreen(cid) {
-    var c = customer(cid); if (!c || !canManage(c)) return home();
-    var ls = allLocationsOf(cid), off = 0, probs = (S.problems || []).filter(function (x) { return typeof x === 'string' && x.length > 20 && !(S.assign && /^Delivery not matched/.test(x)); }), nd = todoOf(cid).length;
-    var body = (probs.length ? '<div class="warn">' + probs.map(esc).join('<br>') + '</div>' : '') + '<a class="btn" href="#/add/' + cid + '">+ Add a location</a>' + (S.assign ? '<a class="btn light" href="#/deliv/' + cid + '">Deliveries' + (nd ? ' (' + needText(nd) + ')' : '') + '</a>' : '') + (gpsOn() ? '<div class="ds gpscount">Lat and long captured: ' + gpsCount(cid) + '.</div>' : '') + '<div class="card"><div class="ds">Press Edit on a location to change its name, its tanks\' products and sizes, and which tanks are active. An inactive tank keeps its readings but stops showing in the lists and the fill planner.' + (LIVE ? ' This needs service.' : '') + '</div></div>' +
-      '<input class="search" id="mq" type="search" placeholder="Find a location, well or product" autocomplete="off"><div id="mnone" class="empty" style="display:none">Nothing matches.</div>' +
-      ls.map(function (l) {
-        var ts = allTanksOf(l.id); if (!ts.length) return '';
-        var key = FI.nameKey(l.name + ' ' + routeOf(l) + ' ' + ts.map(function (t) { return t.product + ' ' + linksOf(t.id).map(function (w) { return w.well; }).join(' '); }).join(' '));
-        return '<div class="card mcard" data-k="' + esc(key) + '"><div class="mrow first"><span class="nm">' + esc(l.name) + '</span><a class="ebtn" href="#/editloc/' + l.id + '">Edit</a></div>' + ts.map(function (t) {
-          if (t.inactive) off++;
-          return '<div class="mrow"><span class="wn">' + tankName(t) + ' <span class="prod">' + esc(t.product) + '</span> <span class="prod">' + n1(FI.num(t.size)) + ' gal</span>' + (t.batch ? ' · batch' : '') + '</span>' + (t.inactive ? '<span class="chip inact">Inactive</span>' : '') + '</div>';
-        }).join('') + '</div>';
-      }).join('');
-    return shell('Edit tank information', '/c/' + cid, body, esc(c.name) + ' · ' + off + ' inactive');
-  }
   function gpsCount(cid) { var n = 0, got = 0; allLocationsOf(cid).forEach(function (l) { tanksOf(l.id).forEach(function (t) { n++; if (hasGps(t)) got++; }); }); return got + ' of ' + n + ' tank' + (n === 1 ? '' : 's'); }
   /* ---------- account manager: deliveries that need a tank, and what the tracker was told to remember ---------- */
   function tankLine(tid) { var t = tankOf(tid), l = t && locationOf(t.lid); return t && l ? esc(l.name) + ' · ' + tankName(t) : 'a tank that is no longer listed'; }
@@ -1463,22 +1454,23 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     S.rules = S.rules.filter(function (x) { return x !== r; }); save(); toast('Stopped.'); render();
   }
   /* account manager: change a tank's product or size, or a location's name */
-  function editLocScreen(lid) {
-    var l = locationOf(lid), c = l && customer(l.cid); if (!l || !canManage(c)) return home();
-    var body = '<div class="card form"><label>Location name<input type="text" id="ename" autocomplete="off" data-was="' + esc(l.name) + '" value="' + esc(l.name) + '"></label>' +
+  /* r83: what the account manager can change about ONE tank, inside "Manage this tank" on the tank's own screen (it used to be a page of its own, "Edit tank information") */
+  function tankEditCard(t) {
+    return '<div class="card form etank" data-tid="' + esc(t.id) + '" data-prod="' + esc(t.product) + '" data-size="' + esc(String(t.size)) + '" data-on="' + (t.inactive ? '0' : '1') + '"><div class="mrow first"><span class="nm">Tank information</span>' +
+      '<label class="sw ai"><input type="checkbox" class="eact"' + (t.inactive ? '' : ' checked') + '><span class="knob"></span><span class="swt"></span></label></div>' +
+      '<label>Product<input type="text" class="eprod" list="products" autocomplete="off" value="' + esc(t.product) + '"></label>' +
+      '<label>Tank size (gallons)<input type="text" class="esize" inputmode="decimal" autocomplete="off" value="' + esc(String(t.size)) + '"></label>' +
+      (t.batch ? '' : linksOf(t.id).map(function (w) { var v = FI.num(w.set), has = isFinite(v) && w.set !== null && w.set !== '';
+        return '<label>Set rate, quarts per day \u00b7 ' + esc(w.well) + '<input type="text" class="erate" inputmode="decimal" autocomplete="off" data-well="' + esc(w.well) + '" data-was="' + (has ? esc(String(v)) : '') + '" value="' + (has ? esc(String(v)) : '') + '"></label>'; }).join('')) +
+      '<div class="ds">An inactive tank keeps its readings but stops showing in the lists and the fill planner. Past readings keep the product they were taken with. The set rate is what the well is supposed to run at; changing it here does not change any reading.' + (LIVE ? ' Saving needs service.' : '') + '</div>' +
+      '<div id="terr" class="err"></div><button class="btn" data-act="editloc" data-tid="' + esc(t.id) + '">Save changes</button></div>';
+  }
+  /* r83: the location's own name and route, inside "Manage this location" on the location's screen */
+  function locEditCard(l) {
+    return '<div class="card form"><label>Location name<input type="text" id="ename" autocomplete="off" data-was="' + esc(l.name) + '" value="' + esc(l.name) + '"></label>' +
       '<label>Route (leave blank for none)<input type="text" id="eroute" list="routes" autocomplete="off" data-was="' + esc(routeOf(l)) + '" value="' + esc(routeOf(l)) + '" placeholder="East, West, 1, 2 ..."></label>' + routeList(l.cid) +
-      '<div class="ds">The tanks and all their past readings move with the name. Well names stay as they are.</div></div>' +
-      allTanksOf(lid).map(function (t) {
-        return '<div class="card form etank" data-tid="' + esc(t.id) + '" data-prod="' + esc(t.product) + '" data-size="' + esc(String(t.size)) + '" data-on="' + (t.inactive ? '0' : '1') + '"><div class="mrow first"><span class="nm">' + tankName(t) + (t.batch ? ' · batch' : '') + '</span>' +
-          '<label class="sw ai"><input type="checkbox" class="eact"' + (t.inactive ? '' : ' checked') + '><span class="knob"></span><span class="swt"></span></label></div>' +
-          '<label>Product<input type="text" class="eprod" autocomplete="off" value="' + esc(t.product) + '"></label>' +
-          '<label>Tank size (gallons)<input type="text" class="esize" inputmode="decimal" autocomplete="off" value="' + esc(String(t.size)) + '"></label>' +
-          (t.batch ? '' : linksOf(t.id).map(function (w) { var v = FI.num(w.set), has = isFinite(v) && w.set !== null && w.set !== '';
-            return '<label>Set rate, quarts per day \u00b7 ' + esc(w.well) + '<input type="text" class="erate" inputmode="decimal" autocomplete="off" data-well="' + esc(w.well) + '" data-was="' + (has ? esc(String(v)) : '') + '" value="' + (has ? esc(String(v)) : '') + '"></label>'; }).join('')) + '</div>';
-      }).join('') +
-      '<div class="ds">Past readings keep the product they were taken with. The set rate is what the well is supposed to run at; it shows beside "found at" and "left at" when a reading is taken, and changing it here does not change any reading.' + (LIVE ? ' Saving needs service.' : '') + '</div>' +
-      '<div id="err" class="err"></div><button class="btn" data-act="editloc" data-lid="' + esc(lid) + '">Save changes</button>';
-    return shell('Edit location', '/manage/' + c.id, body, esc(c.name));
+      '<div class="ds">The tanks and all their past readings move with the name. Well names stay as they are.' + (LIVE ? ' Saving needs service.' : '') + '</div>' +
+      '<div id="err" class="err"></div><button class="btn" data-act="editloc" data-lid="' + esc(l.id) + '">Save changes</button></div>';
   }
   /* account manager: correct or delete a reading */
   function fixScreen(rid) {
@@ -1529,10 +1521,10 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   }
   /** One Save for the whole location: only what changed is sent; the name goes last because it changes the tank ids. */
   function saveLocEdit(btn) {
-    var lid = btn.getAttribute('data-lid'), l = locationOf(lid), err = document.getElementById('err'); if (!l) return;
-    var cid = l.cid, name = FI.clean(document.getElementById('ename').value), ops = [], bad = '';
+    var t0 = btn.getAttribute('data-tid') ? tankOf(btn.getAttribute('data-tid')) : null, lid = t0 ? t0.lid : btn.getAttribute('data-lid'), l = locationOf(lid), err = document.getElementById(t0 ? 'terr' : 'err'); if (!l || !err) return;
+    var nEl = t0 ? null : document.getElementById('ename'), cid = l.cid, name = nEl ? FI.clean(nEl.value) : l.name, ops = [], bad = '', back = t0 ? '#/t/' + t0.id : '#/l/' + lid;
     if (!name) { err.textContent = 'Enter the location name.'; return; }
-    if (S.locations.some(function (x) { return x.cid === cid && x.id !== lid && FI.nameKey(x.name) === FI.nameKey(name); })) { err.textContent = 'There is already a location called ' + name + '.'; return; }
+    if (nEl && S.locations.some(function (x) { return x.cid === cid && x.id !== lid && FI.nameKey(x.name) === FI.nameKey(name); })) { err.textContent = 'There is already a location called ' + name + '.'; return; }
     Array.prototype.forEach.call(document.querySelectorAll('.etank'), function (box) {
       var t = tankOf(box.getAttribute('data-tid')); if (!t) return;
       var prod = FI.clean(box.querySelector('.eprod').value), size = FI.num(box.querySelector('.esize').value), active = box.querySelector('.eact').checked;
@@ -1546,15 +1538,15 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
         var v = FI.num(txt); if (txt === '' || !(v >= 0) || v > 100000) { bad = bad || tankName(t) + ': enter the set rate for ' + well + ' in quarts per day.'; return; }
         ops.push({ body: { act: 'setrate', tid: t.id, well: well, rate: v }, local: function () { S.links.forEach(function (k) { if (k.tid === t.id && k.well === well) k.set = v; }); } });
       });
-      if (active !== (box.getAttribute('data-on') === '1')) ops.push({ body: { act: 'tank', tid: t.id, active: active }, local: function () { if (active) delete t.inactive; else t.inactive = true; } });
+      if (active !== (box.getAttribute('data-on') === '1')) { ops.push({ body: { act: 'tank', tid: t.id, active: active }, local: function () { if (active) delete t.inactive; else t.inactive = true; } }); if (!active) back = '#/l/' + lid; }   // switched off: back to the location, where it now sits under "Inactive tanks"
     });
     if (bad) { err.textContent = bad; return; }
-    var rEl = document.getElementById('eroute'), route = rEl ? knownRoute(cid, rEl.value) : '';
+    var rEl = t0 ? null : document.getElementById('eroute'), route = rEl ? knownRoute(cid, rEl.value) : '';
     if (rEl && FI.nameKey(route) !== FI.nameKey(rEl.getAttribute('data-was')) ) ops.push({ body: { act: 'route', lid: lid, route: route }, local: function () { l.route = route; } });
-    if (name !== document.getElementById('ename').getAttribute('data-was')) ops.push({ body: { act: 'rename', lid: lid, name: name }, local: function () { l.name = name; }, rename: true });
+    if (nEl && name !== nEl.getAttribute('data-was')) { ops.push({ body: { act: 'rename', lid: lid, name: name }, local: function () { l.name = name; }, rename: true }); if (LIVE) back = '#/c/' + cid; }   // the tracker gives a renamed location back under its new name: wait for it on the customer's screen
     err.textContent = '';
-    if (!ops.length) { location.hash = '#/manage/' + cid; return; }
-    function finish(n) { save(); toast(n + ' change' + (n === 1 ? '' : 's') + ' saved.'); location.hash = '#/manage/' + cid; if (LIVE) sync(); }
+    if (!ops.length) { toast('Nothing was changed.'); return; }
+    function finish(n) { save(); toast(n + ' change' + (n === 1 ? '' : 's') + ' saved.'); if (location.hash === back) render(); else location.hash = back; if (LIVE) sync(); }
     if (!LIVE) { ops.forEach(function (o) { o.local(); }); return finish(ops.length); }
     if (!navigator.onLine || !pass()) { err.textContent = 'This needs service. Try again when you have it.'; return; }
     btn.disabled = true; btn.textContent = 'Saving\u2026';
@@ -1599,8 +1591,12 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       return '<a class="card link" href="#/t/' + t.id + '"><div class="nm">' + readDot(st) + tankName(t) + ' <span class="prod">' + esc(t.product) + '</span></div>' +
         '<div class="ds">' + (t.batch ? 'Batch tank' : wells.length + ' well' + (wells.length === 1 ? '' : 's') + ' · set at ' + n1(st.setQpd) + ' qt/day') +
         (st.last ? ' · ' + n1(FI.num(st.last.gallons)) + ' gal on ' + dDate(st.last.at) + (st.since > 0 ? ' + ' + n1(st.since) + ' delivered' : '') + predShort(st) : '') + '</div><div>' + chip(st) + (maintOn() ? maintChip(maintOf(t.id).filter(function (m) { return m.open; }).length) : '') + '</div></a>';
-    }).join('') + (ts.length ? dotKey() : '') + (mayAdd(l.cid) ? '<a class="btn light" href="#/addtank/' + lid + '">+ Add a tank</a>' : '') + (!LIVE && S.user.canAdd ?
-      '<div class="card form"><label>Route (leave blank for none)<input id="routeedit" type="text" list="routes" autocomplete="off" value="' + esc(routeOf(l)) + '"></label>' + routeList(l.cid) + '<button class="btn light small" data-act="setroute" data-lid="' + lid + '">Save route</button></div>' : '');
+    }).join('') + (ts.length ? dotKey() : '') + (mayAdd(l.cid) ? '<a class="btn light" href="#/addtank/' + lid + '">+ Add a tank</a>' : '');
+    if (canManage(customer(l.cid))) {      // r83: the account manager still gets to a tank that was made inactive, and changes the location's name and route here
+      var offT = allTanksOf(lid).filter(function (t) { return t.inactive; });
+      if (offT.length) body += '<div class="lbl sec">Inactive tanks</div>' + offT.map(function (t) { return '<a class="card link" href="#/t/' + t.id + '"><div class="nm">' + tankName(t) + ' <span class="prod">' + esc(t.product) + '</span></div><div><span class="chip inact">Inactive</span> <span class="ds">Open it to make it active again.</span></div></a>'; }).join('');
+      body += '<details class="fold mgr"><summary><span class="tap">Manage this location</span></summary>' + locEditCard(l) + '</details>';
+    }
     var rk = FI.nameKey(routeOf(l));
     return shell(l.name, rk ? '/r/' + l.cid + '/' + encodeURIComponent(rk) : '/c/' + l.cid, body, esc(customer(l.cid).name) + (rk ? ' · Route ' + esc(routeOf(l)) : '') + (l.added ? ' · added by ' + esc(l.added.by) + ' on ' + dDate(l.added.at) : ''));
   }
@@ -1669,9 +1665,10 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
         (b.first ? 'first reading' : b.filled ? 'tank was filled' : t.batch ? n1(b.usage) + ' gal pulled' : 'used ' + n1(b.usage) + ' gal, ' + n1(b.actualQpd) + ' qt/day') + (b.delivered > 0 ? ' (after ' + n1(b.delivered) + ' gal delivered)' : '') + ' · ' + esc(r.by) +
         (r.sent ? '' : ' · <span class="wait">on this phone</span>') + (r.tankOn === false ? '<br><b>Tank off:</b> ' + esc(r.tankWhy || '') : '') + (r.wells || []).filter(function (w) { return w.note || w.on === false; }).map(function (w) { return '<br>' + esc(w.well) + (w.on === false ? ' <b>off</b>' : '') + (w.note ? ': ' + esc(w.note) : ''); }).join('') + (r.note ? '<br>' + esc(r.note) : '') + '</div></div>';
     })(); }).join('') + (CLEAN && items.length > cut ? '</details>' : '') : '<div class="empty">No readings yet.</div>') + '</div>';
-    var add = mayAdd(l.cid) && !t.batch ? '<a class="btn light" href="#/addwell/' + tid + '">+ Add a well to this tank</a>' + (linksOf(tid).length && (LIVE ? S.wellEdit === true : true) ? '<a class="btn light" href="#/wells/' + tid + '">Rename or remove a well</a>' : '') : '';
-    if (CLEAN && add) add = '<details class="fold mgr"><summary><span class="tap">Manage this tank</span></summary>' + add + '</details>';
-    return shell(tankName(t) + ' · ' + t.product + (t.batch ? ' · batch' : ''), '/l/' + l.id, summaryCard(t, st) + gpsCard(t) + (maintHot(tid) ? maintCard(t) + form : form + maintCard(t)) + custReportCard(t) + hist + add, esc(l.name) + ' · ' + esc(customer(l.cid).name));
+    var add = (canManage(customer(l.cid)) ? productList() + tankEditCard(t) : '') + (mayAdd(l.cid) && !t.batch ? '<a class="btn light" href="#/addwell/' + tid + '">+ Add a well to this tank</a>' + (linksOf(tid).length && (LIVE ? S.wellEdit === true : true) ? '<a class="btn light" href="#/wells/' + tid + '">Rename or remove a well</a>' : '') : '');
+    if (CLEAN && add) add = '<details class="fold mgr"' + (t.inactive ? ' open' : '') + '><summary><span class="tap">Manage this tank</span></summary>' + add + '</details>';
+    var inactNote = t.inactive ? '<div class="warn"><b>This tank is inactive.</b> It is out of the lists and the fill planner. Switch it back to Active under Manage this tank, at the bottom of this screen.</div>' : '';
+    return shell(tankName(t) + ' · ' + t.product + (t.batch ? ' · batch' : ''), '/l/' + l.id, inactNote + summaryCard(t, st) + gpsCard(t) + (maintHot(tid) ? maintCard(t) + form : form + maintCard(t)) + custReportCard(t) + hist + add, esc(l.name) + ' · ' + esc(customer(l.cid).name));
   }
 
   /* ---------- maintenance requests per tank (Mark, 12/9): anyone opens one on a tank and closes it out; the customer screen lists every open one ---------- */
@@ -2408,7 +2405,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     if (r.name !== 'install') installAddress(false);
     if (r.name === 'c') h = customerScreen(r.arg); else if (r.name === 'l') h = locationScreen(r.arg); else if (r.name === 't') h = tankScreen(r.arg);
     else if (r.name === 'add') h = addLocationScreen(r.arg, r.arg2); else if (r.name === 'r') h = routeScreen(r.arg, r.arg2); else if (r.name === 'addtank') h = addTankScreen(r.arg); else if (r.name === 'addwell') h = addWellScreen(r.arg); else if (r.name === 'wells') h = wellsScreen(r.arg);
-    else if (r.name === 'manage') h = manageScreen(r.arg); else if (r.name === 'fix') h = fixScreen(decodeURIComponent(r.arg)); else if (r.name === 'editloc') h = editLocScreen(r.arg); else if (r.name === 'fill') h = fillScreen(r.arg); else if (r.name === 'inv') h = invScreen(r.arg); else if (r.name === 'deliv') h = delivScreen(r.arg); else if (r.name === 'dpick') h = pickScreen(r.arg, r.arg2); else if (r.name === 'maint') h = maintScreen(r.arg); else if (r.name === 'install') h = installScreen(); else if (r.name === 'out') h = outScreen(); else if (r.name === 'table') h = tableScreen(); else h = home();
+    else if (r.name === 'manage') h = customerScreen(r.arg); else if (r.name === 'fix') h = fixScreen(decodeURIComponent(r.arg)); else if (r.name === 'editloc') h = locationScreen(r.arg); else if (r.name === 'fill') h = fillScreen(r.arg); else if (r.name === 'inv') h = invScreen(r.arg); else if (r.name === 'deliv') h = delivScreen(r.arg); else if (r.name === 'dpick') h = pickScreen(r.arg, r.arg2); else if (r.name === 'maint') h = maintScreen(r.arg); else if (r.name === 'install') h = installScreen(); else if (r.name === 'out') h = outScreen(); else if (r.name === 'table') h = tableScreen(); else h = home();
     app.innerHTML = h;
     if (r.name === 't' && document.getElementById('tf')) preview(r.arg);
     if (r.name === 'fill') fillList.last = fillList(r.arg);
@@ -2478,7 +2475,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
      put on the phone, load it - but never while someone is in the middle of a reading or an edit */
   if ('serviceWorker' in navigator && /^https:/.test(location.protocol)) {
     var hadWorker = !!navigator.serviceWorker.controller, wantReload = false;
-    var safeNow = function () { var r = route().name; return !(r === 't' || r === 'add' || r === 'addtank' || r === 'addwell' || r === 'wells' || r === 'fill' || r === 'edit' || r === 'editloc' || r === 'fix' || r === 'dpick'); };
+    var safeNow = function () { var r = route().name; return !(r === 't' || r === 'add' || r === 'addtank' || r === 'addwell' || r === 'wells' || r === 'fill' || r === 'edit' || r === 'editloc' || r === 'fix' || r === 'dpick' || (r === 'l' && document.querySelector('details.mgr[open]'))); };
     var reloadIfSafe = function () { if (wantReload && safeNow()) { wantReload = false; location.reload(); } };
     navigator.serviceWorker.addEventListener('controllerchange', function () { if (!hadWorker) { hadWorker = true; return; } wantReload = true; reloadIfSafe(); });
     window.addEventListener('hashchange', reloadIfSafe);
