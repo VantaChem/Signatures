@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, version (r80)
+  NoisiV - TankIQ, version (r81)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -268,6 +268,16 @@ var FI = (function () {
     var w = walk(last, ch, null, function (d, rates) { if (!(d > 0)) return; for (var k in rates) used += rates[k] * d / 4; });
     return { at: w.at, used: used, n: ch.length };
   }
+  /** r81: what should be in a tank NOW. baseGal was in it at fromIso; deliveries = [{ at, gallons }] that went in after the reading; gpd = gallons used per day.
+      Walks forward in time so a tank that ran dry and was then filled comes out right. Returns { gal, emptyAt, empty } or null when there is no volume or no rate. */
+  function predict(baseGal, fromIso, deliveries, gpd, nowIso) {
+    var g = num(baseGal), t = fromIso; if (!(g >= 0) || !(gpd > 0) || !fromIso || !nowIso) return null;
+    (deliveries || []).filter(function (d) { return d && num(d.gallons) > 0 && d.at <= nowIso; }).sort(byAt).forEach(function (d) {
+      var at = d.at > t ? d.at : t; g = Math.max(0, g - gpd * Math.max(0, daysBetween(t, at))); t = at; g += num(d.gallons);
+    });
+    var emptyAt = new Date(new Date(t).getTime() + g / gpd * 86400000).toISOString(), now = Math.max(0, g - gpd * Math.max(0, daysBetween(t, nowIso)));
+    return { gal: now, emptyAt: emptyAt, empty: !(now > 0) };
+  }
   function between(prev, cur, ratioLimit) {
     var FLAG = ratioLimit > 0 ? ratioLimit : FLAG_RATIO;      // each customer can have its own percentage
     var out = { first: !prev, days: NaN, filled: false, usage: NaN, actualQpd: NaN, setQpdBetween: NaN, setQpdNow: 0, daysSet: NaN, daysActual: NaN, flag: '', split: [] };
@@ -330,7 +340,7 @@ var FI = (function () {
   function toCsv(rows) { return rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n'; }
 
   return { num: num, round: round, clean: clean, nameKey: nameKey, editDistance: editDistance, findDuplicates: findDuplicates, sumRates: sumRates, daysToEmpty: daysToEmpty,
-    daysBetween: daysBetween, between: between, usedThrough: usedThrough, fillCheck: fillCheck, TABLE_HEADERS: TABLE_HEADERS, tableRows: tableRows, toCsv: toCsv, FILL_TOLERANCE_GAL: FILL_TOLERANCE_GAL, FLAG_RATIO: FLAG_RATIO };
+    daysBetween: daysBetween, between: between, usedThrough: usedThrough, predict: predict, fillCheck: fillCheck, TABLE_HEADERS: TABLE_HEADERS, tableRows: tableRows, toCsv: toCsv, FILL_TOLERANCE_GAL: FILL_TOLERANCE_GAL, FLAG_RATIO: FLAG_RATIO };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = FI;
 
@@ -446,7 +456,7 @@ var FI_PDF = (function () {
   /** The fill sheet. info: { customer, by, email, requested, shown }, rows: [{ route, location, tank, product, gallons, size, days, read, deliver }] */
   function fillSheet(info, rows, logo) {
     var PW = 792, PH = 612, M = 36, RH = 20, pages = [];
-    var cols = [['Route', 36, 'l'], ['Location', 212, 'l'], ['Tank', 40, 'l'], ['Product', 58, 'l'], ['In tank|(gal)', 46, 'r'], ['Tank|size', 42, 'r'], ['Days|left', 40, 'r'], ['Last|read', 46, 'l'], ['Suggested|delivery (gal)', 68, 'r'], ['Requested|(gal)', 66, 'c'], ['Delivered|(gal)', 66, 'c']], HH = 28, SUG = 8;
+    var cols = [['Route', 36, 'l'], ['Location', 212, 'l'], ['Tank', 40, 'l'], ['Product', 58, 'l'], ['Predicted|(gal)', 46, 'r'], ['Tank|size', 42, 'r'], ['Days|left', 40, 'r'], ['Last|read', 46, 'l'], ['Suggested|delivery (gal)', 68, 'r'], ['Requested|(gal)', 66, 'c'], ['Delivered|(gal)', 66, 'c']], HH = 28, SUG = 8;
     var totalW = cols.reduce(function (t, c) { return t + c[1]; }, 0), GREEN = '0.45 0.62 0.15', DARK = '0.2 0.2 0.2';
     var perFirst = 15, perNext = 22, chunks = [], i = 0;
     do { var take = chunks.length ? perNext : perFirst; chunks.push(rows.slice(i, i + take)); i += take; } while (i < rows.length);
@@ -673,10 +683,11 @@ var FI_XLSX = (function () {
     var o = { status: 'OK' }, has = num(t.gal), today = day(m.runAt);
     o.since = t.at ? today - day(t.at) + 0 : null;
     if (t.at) o.since = Math.floor(serial(m.runAt) - serial(t.at));
-    o.est = has && t.since > 0 ? t.gal + t.since : null;
+    var hasPred = num(t.pred), rate = num(t.actual) && t.actual > 0 ? t.actual : t.set;
+    o.est = hasPred ? t.pred : has ? t.gal + (t.since > 0 ? t.since : 0) : null;      // r81: Predicted in tank now; a tank with nothing to predict from shows reading + delivered
     o.now = o.est !== null ? o.est : has ? t.gal : null;
     o.pct = o.now !== null && t.size > 0 ? o.now / t.size : null;
-    o.days = o.now !== null && t.set > 0 && !t.off ? Math.max(0, Math.round(o.now / (t.set / 4) - o.since)) : null;
+    o.days = o.now !== null && rate > 0 && !t.off && !t.batch ? Math.max(0, Math.round(o.now / (rate / 4))) : null;      // from today, at the same rate Predicted used
     o.empty = o.days !== null ? today + o.days : null;
     if (t.off) o.status = 'Tank off'; else if (!t.at || !has) o.status = 'No reading yet'; else if (m.lowGal > 0 && o.now <= m.lowGal) o.status = 'Low'; else if (m.staleDays > 0 && o.since > m.staleDays) o.status = 'Not read';
     return o;
@@ -698,7 +709,7 @@ var FI_XLSX = (function () {
       var cnt = function (s) { return calc.filter(function (c) { return c.status === s; }).length; };
       sh.set(6, 10, tanks.length + ' active tank' + (tanks.length === 1 ? '' : 's') + '   |   ' + tanks.filter(function (t) { return t.at; }).length + ' read   |   ' + cnt('Low') + ' low   |   ' + cnt('Not read') + ' not read' + (m.staleDays > 0 ? ' in ' + m.staleDays + ' days' : '') + '   |   ' + cnt('Tank off') + ' off   |   ' + cnt('No reading yet') + ' never read', { sz: 10, color: INK, h: 'right', wrap: 1 });
       sh.merges.push('J6:R8');
-      header(sh, H, ['Route', 'Location', 'Tank #', 'Product', 'Tank size (gal)', 'Last reading', 'Read by', 'Days since reading', 'Gallons at last reading', '% full', 'Delivered since reading (gal)', 'Est. in tank now (gal)', 'Set rate (qt/day)', 'Actual rate (qt/day)', 'Days until empty', 'Est. empty date', 'Status', 'Notes'],
+      header(sh, H, ['Route', 'Location', 'Tank #', 'Product', 'Tank size (gal)', 'Last reading', 'Read by', 'Days since reading', 'Gallons at last reading', '% full', 'Delivered since reading (gal)', 'Predicted in tank now (gal)', 'Set rate (qt/day)', 'Actual rate (qt/day)', 'Days until empty', 'Est. empty date', 'Status', 'Notes'],
         [9, 26, 7, 13, 10, 21, 16, 9, 11, 9, 12, 11, 9, 9, 9, 13, 14, 48]);
       tanks.forEach(function (t, i) {
         var r = r0 + i, c = calc[i], z = i % 2 ? SOFT : '', C = function (o) { o = o || {}; o.sz = 9; o.box = 1; if (!o.h) o.h = 'center'; if (z && !o.fill) o.fill = z; return o; };
@@ -710,9 +721,9 @@ var FI_XLSX = (function () {
         sh.set(r, 9, num(t.gal) ? t.gal : '', C({ fmt: '#,##0', b: 1 }));
         sh.set(r, 10, c.pct === null ? '' : c.pct, C({ fmt: '0%', f: 'IF(OR(I' + r + '="",E' + r + '="",E' + r + '=0),"",IF(L' + r + '<>"",L' + r + ',I' + r + ')/E' + r + ')' }));
         sh.set(r, 11, t.since > 0 ? t.since : 0, C({ fmt: '#,##0;-#,##0;"-"' }));
-        sh.set(r, 12, c.est === null ? '' : c.est, C({ fmt: '#,##0', b: 1, f: 'IF(AND(K' + r + '>0,I' + r + '<>""),I' + r + '+K' + r + ',"")' }));
+        sh.set(r, 12, c.est === null ? '' : c.est, C({ fmt: '#,##0', b: 1 }));
         sh.set(r, 13, num(t.set) ? t.set : '', C({ fmt: '0.##' })); sh.set(r, 14, num(t.actual) ? t.actual : '', C({ fmt: '0.#' }));
-        sh.set(r, 15, c.days === null ? '' : c.days, t.off ? C({ fmt: '0' }) : C({ fmt: '0', f: 'IF(OR(I' + r + '="",M' + r + '="",M' + r + '<=0),"",MAX(0,ROUND(IF(L' + r + '<>"",L' + r + ',I' + r + ')/(M' + r + '/4)-H' + r + ',0)))' }));
+        sh.set(r, 15, c.days === null ? '' : c.days, t.off || t.batch ? C({ fmt: '0' }) : C({ fmt: '0', f: 'IF(L' + r + '="","",IF(N(IF(N' + r + '<>"",N' + r + ',M' + r + '))<=0,"",MAX(0,ROUND(L' + r + '/(IF(N' + r + '<>"",N' + r + ',M' + r + ')/4),0))))' }));
         sh.set(r, 16, c.empty === null ? '' : c.empty, C({ fmt: 'mmm d, yyyy', f: 'IF(O' + r + '="","",INT($B$7)+O' + r + ')' }));
         var sc = STATUS[c.status]; sh.set(r, 17, c.status, { sz: 9, b: 1, box: 1, h: 'center', fill: sc[0], color: sc[1] });
         sh.set(r, 18, [t.off ? 'Off' + (t.offWhy ? ': ' + t.offWhy : '') : '', t.note || ''].filter(Boolean).join('. '), C({ h: 'left', wrap: 1 }));
@@ -721,10 +732,10 @@ var FI_XLSX = (function () {
       var S = function (c, v, fmt) { sh.set(tr, c, v, (function (o) { o.f = 'SUM(' + ref(r0, c) + ':' + ref(r1, c) + ')'; return o; })(TOT(fmt))); };
       var sum = function (fn) { return tanks.reduce(function (a, t, i) { var v = fn(t, calc[i]); return a + (num(v) ? v : 0); }, 0); };
       sh.set(tr, 3, tanks.length, TOT('#,##0'));
-      S(5, sum(function (t) { return t.size; }), '#,##0'); S(9, sum(function (t) { return t.gal; }), '#,##0'); S(11, sum(function (t) { return t.since; }), '#,##0'); S(13, sum(function (t) { return t.set; }), '#,##0.##');
+      S(5, sum(function (t) { return t.size; }), '#,##0'); S(9, sum(function (t) { return t.gal; }), '#,##0'); S(11, sum(function (t) { return t.since; }), '#,##0'); S(12, sum(function (t, c) { return c.est; }), '#,##0'); S(13, sum(function (t) { return t.set; }), '#,##0.##');
       var notes = ['How to read this sheet',
-        'Gallons at last reading is what the crew read off the tank. Est. in tank now is filled in only when a delivery went on the tank after that reading: reading + delivered.',
-        'Days until empty uses the set rate and counts from the day this sheet was run. Actual rate is the measured use between the last two readings.',
+        'Gallons at last reading is what the crew read off the tank. Predicted in tank now is that reading, plus what was delivered since, less what the tank has used since. It is a prediction, not a reading.',
+        'Predicted and Days until empty use the actual rate when the tank has one (measured between its recent readings), otherwise the set rate. Days count from the day this sheet was run.',
         'Notes are the comments typed in with the last reading, plus the reason when a tank is off.',
         'Inactive tanks are left off. Tanks that are switched off stay on, marked "Tank off".'].concat(sample ? [sample] : []);
       notes.forEach(function (t, i) { sh.set(tr + 2 + i, 1, t, { sz: 9, b: i === 0 ? 1 : 0, color: i === 0 ? INK : t === sample ? '9C1C28' : GREY }); });
@@ -1153,6 +1164,25 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     x = (S.deliveries || []).filter(function (q) { var c0 = custOfTank(q.tid); return q.id === id && q.n && c0 && c0.id === cid; })[0];
     return x ? { cid: cid, id: x.id, ticket: x.ticket, n: x.n, date: x.date, gallons: x.gallons, product: x.product, loc: x.loc, cands: [], now: x.tid, how: x.how } : null;
   }
+  /* r81 (Mark, 12/21): actual usage is averaged over every stretch between readings the phone holds, newest first, for as long as the set rate stayed the same
+     (within 5%) and nobody filled the tank unrecorded. One odd reading no longer swings the number. { gpd: gallons a day, n: stretches used }. */
+  function paceOf(tid, rs) {
+    var use = 0, days = 0, n = 0, ref = NaN;
+    for (var i = rs.length - 1; i > 0; i--) {
+      var b = btw(tid, rs[i - 1], rs[i]); if (b.filled || !isFinite(b.usage) || !(b.days > 0)) break;
+      if (!n) ref = b.setQpdBetween; else if (Math.abs(b.setQpdBetween - ref) > 0.05 * Math.max(ref, b.setQpdBetween, 0.01)) break;
+      use += b.usage; days += b.days; n++;
+    }
+    return { gpd: n && days > 0 ? use / days : NaN, n: n };
+  }
+  /** r81: the "Predicted" line: the last reading, plus what was delivered since, less what the tank has used since. Falls back to the old delivered-since line when there is nothing to predict from. */
+  function predLine(st) {
+    var p = st.pred; if (!p) return nowLine(st);
+    var how = p.src === 'actual' ? 'actual usage' + (p.n > 1 ? ', averaged over ' + (p.n + 1) + ' readings' : '') : 'the set rate, no actual usage measured yet';
+    return '<div class="nowline pred"><b' + (p.empty ? ' class="hot"' : '') + '>' + (p.empty ? 'Predicted empty since about ' + dDate(p.emptyAt) : 'Predicted now: about ' + n1(p.gal, 0) + ' gal') + '</b> <span class="ds">(' + n1(FI.num(st.last.gallons)) + ' read ' + ago(st.last.at) +
+      (st.since > 0 ? ' + ' + n1(st.since) + ' delivered since' : '') + ', using ' + n1(p.gpd * 4) + ' qt/day by ' + how + ')</span></div>';
+  }
+  function predShort(st) { var p = st.pred; return p ? ' · <b' + (p.empty ? ' class="hot"' : '') + '>predicted ' + (p.empty ? 'empty' : n1(p.gal, 0) + ' gal now') + '</b>' : ''; }
   function nowLine(st) { return st.last && st.since > 0 ? '<div class="nowline"><b>About ' + n1(FI.num(st.last.gallons) + st.since) + ' gal in the tank now</b> <span class="ds">(' + n1(FI.num(st.last.gallons)) + ' read + ' + n1(st.since) + ' delivered since)</span></div>' : ''; }
   function status(tid) {
     var rs = readingsOf(tid), last = rs[rs.length - 1] || null, prev = rs[rs.length - 2] || null, links = linksOf(tid);
@@ -1165,16 +1195,23 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     out.b = btw(tid, prev, last);
     out.since = delivered(tid, last.at, new Date().toISOString());                // delivered after the last reading: it is in the tank now
     out.daysSet = FI.daysToEmpty(FI.num(last.gallons) + out.since, out.setQpd);
-    out.daysActual = out.since > 0 && out.b.usage > 0 && out.b.days > 0 ? (FI.num(last.gallons) + out.since) / (out.b.usage / out.b.days) : out.b.daysActual;
+    out.pace = paceOf(tid, rs); var pg = out.pace.gpd > 0 ? out.pace.gpd : NaN, nowIso = new Date().toISOString();      // r81: the averaged actual pace, gallons a day
+    out.daysActual = pg > 0 && FI.num(last.gallons) >= 0 ? (FI.num(last.gallons) + out.since) / pg : NaN;
     if (out.since > 0) out.low = c0 && FI.num(c0.lowGal) > 0 && FI.num(last.gallons) + out.since <= FI.num(c0.lowGal);
     var from = last.at, u = out.batch ? { n: 0 } : FI.usedThrough(last, eventsOf(tid));
     if (u.n) {                                                       // rates or switches changed after the last reading, with no volume taken
-      var est = Math.max(0, FI.num(last.gallons) - u.used), wasQpd = FI.sumRates(last.wells, 'left'), pace = out.b.usage > 0 && out.b.days > 0 ? out.b.usage / out.b.days : NaN;
+      var est = Math.max(0, FI.num(last.gallons) - u.used), wasQpd = FI.sumRates(last.wells, 'left'), pace = pg;
       out.changed = { at: u.at, n: u.n, est: est + delivered(tid, last.at, u.at) };      // what the rates say was in the tank at the last change (deliveries up to then counted)
       from = u.at;
       out.daysSet = FI.daysToEmpty(est + out.since, out.setQpd);
       pace = isFinite(pace) && wasQpd > 0 ? pace * out.setQpd / wasQpd : NaN;                    // the measured pace, scaled by how far the rates were moved
       out.daysActual = pace > 0 ? (est + out.since) / pace : NaN;
+      pg = pace > 0 ? pace : NaN;
+    }
+    if (!out.batch && !out.off) {                                    // r81: Predicted = actual usage when the tank has one, otherwise the set rate
+      var rate = pg > 0 ? pg : out.setQpd > 0 ? out.setQpd / 4 : NaN;
+      var pr = FI.predict(u.n ? Math.max(0, FI.num(last.gallons) - u.used) : FI.num(last.gallons), from, deliveriesOf(tid).filter(function (d) { return d.at > last.at; }), rate, nowIso);
+      if (pr) { pr.src = pg > 0 ? 'actual' : 'set'; pr.gpd = rate; pr.n = pg > 0 ? out.pace.n : 0; out.pred = pr; }
     }
     if (isFinite(out.daysSet)) out.emptySet = plusDays(from, out.daysSet);
     if (isFinite(out.daysActual)) out.emptyActual = plusDays(from, out.daysActual);
@@ -1231,7 +1268,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (VIEW ? '<div class="ciqrow"><a class="ciqback" href="' + CUSTOMERIQ_HOME + '">\u2190 Back to CustomerIQ</a></div>' : '') +      /* r75: a customer's own people get the way back to CustomerIQ on every screen (Mark, 12/19) */
       '<header>' + (back && !(VIEW && /^https:/.test(back)) ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r80 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r80') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r81 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r81') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   /* r75: Back to CustomerIQ closes this tab (TankIQ opens in its own tab from the app); when the tab cannot close, it goes to the app instead. */
   document.addEventListener('click', function (e) {
@@ -1559,7 +1596,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       var st = status(t.id), wells = linksOf(t.id);
       return '<a class="card link" href="#/t/' + t.id + '"><div class="nm">' + readDot(st) + tankName(t) + ' <span class="prod">' + esc(t.product) + '</span></div>' +
         '<div class="ds">' + (t.batch ? 'Batch tank' : wells.length + ' well' + (wells.length === 1 ? '' : 's') + ' · set at ' + n1(st.setQpd) + ' qt/day') +
-        (st.last ? ' · ' + n1(FI.num(st.last.gallons)) + ' gal on ' + dDate(st.last.at) + (st.since > 0 ? ' + ' + n1(st.since) + ' delivered' : '') : '') + '</div><div>' + chip(st) + (maintOn() ? maintChip(maintOf(t.id).filter(function (m) { return m.open; }).length) : '') + '</div></a>';
+        (st.last ? ' · ' + n1(FI.num(st.last.gallons)) + ' gal on ' + dDate(st.last.at) + (st.since > 0 ? ' + ' + n1(st.since) + ' delivered' : '') + predShort(st) : '') + '</div><div>' + chip(st) + (maintOn() ? maintChip(maintOf(t.id).filter(function (m) { return m.open; }).length) : '') + '</div></a>';
     }).join('') + (ts.length ? dotKey() : '') + (mayAdd(l.cid) ? '<a class="btn light" href="#/addtank/' + lid + '">+ Add a tank</a>' : '') + (!LIVE && S.user.canAdd ?
       '<div class="card form"><label>Route (leave blank for none)<input id="routeedit" type="text" list="routes" autocomplete="off" value="' + esc(routeOf(l)) + '"></label>' + routeList(l.cid) + '<button class="btn light small" data-act="setroute" data-lid="' + lid + '">Save route</button></div>' : '');
     var rk = FI.nameKey(routeOf(l));
@@ -1583,8 +1620,9 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     if (st.changed) flag += '<div class="chg">Changed ' + dTime(st.changed.at) + ' <b>without a tank volume</b>. The rates say about <b>' + n1(st.changed.est) + ' gal</b> was in the tank then; the days count from there.</div>';
     if (st.off) flag += '<div class="offnote"><b>Tank is OFF.</b> ' + esc(t.offWhy || '') + '</div>';
     else if (st.offWells.length) flag += '<div class="offnote">' + st.offWells.map(function (k) { return '<b>' + esc(k.well) + ' is off.</b> ' + esc(k.why || ''); }).join('<br>') + '</div>';
-    return '<div class="card"><div class="lbl">Last reading</div><div class="big">' + n1(FI.num(st.last.gallons)) + ' gal</div>' + nowLine(st) + '<div class="ds">' + dTime(st.last.at) + ' (' + ago(st.last.at) + ') by ' + esc(st.last.by) + '</div>' +
+    return '<div class="card"><div class="lbl">Last reading</div><div class="big">' + n1(FI.num(st.last.gallons)) + ' gal</div>' + predLine(st) + '<div class="ds">' + dTime(st.last.at) + ' (' + ago(st.last.at) + ') by ' + esc(st.last.by) + '</div>' +
       (CLEAN ? (function () { var a = [st.daysSet, st.daysActual].filter(function (x) { return isFinite(x); }), dmin = a.length ? Math.min.apply(null, a) : NaN;
+          if (isFinite(st.soon)) dmin = Math.max(0, st.soon);      /* r81: the headline counts from TODAY, like the chips and Predicted; the details below still show both counts from the reading */
           return '<details class="fold"><summary><span class="lbl">Days until empty</span><span class="big">' + (isFinite(dmin) ? n1(dmin, 0) + ' days' : '\u2014') + '</span><span class="tap">details</span></summary>' + rows + use + '</details>' + flag; })()
         : '<div class="lbl sp">Days until empty, from that reading</div>' + rows + use + flag) + '</div>';
   }
@@ -2163,9 +2201,9 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     var rows = [];
     locationsOf(cid).forEach(function (l) { tanksOf(l.id).forEach(function (t) {
       var st = status(t.id); if (!st.last) return;
-      var since = st.since > 0 ? st.since : 0, gal = FI.num(st.last.gallons) + since, room = t.size > 0 ? Math.max(0, FI.round(t.size - gal, 0)) : NaN;   // in the tank now = the last reading + what was delivered after it
+      var since = st.since > 0 ? st.since : 0, gal = st.pred ? st.pred.gal : FI.num(st.last.gallons) + since, room = t.size > 0 ? Math.max(0, FI.round(t.size - gal, 0)) : NaN;   // in the tank now = the last reading + what was delivered after it
       var why = FI.fillCheck(gal, st.soon, lowDays, lowGal) || (minRoom > 0 && room >= minRoom ? 'room' : '');   // 'room' = it can take at least that many gallons; r80: a tank that meets none of the numbers is kept as an "extra" the search box can find
-      rows.push({ extra: !why, tid: t.id, route: routeOf(l), location: l.name, tank: tankName(t), product: t.product || '', gallons: gal, since: since, days: st.soon, size: t.size > 0 ? t.size : NaN, room: room, why: why, read: st.last.at });
+      rows.push({ pred: !!st.pred, readGal: FI.num(st.last.gallons), extra: !why, tid: t.id, route: routeOf(l), location: l.name, tank: tankName(t), product: t.product || '', gallons: gal, since: since, days: st.soon, size: t.size > 0 ? t.size : NaN, room: room, why: why, read: st.last.at });
     }); });
     return rows.sort(function (a, b) { return (a.extra ? 1 : 0) - (b.extra ? 1 : 0) || (isFinite(a.days) ? a.days : 1e9) - (isFinite(b.days) ? b.days : 1e9); });
   }
@@ -2229,7 +2267,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       var st = status(t.id), last = st.last, g = last ? FI.num(last.gallons) : NaN;
       var since = last ? (st.since > 0 ? st.since : 0) : deliveriesOf(t.id).reduce(function (a, d) { return a + (FI.num(d.gallons) || 0); }, 0);
       out.push({ route: routeOf(l), loc: l.name, no: t.no, product: t.product || '', size: t.size > 0 ? t.size : null, at: last ? new Date(last.at) : null, by: last ? last.by || '' : '', gal: isFinite(g) ? g : null, since: since,
-        set: t.batch ? null : FI.round(st.setQpd, 2), actual: st.b && isFinite(st.b.actualQpd) ? FI.round(st.b.actualQpd, 1) : null, off: !!st.off, offWhy: t.offWhy || '', note: last ? FI.clean(last.note) : '' });
+        set: t.batch ? null : FI.round(st.setQpd, 2), pred: st.pred ? FI.round(st.pred.gal, 0) : null, actual: st.pred ? (st.pred.src === 'actual' ? FI.round(st.pred.gpd * 4, 1) : null) : st.b && isFinite(st.b.actualQpd) ? FI.round(st.b.actualQpd, 1) : null, off: !!st.off, batch: !!t.batch, offWhy: t.offWhy || '', note: last ? FI.clean(last.note) : '' });
     }); });
     return out.sort(function (a, b) { return String(a.route).localeCompare(String(b.route), 'en', { numeric: true }) || a.loc.localeCompare(b.loc, 'en', { numeric: true }) || a.no - b.no; });
   }
@@ -2318,7 +2356,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       return '<div class="card frow' + (r.extra ? ' fx' : '') + '" data-room="' + (isFinite(r.room) ? r.room : '') + '" data-tid="' + esc(r.tid) + '" data-k="' + esc(FI.nameKey(r.location + ' ' + r.tank + ' ' + (r.route ? 'route ' + r.route : '') + ' ' + r.product)) + '"><label class="fpick"><input type="checkbox" class="fck"' + (r.extra ? '' : ' checked') + '> <span class="nm">' + esc(r.location) + ' · ' + esc(r.tank) + '</span></label>' +
         '<div class="ds">' + esc(r.product || 'no product on file') + (r.route ? ' · Route ' + esc(r.route) : '') + '</div>' +
         (r.extra ? '<div class="ds fxnote">Not low by the numbers above. Tick it to put it on the fill sheet.</div>' : '') +
-        '<div class="ds line"><b' + (r.why === 'gallons' || r.why === 'both' ? ' class="hot"' : '') + '>' + n1(r.gallons) + ' gal</b> in the tank' + (isFinite(r.size) ? ' of ' + n1(r.size, 0) : '') + ' · <b' + (r.why === 'days' || r.why === 'both' ? ' class="hot"' : '') + '>' + (isFinite(r.days) ? (r.days <= 0 ? 'may be empty' : 'about ' + Math.max(1, Math.round(r.days)) + ' days left') : 'no rate set') + '</b>' + (isFinite(r.room) ? ' · <b' + (r.why === 'room' ? ' class="hot"' : '') + '>room for ' + n1(r.room, 0) + ' gal</b>' : '') + ' · read ' + ago(r.read) + (r.since > 0 ? ' · includes ' + n1(r.since) + ' gal delivered since' : '') + '</div>' +
+        '<div class="ds line"><b' + (r.why === 'gallons' || r.why === 'both' ? ' class="hot"' : '') + '>' + n1(r.gallons, r.pred ? 0 : 1) + ' gal</b> ' + (r.pred ? 'predicted ' : '') + 'in the tank' + (isFinite(r.size) ? ' of ' + n1(r.size, 0) : '') + ' · <b' + (r.why === 'days' || r.why === 'both' ? ' class="hot"' : '') + '>' + (isFinite(r.days) ? (r.days <= 0 ? 'may be empty' : 'about ' + Math.max(1, Math.round(r.days)) + ' days left') : 'no rate set') + '</b>' + (isFinite(r.room) ? ' · <b' + (r.why === 'room' ? ' class="hot"' : '') + '>room for ' + n1(r.room, 0) + ' gal</b>' : '') + ' · read ' + (r.pred ? n1(r.readGal) + ' gal ' : '') + ago(r.read) + (r.since > 0 ? ' · includes ' + n1(r.since) + ' gal delivered since' : '') + '</div>' +
         '<div class="nrow"><span class="ds">Gallons to deliver</span><input class="fgal" type="text" inputmode="decimal" value="' + (isFinite(r.room) ? r.room : '') + '" placeholder="gal"></div></div>';
   }
   /** The fill sheet everyone gets: a PDF with the logo, who asked for it and when, the customer, each tank to fill, and a blank box for what was really delivered. */
@@ -2341,7 +2379,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
   }
   function fillCsv(cid) {
-    var c = customer(cid), rows = fillList.last || [], out = [['Customer', 'Route', 'Location', 'Tank', 'Product', 'Gallons in tank', 'Tank size', 'Days until empty', 'Suggested delivery (gal)', 'Requested (gal)', 'Delivered (gal)', 'Last reading']];
+    var c = customer(cid), rows = fillList.last || [], out = [['Customer', 'Route', 'Location', 'Tank', 'Product', 'Predicted gallons in tank', 'Tank size', 'Days until empty', 'Suggested delivery (gal)', 'Requested (gal)', 'Delivered (gal)', 'Last reading']];
     var els = {}; Array.prototype.forEach.call(document.querySelectorAll('.frow'), function (el) { els[el.getAttribute('data-tid')] = el; });
     rows.forEach(function (r) {                                   // the sheet is in order of need (soonest empty first), whatever the grouping on the screen
       var el = els[r.tid]; if (!el || !el.querySelector('.fck').checked) return;
@@ -2450,7 +2488,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   }
   var errAt = 0;
   window.addEventListener('error', function (e) { if (!e || !e.message || Date.now() - errAt < 10000) return; errAt = Date.now(); try { toast('The page ran into a problem: ' + String(e.message).slice(0, 90), true); } catch (x) {} });      // t85: a broken screen says so
-  window.__fi = { state: function () { return S; }, render: render, FI: FI, sync: sync };
+  window.__fi = { state: function () { return S; }, render: render, FI: FI, sync: sync, status: status };
 })();
 
 </script>
