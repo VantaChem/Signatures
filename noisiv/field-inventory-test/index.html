@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, TEST version (t97)
+  NoisiV - TankIQ, TEST version (t98)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -100,6 +100,7 @@
   .wrow.total { border-top: 1px solid #3A4A1E; padding-top: 9px; margin-top: 2px; } .wrow.total .wn { color: #A6CF45; } .tot { text-align: center; font-weight: 800; font-size: 17px; color: #FFFFFF; }
   .nrow { display: grid; grid-template-columns: 1fr 96px; gap: 8px; margin-bottom: 8px; } .nrow input { margin-top: 0; }
   .tankblock { border: 1px solid #2B3326; border-radius: 12px; background: #171C14; padding: 13px 14px; margin: 0 0 12px; }
+  #pvtop .pv { margin: 2px 0 14px; }
   .pv { background: #10140E; border: 1px solid #3A4A1E; border-radius: 10px; padding: 11px 12px; margin: 0 0 12px; font-size: 14.5px; color: #C9CFC4; }
   .split { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 13.5px; }
   .warn { background: #3D2A05; border: 1px solid #6B4A0C; color: #FFD98A; border-radius: 9px; padding: 9px 11px; margin-top: 10px; font-size: 14px; }
@@ -1271,7 +1272,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (VIEW ? '<div class="ciqrow"><a class="ciqback" href="' + CUSTOMERIQ_HOME + '">\u2190 Back to CustomerIQ</a></div>' : '') +      /* r75: a customer's own people get the way back to CustomerIQ on every screen (Mark, 12/19) */
       '<header>' + (back && !(VIEW && /^https:/.test(back)) ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t97 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t97') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t98 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t98') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   /* r75: Back to CustomerIQ closes this tab (TankIQ opens in its own tab from the app); when the tab cannot close, it goes to the app instead. */
   document.addEventListener('click', function (e) {
@@ -1628,7 +1629,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     var t = tankOf(tid); if (!t) return home();
     var l = locationOf(t.lid), st = status(tid), wells = linksOf(tid), rs = readingsOf(tid);
     var form = '<div class="card form"><div class="ttl">New reading</div>' +
-      '<label>Tank volume now (gallons)<input id="gal" type="text" inputmode="decimal" autocomplete="off" placeholder="read it off the marks"></label>' +
+      '<label>Tank volume now (gallons)<input id="gal" type="text" inputmode="decimal" autocomplete="off" placeholder="read it off the marks"></label><div id="pvtop"></div>' +      /* r84 (Mark, 12/21): what the typed volume means - usage, the over / under pumped warning, days left - shows right here, not at the bottom under the keyboard */
       '<label>Reading taken<input id="at" type="datetime-local" value="' + localInput(new Date()) + '"></label>' +
       (function () {
         var sw = t.batch ? '' : '<div class="swrow"><label class="sw"><input type="checkbox" id="tankon"' + (t.off ? '' : ' checked') + '><span class="knob"></span><span class="swt"></span></label><span class="swl">Whole tank</span></div>' +
@@ -1908,7 +1909,8 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     });
   }
   function preview(tid) {
-    var box = document.getElementById('preview'); if (!box) return;
+    var box = document.getElementById('preview'), top = document.getElementById('pvtop'); if (!box) return;
+    if (top) top.innerHTML = '';      // r84: a typed volume is answered right under the volume box (pvtop); a change with no volume still shows above the Save button
     syncSwitches();
     var f = readForm(tid), rs = readingsOf(tid), last = rs[rs.length - 1] || null;
     var tk0 = tankOf(tid) || {}, tfEl = document.getElementById('tf'), tlEl = document.getElementById('tl');
@@ -1936,7 +1938,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     if (!tk0.batch) h += '<div class="pair"><div><div class="lbl">By the rates left set (' + n1(b.setQpdNow) + ' qt/day)</div><div class="big">' + (isFinite(b.daysSet) ? n1(b.daysSet, 0) + ' days' : '—') + '</div></div>' +
       '<div><div class="lbl">By actual usage</div><div class="big">' + (isFinite(b.daysActual) ? n1(b.daysActual, 0) + ' days' : '—') + '</div></div></div>';
     h += '</div>';
-    box.innerHTML = h;
+    if (top) { top.innerHTML = h; box.innerHTML = ''; } else box.innerHTML = h;
   }
   var okKey = '';
   /** Things about a reading that are worth a second look (typing slips). Only ever asked about, never refused. */
