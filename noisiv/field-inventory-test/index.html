@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, TEST version (t102)
+  NoisiV - TankIQ, TEST version (t103)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -163,7 +163,7 @@ input:disabled { opacity: .5; }
   /* view only (a customer's own people, from the CustomerIQ app): nothing to enter or change */
   body.ro a[href^="#/add"], body.ro a[href^="#/manage"], body.ro a[href^="#/fill"], body.ro a[href^="#/maint"], body.ro a[href^="#/deliv"], body.ro a[href^="#/dpick"], body.ro a[href^="#/install"],
   body.ro a[href^="#/out"], body.ro a[href^="#/fix"], body.ro a[href^="#/editloc"], body.ro a[href^="#/wells"], body.ro details.mgr,
-  body.ro [data-act]:not([data-act="sync"]):not([data-act="csv"]):not([data-act="pmore"]):not([data-act="wopen"]):not([data-act="creport"]) { display: none !important; }
+  body.ro [data-act]:not([data-act="sync"]):not([data-act="csv"]):not([data-act="pmore"]):not([data-act="wopen"]):not([data-act="creport"]):not([data-act="invxlsx"]) { display: none !important; }
   .mtxt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 2px 0 4px; } .mtxt .btn.small { margin-top: 6px; width: auto; flex: none; color: #A6CF45; border-color: #3A4A1E; }
   .crbox textarea { width: 100%; box-sizing: border-box; margin-top: 8px; } .crbox .btn { margin-top: 10px; } .crhelp { margin-top: 6px; }
   .tinfos{margin:-4px 2px 12px} .tinfo{font-size:15px;line-height:1.5;color:#c9cfc2} .tinfo span{color:#9aa392} .tinfo b{color:#fff;font-weight:700} .tinfo i{color:#9aa392}
@@ -631,7 +631,7 @@ var FI_XLSX = (function () {
     if (this.filter) x += '<autoFilter ref="' + this.filter + '"/>';
     if (this.merges.length) x += '<mergeCells count="' + this.merges.length + '">' + this.merges.map(function (m) { return '<mergeCell ref="' + m + '"/>'; }).join('') + '</mergeCells>';
     x += '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.6" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>';
-    x += '<headerFooter><oddFooter>&amp;L&amp;8TankIQ inventory sheet - VantaChem&amp;R&amp;8Page &amp;P of &amp;N</oddFooter></headerFooter>';
+    x += '<headerFooter><oddFooter>&amp;L&amp;8TankIQ inventory / sales report - VantaChem&amp;R&amp;8Page &amp;P of &amp;N</oddFooter></headerFooter>';
     if (hasImg) x += '<drawing r:id="rId1"/>';
     return x + '</worksheet>';
   };
@@ -1274,7 +1274,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (VIEW ? '<div class="ciqrow"><a class="ciqback" href="' + CUSTOMERIQ_HOME + '">\u2190 Back to CustomerIQ</a></div>' : '') +      /* r75: a customer's own people get the way back to CustomerIQ on every screen (Mark, 12/19) */
       '<header>' + (back && !(VIEW && /^https:/.test(back)) ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t102 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t102') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t103 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t103') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   /* r75: Back to CustomerIQ closes this tab (TankIQ opens in its own tab from the app); when the tab cannot close, it goes to the app instead. */
   document.addEventListener('click', function (e) {
@@ -1345,7 +1345,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     if (loose.length) body += (routes.length ? '<div class="lbl sec">Not on a route</div>' : '') + loose.map(function (l) { return locCard(l); }).join('');
     if (!routes.length && !loose.length) body += '<div class="empty">No locations yet.</div>';
     body += '</div>' + (routes.length || loose.length ? dotKey() : '') + '<a class="btn light" href="#/fill/' + cid + '">Fill planner</a>';
-    if (canManage(c)) body += '<a class="btn light" href="#/inv/' + cid + '">Inventory sheet (Excel)</a>';      // r66: the account manager only (Mark, 12/15)
+    if (mayReport(c)) body += '<a class="btn light" href="#/inv/' + cid + '">Inventory / Sales report (Excel)</a>';      // r66: the account manager only (Mark, 12/15)
     if (maintOn()) { var mo = maintOfCustomer(cid).filter(function (m) { return m.open; }).length; body += '<a class="btn light mbtn" href="#/maint/' + cid + '">Maintenance requests' + (mo ? ' <span class="chip amber">' + mo + ' open</span>' : '') + '</a>'; }
     if (mgrC && S.assign) { var nd = todoOf(cid).length; body += '<a class="btn light" href="#/deliv/' + cid + '">Deliveries' + (nd ? ' (' + needText(nd) + ')' : '') + '</a>'; }
     body += mayAdd(cid) ? '<a class="btn light" href="#/add/' + cid + '">+ Add a location</a>' : '';
@@ -2224,9 +2224,11 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     return rows.sort(function (a, b) { return (a.extra ? 1 : 0) - (b.extra ? 1 : 0) || (isFinite(a.days) ? a.days : 1e9) - (isFinite(b.days) ? b.days : 1e9); });
   }
   /* ---------- r66: the account manager's inventory sheet, an Excel file built on this device ---------- */
+  /* r88 (Mark, 12/22): called the Inventory / Sales report, and a customer's own people (CustomerIQ, view only) can run it for their own customer */
+  function mayReport(c) { return !!c && (canManage(c) || RO()); }
   function invScreen(cid) {
-    var c = customer(cid); if (!c || !canManage(c)) return home();
-    var body = '<div class="card"><div class="lbl">What goes on the sheet</div>' +
+    var c = customer(cid); if (!c || !mayReport(c)) return home();
+    var body = '<div class="card"><div class="lbl">What goes on the report</div>' +
       '<label class="check"><input type="checkbox" id="iv_inv" checked> Inventory: every active tank and its last reading</label>' +
       '<label class="check"><input type="checkbox" id="iv_spend"> Spend: tank deliveries and what they cost</label>' +
       '<div class="lbl sp">Totals broken down by</div>' +
@@ -2235,9 +2237,9 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       '<label class="check"><input type="radio" name="iv_by" value="both"> Both</label>' +
       '<div class="lbl sp">Deliveries and spend: which period</div>' + invPeriodFields() +
       '<div class="ds">' + (LIVE ? 'Inventory works with no service. Spend needs service, because the prices come from the field tickets.' : 'In this test the deliveries and prices on the sheet are made up.') + '</div></div>' +
-      '<div class="err" id="iv_err"></div><button class="btn" type="button" data-act="invxlsx" data-cid="' + esc(cid) + '">Download the inventory sheet (Excel)</button>' +
+      '<div class="err" id="iv_err"></div><button class="btn" type="button" data-act="invxlsx" data-cid="' + esc(cid) + '">Download the report (Excel)</button>' +
       '<div class="ds line">The file downloads to this device and opens in Excel, Google Sheets or Numbers. Only the account manager sees this button.</div>';
-    return shell('Inventory sheet', '/c/' + cid, body, c.name);
+    return shell('Inventory / Sales report', '/c/' + cid, body, c.name);
   }
   /* r78 - the period for deliveries and spend (Mark, 12/19): the last number of days, or a whole year, or one quarter of a year, or one month of a year.
      One choice at a time: picking Quarter shows the year and the quarter only, picking Month shows the year and the month only, so the two can never be mixed. */
@@ -2303,26 +2305,26 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     });
   }
   function invSheet(cid, btn) {
-    var c = customer(cid), err = document.getElementById('iv_err'); if (!c || !canManage(c)) return;
+    var c = customer(cid), err = document.getElementById('iv_err'); if (!c || !mayReport(c)) return;
     var by = (document.querySelector('input[name="iv_by"]:checked') || {}).value || 'prod', per = invPeriod(), days = per.days;
     var want = { inv: document.getElementById('iv_inv').checked, spend: document.getElementById('iv_spend').checked, byLoc: by === 'loc' || by === 'both', byProd: by === 'prod' || by === 'both' };
-    var say = function (t) { if (err) err.textContent = t; if (btn) { btn.disabled = false; btn.textContent = 'Download the inventory sheet (Excel)'; } };
+    var say = function (t) { if (err) err.textContent = t; if (btn) { btn.disabled = false; btn.textContent = 'Download the report (Excel)'; } };
     if (!want.inv && !want.spend) return say('Tick Inventory, Spend, or both.');
     if (want.spend && per.err) return say(per.err);
     if (per.err) { per = { kind: 'days', days: 30, label: 'Last 30 days' }; days = 30; }                              // inventory only: the period is not used
-    if (err) err.textContent = ''; if (btn) { btn.disabled = true; btn.textContent = 'Building the sheet…'; }
+    if (err) err.textContent = ''; if (btn) { btn.disabled = true; btn.textContent = 'Building the report…'; }
     var logo = fetch('vantachem-logo.png').then(function (r) { return r.ok ? r.arrayBuffer() : null; }).then(function (b) { return b ? new Uint8Array(b) : null; }).catch(function () { return null; });
     Promise.all([want.spend ? invDeliveries(cid, per) : Promise.resolve([]), logo]).then(function (got) {
       var now = new Date(), sd = FI.num(c.staleDays);
       var file = FI_XLSX.inventory({ customer: c.name, runAt: now, by: S.user.name || S.user.email || '', staleDays: sd >= 0 ? sd : 14, lowGal: FI.num(c.lowGal) > 0 ? FI.num(c.lowGal) : 0, days: days, period: per.fromD ? { label: per.label, from: per.fromD, to: per.toD } : null, want: want, sample: !LIVE,
         tanks: want.inv ? invTanks(cid) : [], deliveries: got[0] }, got[1]);
-      if (!file) return say('There is nothing to put on the sheet.');
+      if (!file) return say('There is nothing to put on the report.');
       var day = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
       var blob = new Blob([file], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), a = document.createElement('a');
-      a.href = URL.createObjectURL(blob); a.download = 'Inventory sheet - ' + c.name.replace(/[^A-Za-z0-9 &.-]+/g, ' ').trim() + ' - ' + day + '.xlsx'; document.body.appendChild(a); a.click();
+      a.href = URL.createObjectURL(blob); a.download = 'Inventory-Sales report - ' + c.name.replace(/[^A-Za-z0-9 &.-]+/g, ' ').trim() + ' - ' + day + '.xlsx'; document.body.appendChild(a); a.click();
       setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-      say(''); toast('Inventory sheet downloaded.');
-    }).catch(function (e) { say(String((e && e.message) || 'The sheet could not be built.')); });
+      say(''); toast('Report downloaded.');
+    }).catch(function (e) { say(String((e && e.message) || 'The report could not be built.')); });
   }
   function fillScreen(cid) {
     var c = customer(cid); if (!c) return home();
@@ -2417,7 +2419,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   function render() {
     gpsStop(); GPS.best = null; GPS.tid = '';
     var r = route(), h;
-    if (RO() && ['', 'c', 'l', 't', 'r'].indexOf(r.name) < 0) r = { name: '', arg: '', arg2: '' };      // view only: nothing that adds or changes
+    if (RO() && ['', 'c', 'l', 't', 'r', 'inv'].indexOf(r.name) < 0) r = { name: '', arg: '', arg2: '' };      // view only: nothing that adds or changes
     document.body.className = document.body.className.replace(/\s*\bro\b/g, '') + (RO() ? ' ro' : '');
     if (r.name !== 'install') installAddress(false);
     if (r.name === 'c') h = customerScreen(r.arg); else if (r.name === 'l') h = locationScreen(r.arg); else if (r.name === 't') h = tankScreen(r.arg);
@@ -2431,7 +2433,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   document.addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('[data-act]') : null; if (!b) return;
     var act = b.getAttribute('data-act'); e.preventDefault();
-    if (RO() && ['sync', 'pmore', 'wopen', 'creport'].indexOf(act) < 0) return;                                       // view only
+    if (RO() && ['sync', 'pmore', 'wopen', 'creport', 'invxlsx'].indexOf(act) < 0) return;                                       // view only
     if (act === 'save') saveTap(b.getAttribute('data-tid'));
     if (act === 'saveok') { okKey = b.getAttribute('data-key'); saveTap(b.getAttribute('data-tid')); }
     else if (act === 'morewell') b.parentNode.querySelector('.newwells').insertAdjacentHTML('beforeend', wellRow());
