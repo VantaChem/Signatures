@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, version (r88)
+  NoisiV - TankIQ, version (r89)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -161,7 +161,7 @@ input:disabled { opacity: .5; }
 .frow .fck { width: 22px; height: 22px; margin: 0; flex: none; }
 .frow .nrow { align-items: center; margin: 8px 0 0; }
   /* view only (a customer's own people, from the CustomerIQ app): nothing to enter or change */
-  body.ro a[href^="#/add"], body.ro a[href^="#/manage"], body.ro a[href^="#/fill"], body.ro a[href^="#/maint"], body.ro a[href^="#/deliv"], body.ro a[href^="#/dpick"], body.ro a[href^="#/install"],
+  body.ro a[href^="#/add"], body.ro a[href^="#/manage"], body.ro a[href^="#/fill"], body.ro a[href^="#/deliv"], body.ro a[href^="#/dpick"], body.ro a[href^="#/install"],
   body.ro a[href^="#/out"], body.ro a[href^="#/fix"], body.ro a[href^="#/editloc"], body.ro a[href^="#/wells"], body.ro details.mgr,
   body.ro [data-act]:not([data-act="sync"]):not([data-act="csv"]):not([data-act="pmore"]):not([data-act="wopen"]):not([data-act="creport"]):not([data-act="invxlsx"]) { display: none !important; }
   .mtxt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 2px 0 4px; } .mtxt .btn.small { margin-top: 6px; width: auto; flex: none; color: #A6CF45; border-color: #3A4A1E; }
@@ -1020,7 +1020,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       var mine = S.readings.filter(function (r) { return !r.sent; }), have = {};
       d.readings.forEach(function (r) { have[r.id] = 1; });
       S.user = { name: d.user.name, email: d.user.email, canAdd: false };
-      S.customers = d.customers; S.locations = d.locations; S.tanks = d.tanks; S.links = d.links; S.deliveries = d.deliveries || []; S.todo = d.todo || null; S.rules = d.rules || []; S.skipped = d.skipped || []; S.ro = d.ro === true; S.assign = d.assign === true; S.gpsOn = d.gps === true; S.wellEdit = d.wellEdit === true; S.maintOn = d.maint === true; S.maintReport = d.maintReport === true;
+      S.customers = d.customers; S.locations = d.locations; S.tanks = d.tanks; S.links = d.links; S.deliveries = d.deliveries || []; S.todo = d.todo || null; S.rules = d.rules || []; S.skipped = d.skipped || []; S.ro = d.ro === true; S.assign = d.assign === true; S.gpsOn = d.gps === true; S.wellEdit = d.wellEdit === true; S.maintOn = d.maint === true; S.maintReport = d.maintReport === true; S.maintView = d.maintView === true;
       S.maint = (d.maintenance || []).filter(function (m) { return tankOf(m.tid); }); maintReplay();
       S.gps = (S.gps || []).filter(function (x) { return tankOf(x.tid); });
       S.gps.forEach(function (x) { var g0 = tankOf(x.tid); if (!hasGps(g0)) { g0.lat = x.lat; g0.lng = x.lng; } });       // taken on this phone, not sent yet: the button stays away
@@ -1274,7 +1274,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (VIEW ? '<div class="ciqrow"><a class="ciqback" href="' + CUSTOMERIQ_HOME + '">\u2190 Back to CustomerIQ</a></div>' : '') +      /* r75: a customer's own people get the way back to CustomerIQ on every screen (Mark, 12/19) */
       '<header>' + (back && !(VIEW && /^https:/.test(back)) ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r88 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r88') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r89 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r89') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   /* r75: Back to CustomerIQ closes this tab (TankIQ opens in its own tab from the app); when the tab cannot close, it goes to the app instead. */
   document.addEventListener('click', function (e) {
@@ -1346,7 +1346,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     if (!routes.length && !loose.length) body += '<div class="empty">No locations yet.</div>';
     body += '</div>' + (routes.length || loose.length ? dotKey() : '') + '<a class="btn light" href="#/fill/' + cid + '">Fill planner</a>';
     if (mayReport(c)) body += '<a class="btn light" href="#/inv/' + cid + '">Inventory / Sales report (Excel)</a>';      // r66: the account manager only (Mark, 12/15)
-    if (maintOn()) { var mo = maintOfCustomer(cid).filter(function (m) { return m.open; }).length; body += '<a class="btn light mbtn" href="#/maint/' + cid + '">Maintenance requests' + (mo ? ' <span class="chip amber">' + mo + ' open</span>' : '') + '</a>'; }
+    if (maintSee()) { var mo = maintOfCustomer(cid).filter(function (m) { return m.open; }).length; body += '<a class="btn light mbtn" href="#/maint/' + cid + '">Maintenance requests' + (mo ? ' <span class="chip amber">' + mo + ' open</span>' : '') + '</a>'; }
     if (mgrC && S.assign) { var nd = todoOf(cid).length; body += '<a class="btn light" href="#/deliv/' + cid + '">Deliveries' + (nd ? ' (' + needText(nd) + ')' : '') + '</a>'; }
     body += mayAdd(cid) ? '<a class="btn light" href="#/add/' + cid + '">+ Add a location</a>' : '';
     if (mgrC && gpsOn()) body += '<div class="ds gpscount">Lat and long captured: ' + gpsCount(cid) + '.</div>';
@@ -1689,10 +1689,11 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
 
   /* ---------- maintenance requests per tank (Mark, 12/9): anyone opens one on a tank and closes it out; the customer screen lists every open one ---------- */
   function maintOn() { return LIVE ? S.maintOn === true : true; }         // the real page waits until the tracker can keep them
+  function maintSee() { return maintOn() || (RO() && S.maintView === true); }      // r89: a customer's own people SEE every request, open and closed, and change nothing (Mark, 12/22)
   function maintAll() { return S.maint || (S.maint = []); }
   function maintSort(a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; }
   function maintOf(tid) { return maintAll().filter(function (m) { return m.tid === tid; }).sort(maintSort); }
-  function maintOpenAt(l) { var ids = {}; tanksOf(l.id).forEach(function (t) { ids[t.id] = 1; }); return maintOn() ? maintAll().filter(function (m) { return m.open && ids[m.tid]; }).length : 0; }
+  function maintOpenAt(l) { var ids = {}; tanksOf(l.id).forEach(function (t) { ids[t.id] = 1; }); return maintSee() ? maintAll().filter(function (m) { return m.open && ids[m.tid]; }).length : 0; }
   function maintOfCustomer(cid) { return maintAll().filter(function (m) { var c = custOfTank(m.tid); return c && c.id === cid; }).sort(maintSort); }
   /* What was done on this phone and not sent yet is put back on top of what the tracker sent. */
   function maintReplay() {
@@ -1705,6 +1706,9 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   function maintChip(n) { return n ? ' <span class="chip amber mchip">' + n + ' maintenance request' + (n === 1 ? '' : 's') + '</span>' : ''; }
   function maintItem(m, withTank) {
     var t = tankOf(m.tid), l = t && locationOf(t.lid), wait = m.local && LIVE ? ' · <span class="wait">on this phone</span>' : '';
+    if (RO()) return '<div class="mreq">' + (withTank && t ? '<a class="flink mwhere" href="#/t/' + esc(t.id) + '">' + esc(l.name) + ' · ' + tankName(t) + ' · ' + esc(t.product) + '</a>' : '') +
+      '<div class="mtext">' + esc(m.text) + '</div><div class="ds">Opened ' + dTime(m.at) + (m.local ? ' · <span class="wait">sending</span>' : '') + '</div>' +
+      (m.open ? '' : '<div class="ds"><b>Closed</b> ' + dTime(m.closedAt) + (m.done ? ': ' + esc(m.done) : '') + '</div>') + '</div>';      // r89: no names, nothing to press
     return '<div class="mreq" data-mid="' + esc(m.id) + '">' + (withTank && t ? '<a class="flink mwhere" href="#/t/' + esc(t.id) + '">' + esc(l.name) + ' · ' + tankName(t) + ' · ' + esc(t.product) + '</a>' : '') +
       '<div class="mtext">' + esc(m.text) + '</div><div class="ds">Opened ' + dTime(m.at) + (m.by ? ' by ' + esc(m.by) : '') + (m.open ? wait : '') + '</div>' +
       (m.open && textOutOn(m) ? '<div class="mtxt"><button class="btn light small" data-act="mtext" data-mid="' + esc(m.id) + '">Send to customer</button>' + (textSentAt(m.id) ? '<span class="ds">Text opened ' + dTime(textSentAt(m.id)) + ' on this phone</span>' : '') + '</div>' : '') +
@@ -1745,7 +1749,8 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (closed.length ? '<div class="card"><details class="fold"><summary><span class="tap">Closed in the last year (' + closed.length + ')</span></summary>' + closed.map(function (m) { return maintItem(m, true); }).join('') + '</details></div>' : '');
   }
   function maintScreen(cid) {
-    var c = customer(cid); if (!c || !maintOn()) return home();
+    var c = customer(cid); if (!c || !maintSee()) return home();
+    if (RO()) return shell('Maintenance requests', '/c/' + cid, '<div class="ds line">Every maintenance request on your tanks, open and closed.' + (custReportOn() ? ' To report a problem, open the tank and use <b>Report a maintenance problem</b>.' : '') + '</div><div id="maintlist" data-cid="' + esc(cid) + '">' + maintList(cid) + '</div>', c.name);
     return shell('Maintenance requests', '/c/' + cid, '<div class="ds line">To add one, open the tank and press <b>Report a maintenance problem</b>. Every request, open or closed, is kept on the Maintenance tab of this customer\'s inventory file.</div><div id="maintlist" data-cid="' + esc(cid) + '">' + maintList(cid) + '</div>', c.name);
   }
   /* Redraws only the maintenance part of the screen, so a half-entered reading or note is left alone. */
@@ -1765,9 +1770,10 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
      puts it on the customer's Maintenance tab and emails the account manager, with a copy to the person who sent it. They see their company's open reports here. */
   function custReportOn() { return LIVE && VIEW && S.maintReport === true; }
   function custReportBox(tid) {
-    var open = maintOf(tid).filter(function (m) { return m.open; });
+    var open = maintOf(tid).filter(function (m) { return m.open; }), closed = S.maintView === true ? maintOf(tid).filter(function (m) { return !m.open; }) : [];
     return '<div class="ttl">Report a maintenance problem' + (open.length ? ' <span class="chip amber">' + open.length + ' open</span>' : '') + '</div>' +
-      open.map(function (m) { return '<div class="mreq"><div class="mtext">' + esc(m.text) + '</div><div class="ds">Reported ' + dTime(m.at) + (m.local ? ' · <span class="wait">sending</span>' : ' · sent to VantaChem') + '</div></div>'; }).join('') +
+      open.map(function (m) { return '<div class="mreq"><div class="mtext">' + esc(m.text) + '</div><div class="ds">Reported ' + dTime(m.at) + (m.local ? ' · <span class="wait">sending</span>' : S.maintView === true ? '' : ' · sent to VantaChem') + '</div></div>'; }).join('') +
+      (closed.length ? '<details class="fold"><summary><span class="tap">Closed requests (' + closed.length + ')</span></summary>' + closed.map(function (m) { return maintItem(m); }).join('') + '</details>' : '') +
       '<div class="ds crhelp">See something wrong with this tank? Tell us here. Your VantaChem account manager is emailed and you get a copy.</div>' +
       '<textarea id="mtext" class="grow" rows="3" autocomplete="off" maxlength="1000" placeholder="What is wrong? Example: the pump is leaking, the gauge is not reading, the tank is damaged."></textarea>' +
       '<div id="merr" class="err"></div><button class="btn" data-act="creport" data-tid="' + esc(tid) + '">Send to VantaChem</button>';
@@ -2419,7 +2425,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   function render() {
     gpsStop(); GPS.best = null; GPS.tid = '';
     var r = route(), h;
-    if (RO() && ['', 'c', 'l', 't', 'r', 'inv'].indexOf(r.name) < 0) r = { name: '', arg: '', arg2: '' };      // view only: nothing that adds or changes
+    if (RO() && ['', 'c', 'l', 't', 'r', 'inv'].concat(maintSee() ? ['maint'] : []).indexOf(r.name) < 0) r = { name: '', arg: '', arg2: '' };      // view only: nothing that adds or changes
     document.body.className = document.body.className.replace(/\s*\bro\b/g, '') + (RO() ? ' ro' : '');
     if (r.name !== 'install') installAddress(false);
     if (r.name === 'c') h = customerScreen(r.arg); else if (r.name === 'l') h = locationScreen(r.arg); else if (r.name === 't') h = tankScreen(r.arg);
