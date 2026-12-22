@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, TEST version (t99)
+  NoisiV - TankIQ, TEST version (t100)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -166,9 +166,8 @@ input:disabled { opacity: .5; }
   body.ro [data-act]:not([data-act="sync"]):not([data-act="csv"]):not([data-act="pmore"]):not([data-act="wopen"]):not([data-act="creport"]) { display: none !important; }
   .mtxt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 2px 0 4px; } .mtxt .btn.small { margin-top: 6px; width: auto; flex: none; color: #A6CF45; border-color: #3A4A1E; }
   .crbox textarea { width: 100%; box-sizing: border-box; margin-top: 8px; } .crbox .btn { margin-top: 10px; } .crhelp { margin-top: 6px; }
-  .injc{padding-top:12px;padding-bottom:12px} .injv{font-size:20px;font-weight:700;margin-top:2px} .injv.none{color:#8a8f86;font-weight:600}
+  .tinfos{margin:-4px 2px 12px} .tinfo{font-size:15px;line-height:1.5;color:#c9cfc2} .tinfo span{color:#9aa392} .tinfo b{color:#fff;font-weight:700} .tinfo i{color:#9aa392}
   select.einj{display:block;width:100%;margin-top:5px;background:#0F1211;color:#FFFFFF;border:1px solid #4B5544;border-radius:9px;padding:12px;font-size:16px;font-family:inherit}
-  .injv.none{color:#9aa392}
 </style>
 </head>
 <body>
@@ -1275,7 +1274,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (VIEW ? '<div class="ciqrow"><a class="ciqback" href="' + CUSTOMERIQ_HOME + '">\u2190 Back to CustomerIQ</a></div>' : '') +      /* r75: a customer's own people get the way back to CustomerIQ on every screen (Mark, 12/19) */
       '<header>' + (back && !(VIEW && /^https:/.test(back)) ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t99 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t99') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t100 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t100') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   /* r75: Back to CustomerIQ closes this tab (TankIQ opens in its own tab from the app); when the tab cannot close, it goes to the app instead. */
   document.addEventListener('click', function (e) {
@@ -1462,9 +1461,12 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   /* r85 (Mark, 12/22): where the chemical goes in. One pick per tank, kept on the customer's Tanks tab ("Injection Point"); the same list is the dropdown in the sheet. */
   var INJ = ['Backside', 'Flowline', 'Wellhead', 'Capillary string', 'Facility', 'Heater treater', 'Separator', 'Tank battery', 'SWD / injection plant', 'Pipeline', 'Other'];
   function injOf(t) { return FI.clean(t && t.inj || ''); }
-  function injCard(t, mgr) {
-    var v = injOf(t); if (!v && !mgr) return '';
-    return '<div class="card injc"><div class="lbl">Injection point</div><div class="injv' + (v ? '' : ' none') + '">' + (v ? esc(v) : 'Not set') + '</div>' + (v ? '' : '<div class="ds">Pick it under Manage this tank, at the bottom of this screen.</div>') + '</div>';
+  /* plain lines under the location name, above the Last reading box (Mark, 12/22): the tank's description - size and injection point - not a box */
+  function tankInfo(t, mgr) {
+    var v = injOf(t), rows = [];
+    if (t.size > 0) rows.push('<div class="tinfo"><span>Tank size</span> <b>' + n1(t.size, 0) + ' gal</b></div>');
+    if (v || mgr) rows.push('<div class="tinfo"><span>Injection point</span> ' + (v ? '<b>' + esc(v) + '</b>' : '<i>not set \u2013 pick it under Manage this tank</i>') + '</div>');
+    return rows.length ? '<div class="tinfos">' + rows.join('') + '</div>' : '';
   }
   function tankEditCard(t) {
     return '<div class="card form etank" data-tid="' + esc(t.id) + '" data-prod="' + esc(t.product) + '" data-size="' + esc(String(t.size)) + '" data-on="' + (t.inactive ? '0' : '1') + '"><div class="mrow first"><span class="nm">Tank information</span>' +
@@ -1682,7 +1684,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     var add = (canManage(customer(l.cid)) ? productList() + tankEditCard(t) : '') + (mayAdd(l.cid) && !t.batch ? '<a class="btn light" href="#/addwell/' + tid + '">+ Add a well to this tank</a>' + (linksOf(tid).length && (LIVE ? S.wellEdit === true : true) ? '<a class="btn light" href="#/wells/' + tid + '">Rename or remove a well</a>' : '') : '');
     if (CLEAN && add) add = '<details class="fold mgr"' + (t.inactive ? ' open' : '') + '><summary><span class="tap">Manage this tank</span></summary>' + add + '</details>';
     var inactNote = t.inactive ? '<div class="warn"><b>This tank is inactive.</b> It is out of the lists and the fill planner. Switch it back to Active under Manage this tank, at the bottom of this screen.</div>' : '';
-    return shell(tankName(t) + ' · ' + t.product + (t.batch ? ' · batch' : ''), '/l/' + l.id, inactNote + summaryCard(t, st) + injCard(t, mgr) + gpsCard(t) + (maintHot(tid) ? maintCard(t) + form : form + maintCard(t)) + custReportCard(t) + hist + add, esc(l.name) + ' · ' + esc(customer(l.cid).name));
+    return shell(tankName(t) + ' · ' + t.product + (t.batch ? ' · batch' : ''), '/l/' + l.id, tankInfo(t, mgr) + inactNote + summaryCard(t, st) + gpsCard(t) + (maintHot(tid) ? maintCard(t) + form : form + maintCard(t)) + custReportCard(t) + hist + add, esc(l.name) + ' · ' + esc(customer(l.cid).name));
   }
 
   /* ---------- maintenance requests per tank (Mark, 12/9): anyone opens one on a tank and closes it out; the customer screen lists every open one ---------- */
