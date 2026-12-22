@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">
 <title>Customer calendar</title>
-<!-- NoisiV - customer calendar, version (c1) -->
+<!-- NoisiV - customer calendar, version (c2) -->
 <style>
   * { box-sizing: border-box; } html, body { margin: 0; background: #0B0D0B; }
   body { font-family: Inter, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size: 16px; line-height: 1.35; color: #E9EBE6; -webkit-text-size-adjust: 100%; }
@@ -33,7 +33,7 @@
 (function () {
   'use strict';
   var LIVE = {"api": "https://script.google.com/macros/s/AKfycbzqSUF5K4lHpLzRtJ_LYpU1FNghkt-0LWjpiJBRKZQZgqyWb61ZzzINA77YJ7HwCdNE/exec"};                    // null = the test page (made-up items kept on this device only)
-  var TYPES = [['tr', 'Treatment', '#A6CF45'], ['dl', 'Delivery', '#FFCB6B'], ['mt', 'Maintenance', '#FF9B93'], ['mg', 'Meeting', '#C9A7FF'], ['so', 'Customer SIMOPS', '#8CC8FF'], ['ot', 'Other', '#C9CFC4']];
+  var TYPES = [['tr', 'Treatment', '#A6CF45'], ['dl', 'Delivery', '#FFCB6B'], ['mt', 'Maintenance', '#FF9B93'], ['mg', 'Meeting', '#C9A7FF'], ['so', 'Customer SIMOPS', '#8CC8FF'], ['sp', 'Sampling', '#5FD6C4'], ['ot', 'Other', '#C9CFC4']];
   var REPEATS = [['', 'Does not repeat'], ['w1', 'Every week'], ['w2', 'Every 2 weeks'], ['m1', 'Every month']];
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
