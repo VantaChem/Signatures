@@ -92,11 +92,13 @@ window.addEventListener('load', function () { setTimeout(function () { if (JFCus
     .f.qty { flex: 1 1 64px; }
     .f.gal { flex: 1 1 84px; }
   }
-  .emp { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 14px; color: #4F5251; cursor: pointer; }
-  .emp input { width: 20px; height: 20px; margin: 0; flex: 0 0 auto; accent-color: #799B2C; }
+  .emp { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; padding: 10px 12px; border: 2px solid #C9CDC4; border-radius: 8px; background: #F6F7F3; font-size: 15px; font-weight: 700; color: #222; cursor: pointer; }
+  .emp small { display: block; font-weight: 400; font-size: 12.5px; color: #4F5251; margin-top: 2px; }
+  .emp.on { border-color: #C77700; background: #FFF4DC; }
+  .emp input { width: 24px; height: 24px; margin: 0; flex: 0 0 auto; accent-color: #799B2C; }
 </style>
 </head>
-<body><div style="background:#FFF3C4;border:2px solid #E0B400;border-radius:8px;padding:10px 12px;margin:0 0 10px;font:600 14px/1.35 Arial,sans-serif;color:#4A3B00">TEST PAGE - the products part of the Bill of Lading only. Nothing here is saved or sent, and no BOL is made.<div style="font-weight:400;margin-top:4px">Try: pick a product and a tote, then tick "Empty". Or pick the product "Empty tote (clean)".</div></div>
+<body><div style="background:#FFF3C4;border:2px solid #E0B400;border-radius:8px;padding:10px 12px;margin:0 0 10px;font:600 14px/1.35 Arial,sans-serif;color:#4A3B00">TEST PAGE - the products part of the Bill of Lading only. Nothing here is saved or sent, and no BOL is made.<div style="font-weight:400;margin-top:4px">Try: pick a product and a tote, then tick the box "This container is EMPTY (residue only)" under the gallons. Or pick the product "Empty tote (clean)".</div></div>
 <div id="wrap"><div class="note">Loading the product list…</div></div>
 <script>
 (function () {
@@ -328,7 +330,7 @@ window.addEventListener('load', function () { setTimeout(function () { if (JFCus
       '<div class="f qty"><label>How many</label><input type="number" inputmode="numeric" min="1" step="1" data-k="q" value="' + esc(l.q) + '"></div>' +
       '<div class="f gal"><label>Total gal</label><input type="number" inputmode="decimal" min="0" step="any" data-k="t" value="' + (isEmpty(l) ? '' : esc(l.t)) + '"' + (isEmpty(l) ? ' disabled placeholder="empty"' : '') + '></div>' +
       (state.lines.length > 1 ? '<div class="f rm"><button type="button" class="x" data-rm="1" aria-label="Remove this line">&times;</button></div>' : '') +
-      '</div><label class="emp"><input type="checkbox" data-k="e"' + (isEmpty(l) ? ' checked' : '') + (bolEmptyOnly(p) ? ' disabled' : '') + '> Empty - ' + (bolEmptyOnly(p) ? 'a clean container' : 'nothing left in it but residue of this product') + '</label>' +
+      '</div><label class="emp' + (isEmpty(l) ? ' on' : '') + '"><input type="checkbox" data-k="e"' + (isEmpty(l) ? ' checked' : '') + (bolEmptyOnly(p) ? ' disabled' : '') + '><span>' + (bolEmptyOnly(p) ? 'EMPTY - clean container<small>Never held product, or has been washed out.</small>' : 'This container is EMPTY (residue only)<small>Tick this for an emptied tote, drum or pail that last held the product picked above.</small>') + '</span></label>' +
       '<div class="desc" data-info="1">' + lineInfo(l) + '</div>' + (miss ? '<div class="err">' + esc(miss) + '</div>' : '') + '</div>';
   }
   function totalsHtml(t) {
