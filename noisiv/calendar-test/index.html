@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">
+<title>Customer calendar</title>
+<!-- NoisiV - customer calendar, version (t1) -->
+<style>
+  * { box-sizing: border-box; } html, body { margin: 0; background: #0B0D0B; }
+  body { font-family: Inter, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size: 16px; line-height: 1.35; color: #E9EBE6; -webkit-text-size-adjust: 100%; }
+  #app { max-width: 560px; margin: 0 auto; padding: 14px 14px 40px; }
+  .testbar { background: #6B4A00; color: #FFE7A8; text-align: center; font-weight: 700; font-size: 13.5px; padding: 8px 12px; }
+  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .back { display: inline-block; border: 1px solid #4B5544; border-radius: 999px; padding: 7px 15px; font-size: 14.5px; color: #E9EBE6; text-decoration: none; background: transparent; cursor: pointer; font-family: inherit; }
+  h1 { font-size: 25px; margin: 0; color: #fff; } .cs { color: #9AA394; font-size: 14.5px; margin: 2px 0 12px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 12px; } .tab { flex: 1; text-align: center; padding: 10px; border-radius: 10px; border: 1px solid #2B3326; font-weight: 700; color: #C9CFC4; background: transparent; cursor: pointer; font-size: 15.5px; font-family: inherit; } .tab.on { background: #A6CF45; color: #10140B; border-color: #A6CF45; }
+  .mh { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 8px; font-weight: 800; font-size: 18.5px; color: #fff; } .mh button { background: transparent; border: 1px solid #2B3326; color: #A6CF45; font-size: 22px; border-radius: 10px; width: 46px; height: 40px; cursor: pointer; font-family: inherit; }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; } .dw { text-align: center; font-size: 11.5px; color: #9AA394; font-weight: 700; padding-bottom: 2px; }
+  .d { height: 56px; border: 1px solid #2B3326; border-radius: 8px; background: #171C14; padding: 4px 5px; font-size: 13.5px; font-weight: 700; color: #E9EBE6; position: relative; cursor: pointer; font-family: inherit; text-align: left; vertical-align: top; }
+  .d.o { background: transparent; color: #4B5544; border-color: #1c211a; } .d.today { border: 2px solid #A6CF45; } .d.sel { background: #22330F; border-color: #A6CF45; }
+  .dots { position: absolute; left: 5px; right: 3px; bottom: 6px; display: flex; gap: 3px; flex-wrap: wrap; } .dot { width: 9px; height: 9px; border-radius: 50%; } .more { font-size: 10px; color: #9AA394; line-height: 9px; }
+  .key { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: #C9CFC4; margin: 10px 2px 12px; } .bar { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; }
+  .lbl { font-size: 12px; letter-spacing: .8px; color: #9AA394; font-weight: 700; text-transform: uppercase; margin: 14px 0 6px; }
+  .card { display: block; width: 100%; text-align: left; border: 1px solid #2B3326; border-radius: 12px; background: #171C14; margin: 0 0 10px; padding: 12px 13px; color: inherit; font-family: inherit; font-size: inherit; cursor: pointer; } .card.done { opacity: .62; } .card.static { cursor: default; }
+  .card .t { font-weight: 800; color: #fff; font-size: 16px; } .card .m { color: #9AA394; font-size: 13.5px; margin-top: 3px; line-height: 1.4; } .card .n { color: #C9CFC4; font-size: 14px; margin-top: 5px; white-space: pre-wrap; }
+  .chip { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 9px; margin: 6px 5px 0 0; } .chip.g { background: #22330F; color: #B9E060; } .chip.gray { background: #23281F; color: #A9B1A3; } .chip.red { background: #4D1512; color: #FF9B93; }
+  .btn { display: block; width: 100%; text-align: center; background: #A6CF45; color: #10140B; font-weight: 800; padding: 14px; border-radius: 10px; border: 1px solid #A6CF45; font-size: 16px; cursor: pointer; margin: 10px 0 0; font-family: inherit; } .btn.light { background: transparent; color: #A6CF45; } .btn.red { background: transparent; color: #FF9B93; border-color: #7a2a25; } .btn:disabled { opacity: .5; }
+  label.f { display: block; font-size: 14px; color: #C9CFC4; font-weight: 600; margin: 0 0 10px; }
+  input[type=text], input[type=date], select, textarea { display: block; width: 100%; margin-top: 5px; background: #0F1211; color: #fff; border: 1px solid #4B5544; border-radius: 9px; padding: 12px; font-size: 16px; font-family: inherit; } textarea { min-height: 84px; resize: vertical; }
+  .err { color: #FF9B93; font-size: 14.5px; min-height: 0; margin: 4px 0; } .empty { color: #9AA394; text-align: center; padding: 18px 8px; font-size: 14.5px; }
+  .ds { color: #9AA394; font-size: 13.5px; margin: 6px 0; } .toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: #A6CF45; color: #10140B; font-weight: 800; border-radius: 999px; padding: 11px 20px; font-size: 15px; z-index: 9; }
+  .role { display: flex; gap: 8px; align-items: center; justify-content: center; font-size: 13px; color: #FFE7A8; margin-top: 6px; } .role button { background: transparent; border: 1px solid #FFE7A8; color: #FFE7A8; border-radius: 999px; padding: 4px 12px; font-weight: 700; cursor: pointer; font-family: inherit; font-size: 13px; } .role button.on { background: #FFE7A8; color: #3d2a00; }
+</style></head><body>
+<div id="testbar"></div><div id="app"></div>
+<script>
+(function () {
+  'use strict';
+  var LIVE = null;                    // null = the test page (made-up items kept on this device only)
+  var TYPES = [['tr', 'Treatment', '#A6CF45'], ['dl', 'Delivery', '#FFCB6B'], ['mt', 'Maintenance', '#FF9B93'], ['mg', 'Meeting', '#C9A7FF'], ['so', 'Customer SIMOPS', '#8CC8FF'], ['ot', 'Other', '#C9CFC4']];
+  var REPEATS = [['', 'Does not repeat'], ['w1', 'Every week'], ['w2', 'Every 2 weeks'], ['m1', 'Every month']];
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function dayOf(s) { var p = String(s).split('-'); return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 12); }
+  function plus(s, n) { var d = dayOf(s); d.setDate(d.getDate() + n); return iso(d); }
+  function today() { return iso(new Date()); }
+  function nice(s) { var d = dayOf(s); return DAYS[d.getDay()].slice(0, 3) + ', ' + MONTHS[d.getMonth()].slice(0, 3) + ' ' + d.getDate(); }
+  function typeOf(k) { for (var i = 0; i < TYPES.length; i++) if (TYPES[i][0] === k) return TYPES[i]; return TYPES[TYPES.length - 1]; }
+  function repText(k) { for (var i = 0; i < REPEATS.length; i++) if (REPEATS[i][0] === k) return REPEATS[i][1]; return ''; }
+  function newId() { return 'E' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); }
+
+  var S = { customer: { id: '', name: '' }, manager: false, user: '', locations: [], items: [] };
+  var V = { tab: 'month', month: today().slice(0, 7), sel: today() };
+
+  /* ---------- every day an item lands on between two days (both included). A repeating item has one entry a time; a date range fills each of its days. ---------- */
+  function startsOf(it, from, to) {
+    var out = [], d = it.date, guard = 0;
+    if (!it.repeat) return it.date <= to && (it.end || it.date) >= from ? [it.date] : [];
+    var until = it.until && it.until < to ? it.until : to, len = it.end && it.end > it.date ? Math.round((dayOf(it.end) - dayOf(it.date)) / 86400000) : 0;
+    while (d <= until && guard++ < 800) {
+      if (plus(d, len) >= from) out.push(d);
+      if (it.repeat === 'm1') { var x = dayOf(it.date), k = out.length ? 0 : 0; var b = dayOf(d); var n = new Date(b.getFullYear(), b.getMonth() + 1, 1, 12), last = new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate(); n.setDate(Math.min(x.getDate(), last)); d = iso(n); }
+      else d = plus(d, it.repeat === 'w2' ? 14 : 7);
+    }
+    return out;
+  }
+  function occurrences(from, to) {
+    var out = [];
+    S.items.forEach(function (it) {
+      if (it.gone) return;
+      var len = it.end && it.end > it.date ? Math.round((dayOf(it.end) - dayOf(it.date)) / 86400000) : 0;
+      startsOf(it, from, to).forEach(function (st) {
+        if (it.skip && it.skip.indexOf(st) >= 0) return;
+        out.push({ it: it, start: st, end: plus(st, len), done: it.done && it.done[st] ? it.done[st] : null });
+      });
+    });
+    return out.sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : a.it.title < b.it.title ? -1 : 1; });
+  }
+  function onDay(list, day) { return list.filter(function (o) { return o.start <= day && o.end >= day; }); }
+
+  /* ---------- drawing ---------- */
+  function shell(title, body, back) {
+    return '<div class="top"><button class="back" data-act="' + (back || 'home') + '">\u2039 Back</button></div><h1>' + esc(title) + '</h1><div class="cs">' + esc(S.customer.name) + '</div>' + body;
+  }
+  function card(o, withDay) {
+    var it = o.it, t = typeOf(it.type), range = o.end > o.start ? nice(o.start) + ' to ' + nice(o.end) : withDay ? nice(o.start) : '';
+    var meta = [range, it.loc, t[1], o.done ? 'done' : 'planned'].filter(Boolean).join(' \u00b7 ');
+    return '<button class="card' + (o.done ? ' done' : '') + '" data-act="open" data-id="' + esc(it.id) + '" data-day="' + o.start + '"><div class="t"><span class="bar" style="background:' + t[2] + '"></span>' + esc(it.title) + '</div><div class="m">' + esc(meta) + '</div>' +
+      (it.notes ? '<div class="n">' + esc(it.notes) + '</div>' : '') + (o.done && o.done.note ? '<div class="n">Done' + (o.done.by ? ' by ' + esc(o.done.by) : '') + ': ' + esc(o.done.note) + '</div>' : '') +
+      (it.repeat ? '<span class="chip g">' + esc(repText(it.repeat)) + '</span>' : '') + '</button>';
+  }
+  function key() { return '<div class="key">' + TYPES.map(function (t) { return '<span><span class="bar" style="background:' + t[2] + '"></span>' + t[1] + '</span>'; }).join('') + '</div>'; }
+  function addBtn(day) { return S.manager ? '<button class="btn" data-act="add" data-day="' + (day || today()) + '">+ Add to the calendar</button>' : ''; }
+  function monthView() {
+    var p = V.month.split('-'), y = Number(p[0]), m = Number(p[1]) - 1, first = new Date(y, m, 1, 12), start = new Date(y, m, 1 - first.getDay(), 12), cells = '', t = today();
+    var from = iso(start), to = plus(from, 41), occ = occurrences(from, to);
+    for (var i = 0; i < 42; i++) {
+      var d = plus(from, i), dd = dayOf(d), list = onDay(occ, d);
+      if (i >= 35 && dayOf(plus(from, 35)).getMonth() !== m) break;
+      cells += '<button class="d' + (dd.getMonth() !== m ? ' o' : '') + (d === t ? ' today' : '') + (d === V.sel ? ' sel' : '') + '" data-act="day" data-day="' + d + '">' + dd.getDate() +
+        '<span class="dots">' + list.slice(0, 4).map(function (o) { return '<span class="dot" style="background:' + typeOf(o.it.type)[2] + (o.done ? ';opacity:.45' : '') + '"></span>'; }).join('') + (list.length > 4 ? '<span class="more">+' + (list.length - 4) + '</span>' : '') + '</span></button>';
+    }
+    var sel = onDay(occ, V.sel), sd = dayOf(V.sel);
+    return '<div class="mh"><button data-act="prev" aria-label="Previous month">\u2039</button><span>' + MONTHS[m] + ' ' + y + '</span><button data-act="next" aria-label="Next month">\u203a</button></div>' +
+      '<div class="grid">' + 'SMTWTFS'.split('').map(function (x) { return '<div class="dw">' + x + '</div>'; }).join('') + cells + '</div>' + key() +
+      '<div class="lbl">' + DAYS[sd.getDay()] + ', ' + MONTHS[sd.getMonth()].slice(0, 3) + ' ' + sd.getDate() + '</div>' + (sel.length ? sel.map(function (o) { return card(o, false); }).join('') : '<div class="empty">Nothing on this day.</div>') + addBtn(V.sel);
+  }
+  function listView() {
+    var t = today(), occ = occurrences(plus(t, -60), plus(t, 120)), up = occ.filter(function (o) { return !o.done && o.end >= t; }), late = occ.filter(function (o) { return !o.done && o.end < t; }), done = occ.filter(function (o) { return o.done; }).reverse().slice(0, 15), html = '', last = '';
+    if (late.length) html += '<div class="lbl" style="color:#FF9B93">Past its date, not marked done</div>' + late.map(function (o) { return card(o, true); }).join('');
+    up.forEach(function (o) { var h = o.start <= t ? 'Today \u00b7 ' + nice(t) : nice(o.start); if (h !== last) { html += '<div class="lbl">' + h + '</div>'; last = h; } html += card(o, false); });
+    if (!up.length && !late.length) html += '<div class="empty">Nothing coming up in the next four months.</div>';
+    if (done.length) html += '<div class="lbl">Done</div>' + done.map(function (o) { return card(o, true); }).join('');
+    return html + addBtn(today());
+  }
+  function home() {
+    return '<h1>Calendar</h1><div class="cs">' + esc(S.customer.name) + '</div><div class="tabs"><button class="tab' + (V.tab === 'month' ? ' on' : '') + '" data-act="tab" data-tab="month">Month</button><button class="tab' + (V.tab === 'list' ? ' on' : '') + '" data-act="tab" data-tab="list">Upcoming</button></div>' + (V.tab === 'month' ? monthView() : listView());
+  }
+  function form(it, day) {
+    var isNew = !it; it = it || { type: 'tr', title: '', date: day, end: '', loc: '', repeat: '', notes: '' };
+    return shell(isNew ? 'Add to the calendar' : 'Change this item', '<div id="fm" data-id="' + esc(it.id || '') + '">' +
+      '<label class="f">What is it?<select id="f_type">' + TYPES.map(function (t) { return '<option value="' + t[0] + '"' + (t[0] === it.type ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></label>' +
+      '<label class="f">Title<input type="text" id="f_title" maxlength="80" autocomplete="off" value="' + esc(it.title) + '" placeholder="Batch treatment, Pad 6"></label>' +
+      '<label class="f">Date<input type="date" id="f_date" value="' + esc(it.date) + '"></label>' +
+      '<label class="f">Ends (leave blank for one day)<input type="date" id="f_end" value="' + esc(it.end || '') + '"></label>' +
+      '<label class="f">Location<select id="f_loc"><option value="">No location</option>' + (it.loc && S.locations.indexOf(it.loc) < 0 ? [it.loc] : []).concat(S.locations).map(function (l) { return '<option' + (l === it.loc ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="f">Repeats<select id="f_rep">' + REPEATS.map(function (r) { return '<option value="' + r[0] + '"' + (r[0] === (it.repeat || '') ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select></label>' +
+      '<label class="f">Notes<textarea id="f_notes" maxlength="600" placeholder="optional">' + esc(it.notes || '') + '</textarea></label>' +
+      '<div class="ds">Everything on this calendar is shown to the customer.</div><div class="err" id="f_err"></div><button class="btn" data-act="save">Save</button></div>', isNew ? 'home' : 'reopen');
+  }
+  function detail(id, day) {
+    var it = S.items.filter(function (x) { return x.id === id; })[0]; if (!it || it.gone) return home();
+    var o = occurrences(day, day).filter(function (x) { return x.it.id === id; })[0] || { it: it, start: day, end: day, done: it.done && it.done[day] };
+    var body = '<div data-id="' + esc(id) + '" data-day="' + day + '" id="dt">' + card(o, true).replace('<button class="card', '<div class="card static').replace(/<\/button>$/, '</div>');
+    if (S.manager) {
+      body += o.done ? '<button class="btn light" data-act="undone">Not done after all</button>' : '<label class="f" style="margin-top:8px">What was done (optional)<input type="text" id="d_note" maxlength="200" autocomplete="off" placeholder="55 gal pumped"></label><button class="btn" data-act="done">Mark done</button>';
+      body += '<button class="btn light" data-act="edit">Change it</button>' + (it.repeat ? '<button class="btn red" data-act="skip">Remove just this date</button><button class="btn red" data-act="del">Remove this and every repeat</button>' : '<button class="btn red" data-act="del">Remove it</button>');
+    }
+    return shell(typeOf(it.type)[1], body + '</div>');
+  }
+
+  /* ---------- state, saving ---------- */
+  var screen = { name: 'home' };
+  function render() { var el = document.getElementById('app'); el.innerHTML = screen.name === 'form' ? form(screen.it, screen.day) : screen.name === 'detail' ? detail(screen.id, screen.day) : home(); window.scrollTo(0, 0); }
+  function toast(t) { var d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 2200); }
+  function keep() { if (!LIVE) try { localStorage.setItem('vc_cal_test_v1', JSON.stringify(S.items)); } catch (e) {} }
+  function send(op, then) {                       // the test page keeps everything on this device; the real page sends each change to the tracker
+    if (!LIVE) { then(null); return; }
+    fetch(LIVE.api + '?fi=save', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ act: 'cal', t: LIVE.pass, cid: S.customer.id }, op)) })
+      .then(function (r) { return r.json(); }).then(function (a) { then(a && a.ok ? null : (a && a.msg) || 'That could not be saved right now.'); }).catch(function () { then('This needs service. Try again when you have it.'); });
+  }
+  function itemOf(id) { return S.items.filter(function (x) { return x.id === id; })[0]; }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-act]') : null; if (!b) return; var act = b.getAttribute('data-act');
+    if (act === 'tab') { V.tab = b.getAttribute('data-tab'); render(); }
+    else if (act === 'prev' || act === 'next') { var p = V.month.split('-'), d = new Date(Number(p[0]), Number(p[1]) - 1 + (act === 'next' ? 1 : -1), 1, 12); V.month = iso(d).slice(0, 7); V.sel = V.month === today().slice(0, 7) ? today() : V.month + '-01'; render(); }
+    else if (act === 'day') { V.sel = b.getAttribute('data-day'); if (V.sel.slice(0, 7) !== V.month) V.month = V.sel.slice(0, 7); render(); }
+    else if (act === 'home') { screen = { name: 'home' }; render(); }
+    else if (act === 'reopen') { screen = { name: 'detail', id: screen.it.id, day: screen.day }; render(); }
+    else if (act === 'open') { screen = { name: 'detail', id: b.getAttribute('data-id'), day: b.getAttribute('data-day') }; render(); }
+    else if (act === 'add' && S.manager) { screen = { name: 'form', it: null, day: b.getAttribute('data-day') }; render(); }
+    else if (act === 'edit' && S.manager) { screen = { name: 'form', it: itemOf(screen.id), day: screen.day }; render(); }
+    else if (act === 'save' && S.manager) {
+      var err = document.getElementById('f_err'), id = document.getElementById('fm').getAttribute('data-id'), v = function (x) { return String(document.getElementById(x).value || '').trim(); };
+      var it = { id: id || newId(), type: v('f_type'), title: v('f_title'), date: v('f_date'), end: v('f_end'), loc: v('f_loc'), repeat: v('f_rep'), notes: v('f_notes') };
+      if (!it.title) { err.textContent = 'Give it a title.'; return; }
+      if (!/^\d{4}-\d\d-\d\d$/.test(it.date)) { err.textContent = 'Pick the date.'; return; }
+      if (it.end && it.end < it.date) { err.textContent = 'The end date is before the start date.'; return; }
+      if (it.end === it.date) it.end = '';
+      b.disabled = true; b.textContent = 'Saving\u2026';
+      send({ op: 'put', item: it }, function (bad) {
+        if (bad) { err.textContent = bad; b.disabled = false; b.textContent = 'Save'; return; }
+        var old = itemOf(it.id); if (old) { it.done = old.date === it.date && (old.repeat || '') === it.repeat ? old.done : undefined; it.skip = old.skip; S.items[S.items.indexOf(old)] = it; } else S.items.push(it);
+        keep(); V.sel = it.date; V.month = it.date.slice(0, 7); screen = { name: 'home' }; render(); toast('Saved.');
+      });
+    }
+    else if ((act === 'done' || act === 'undone') && S.manager) {
+      var box = document.getElementById('dt'), i2 = itemOf(box.getAttribute('data-id')), day = box.getAttribute('data-day'), note = act === 'done' ? String(document.getElementById('d_note').value || '').trim() : '';
+      b.disabled = true;
+      send({ op: act, id: i2.id, day: day, note: note }, function (bad) { if (bad) { toast(bad); b.disabled = false; return; } i2.done = i2.done || {}; if (act === 'done') i2.done[day] = { by: S.user, note: note, at: new Date().toISOString() }; else delete i2.done[day]; keep(); render(); toast(act === 'done' ? 'Marked done.' : 'Back to planned.'); });
+    }
+    else if ((act === 'del' || act === 'skip') && S.manager) {
+      var bx = document.getElementById('dt'), i3 = itemOf(bx.getAttribute('data-id')), dy = bx.getAttribute('data-day');
+      if (b.getAttribute('data-sure') !== '1') { b.setAttribute('data-sure', '1'); b.textContent = 'Tap again to remove'; return; }
+      b.disabled = true;
+      send({ op: act, id: i3.id, day: dy }, function (bad) { if (bad) { toast(bad); b.disabled = false; return; } if (act === 'del') i3.gone = true; else { i3.skip = (i3.skip || []).concat([dy]); } keep(); screen = { name: 'home' }; render(); toast('Removed.'); });
+    }
+    else if (act === 'role') { S.manager = b.getAttribute('data-role') === 'mgr'; testbar(); screen = { name: 'home' }; render(); }
+  });
+  function testbar() {
+    if (LIVE) return;
+    document.getElementById('testbar').innerHTML = '<div class="testbar">TEST VERSION \u2013 made-up items. Nothing is sent anywhere.<div class="role">See it as <button data-act="role" data-role="mgr" class="' + (S.manager ? 'on' : '') + '">Account manager</button><button data-act="role" data-role="cust" class="' + (S.manager ? '' : 'on') + '">Customer</button></div></div>';
+  }
+  function sample() {
+    var t = today(), w = dayOf(t).getDay(), mon = plus(t, -((w + 6) % 7));
+    return [
+      { id: 'S1', type: 'tr', title: 'Batch treatment', date: plus(mon, -13), end: '', loc: 'Demo Pad 6', repeat: 'w1', notes: '', done: (function () { var o = {}; o[plus(mon, -13)] = { by: 'Sample Tech', note: '55 gal pumped' }; o[plus(mon, -6)] = { by: 'Sample Tech', note: '50 gal pumped' }; return o; })() },
+      { id: 'S2', type: 'dl', title: 'Tote delivery, SCW-193', date: t, end: '', loc: 'Demo Miller 1-12H', repeat: '', notes: '' },
+      { id: 'S3', type: 'so', title: 'Frac on the offset pad', date: plus(t, 2), end: plus(t, 6), loc: 'Demo Pad 9', repeat: '', notes: 'Customer SIMOPS: no chemical trucks on the lease road 7 AM to 5 PM.' },
+      { id: 'S4', type: 'mt', title: 'Replace check valve', date: plus(t, 8), end: '', loc: 'Demo Miller 1-12H', repeat: '', notes: '' },
+      { id: 'S5', type: 'mg', title: 'Monthly review with the customer', date: plus(t, 15), end: '', loc: '', repeat: 'm1', notes: 'Bring the Inventory / Sales report.' },
+      { id: 'S6', type: 'ot', title: 'Turn on new well: Demo 6-27H', date: plus(t, 1), end: '', loc: 'Demo Pad 6', repeat: '', notes: 'Set the pump and start chemical on first flow.' },
+      { id: 'S7', type: 'tr', title: 'Paraffin treatment', date: plus(t, -4), end: '', loc: 'Demo Pad 9', repeat: '', notes: '' }
+    ];
+  }
+  function start() {
+    if (LIVE) { document.getElementById('app').innerHTML = '<div class="empty">Loading\u2026</div>'; return; }
+    S.customer = { id: 'Ctest', name: 'TEST Customer A (made up)' }; S.manager = true; S.user = 'Sample Manager'; S.locations = ['Demo Miller 1-12H', 'Demo Pad 6', 'Demo Pad 9'];
+    var kept = null; try { kept = JSON.parse(localStorage.getItem('vc_cal_test_v1') || 'null'); } catch (e) {}
+    S.items = Array.isArray(kept) && kept.length ? kept : sample();
+    testbar(); render();
+  }
+  window.__cal = { state: function () { return S; }, occurrences: occurrences, reset: function () { try { localStorage.removeItem('vc_cal_test_v1'); } catch (e) {} S.items = sample(); render(); } };
+  start();
+})();
+</script></body></html>
