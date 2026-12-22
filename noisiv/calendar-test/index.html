@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex">
 <title>Customer calendar</title>
-<!-- NoisiV - customer calendar, version (t1) -->
+<!-- NoisiV - customer calendar, version (t2) -->
 <style>
   * { box-sizing: border-box; } html, body { margin: 0; background: #0B0D0B; }
   body { font-family: Inter, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size: 16px; line-height: 1.35; color: #E9EBE6; -webkit-text-size-adjust: 100%; }
@@ -112,7 +112,7 @@
     return html + addBtn(today());
   }
   function home() {
-    return '<h1>Calendar</h1><div class="cs">' + esc(S.customer.name) + '</div><div class="tabs"><button class="tab' + (V.tab === 'month' ? ' on' : '') + '" data-act="tab" data-tab="month">Month</button><button class="tab' + (V.tab === 'list' ? ' on' : '') + '" data-act="tab" data-tab="list">Upcoming</button></div>' + (V.tab === 'month' ? monthView() : listView());
+    return '<div class="top"><span></span>' + (LIVE ? '<button class="back" data-act="reload">\u21bb Refresh</button>' : '') + '</div><h1>Calendar</h1><div class="cs">' + esc(S.customer.name) + '</div><div class="tabs"><button class="tab' + (V.tab === 'month' ? ' on' : '') + '" data-act="tab" data-tab="month">Month</button><button class="tab' + (V.tab === 'list' ? ' on' : '') + '" data-act="tab" data-tab="list">Upcoming</button></div>' + (V.tab === 'month' ? monthView() : listView());
   }
   function form(it, day) {
     var isNew = !it; it = it || { type: 'tr', title: '', date: day, end: '', loc: '', repeat: '', notes: '' };
@@ -183,11 +183,28 @@
       b.disabled = true;
       send({ op: act, id: i3.id, day: dy }, function (bad) { if (bad) { toast(bad); b.disabled = false; return; } if (act === 'del') i3.gone = true; else { i3.skip = (i3.skip || []).concat([dy]); } keep(); screen = { name: 'home' }; render(); toast('Removed.'); });
     }
+    else if (act === 'reload' && LIVE) load();
     else if (act === 'role') { S.manager = b.getAttribute('data-role') === 'mgr'; testbar(); screen = { name: 'home' }; render(); }
   });
   function testbar() {
     if (LIVE) return;
     document.getElementById('testbar').innerHTML = '<div class="testbar">TEST VERSION \u2013 made-up items. Nothing is sent anywhere.<div class="role">See it as <button data-act="role" data-role="mgr" class="' + (S.manager ? 'on' : '') + '">Account manager</button><button data-act="role" data-role="cust" class="' + (S.manager ? '' : 'on') + '">Customer</button></div></div>';
+  }
+  /* ---------- the real page: the sign-in and the customer ride in on the address (#t= staff, #v= a customer's own person), then stay on this device ---------- */
+  function signIn() {
+    var m = /^#[tv]=([A-Za-z0-9_.\-]+)&c=(C[a-z0-9]+)$/.exec(location.hash || ''), kept = null;
+    try { kept = JSON.parse(localStorage.getItem('vc_cal_live_v1') || 'null'); } catch (e) {}
+    if (m) { kept = { p: m[1], c: m[2] }; try { localStorage.setItem('vc_cal_live_v1', JSON.stringify(kept)); } catch (e) {} try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+    LIVE.pass = kept && kept.p || ''; LIVE.cid = kept && kept.c || '';
+  }
+  function trouble(title, text) { document.getElementById('app').innerHTML = '<h1>Calendar</h1><div class="card static" style="margin-top:14px"><div class="t">' + esc(title) + '</div><div class="m">' + esc(text) + '</div></div>' + (LIVE.pass ? '<button class="btn light" data-act="reload">Try again</button>' : ''); }
+  function load() {
+    if (!LIVE.pass || !LIVE.cid) return trouble('Open it from the customer\u2019s card', 'Open NoisiV, go to Customer Area and press Calendar on a customer. In the CustomerIQ app, press Calendar on your card.');
+    document.getElementById('app').innerHTML = '<div class="empty">Loading the calendar\u2026</div>';
+    fetch(LIVE.api + '?view=safety&fi=cal&t=' + encodeURIComponent(LIVE.pass) + '&cid=' + encodeURIComponent(LIVE.cid)).then(function (r) { return r.json(); }).then(function (a) {
+      if (!a || !a.ok) return a && a.why === 'pass' ? trouble('Your sign-in has run out', 'Open the calendar again from the customer\u2019s card in NoisiV or CustomerIQ.') : trouble('The calendar could not be opened', (a && a.msg) || 'Try again in a minute.');
+      S.customer = a.customer; S.manager = a.manager === true; S.user = a.user || ''; S.locations = a.locations || []; S.items = a.items || []; document.title = 'Calendar - ' + a.customer.name; render();
+    }).catch(function () { trouble('No service', 'The calendar needs service to open. Try again when you have it.'); });
   }
   function sample() {
     var t = today(), w = dayOf(t).getDay(), mon = plus(t, -((w + 6) % 7));
@@ -202,7 +219,7 @@
     ];
   }
   function start() {
-    if (LIVE) { document.getElementById('app').innerHTML = '<div class="empty">Loading\u2026</div>'; return; }
+    if (LIVE) { signIn(); load(); return; }
     S.customer = { id: 'Ctest', name: 'TEST Customer A (made up)' }; S.manager = true; S.user = 'Sample Manager'; S.locations = ['Demo Miller 1-12H', 'Demo Pad 6', 'Demo Pad 9'];
     var kept = null; try { kept = JSON.parse(localStorage.getItem('vc_cal_test_v1') || 'null'); } catch (e) {}
     S.items = Array.isArray(kept) && kept.length ? kept : sample();
