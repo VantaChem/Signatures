@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, TEST version (t98)
+  NoisiV - TankIQ, TEST version (t99)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -166,6 +166,9 @@ input:disabled { opacity: .5; }
   body.ro [data-act]:not([data-act="sync"]):not([data-act="csv"]):not([data-act="pmore"]):not([data-act="wopen"]):not([data-act="creport"]) { display: none !important; }
   .mtxt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 2px 0 4px; } .mtxt .btn.small { margin-top: 6px; width: auto; flex: none; color: #A6CF45; border-color: #3A4A1E; }
   .crbox textarea { width: 100%; box-sizing: border-box; margin-top: 8px; } .crbox .btn { margin-top: 10px; } .crhelp { margin-top: 6px; }
+  .injc{padding-top:12px;padding-bottom:12px} .injv{font-size:20px;font-weight:700;margin-top:2px} .injv.none{color:#8a8f86;font-weight:600}
+  select.einj{display:block;width:100%;margin-top:5px;background:#0F1211;color:#FFFFFF;border:1px solid #4B5544;border-radius:9px;padding:12px;font-size:16px;font-family:inherit}
+  .injv.none{color:#9aa392}
 </style>
 </head>
 <body>
@@ -354,7 +357,7 @@ function fiSampleData(nowMs) {
   var ago = function (d) { return new Date(nowMs - d * 86400000).toISOString(); };
   var L = [], T = [], K = [], R = [], seq = 0;
   function loc(id, cid, name, route) { L.push({ id: id, cid: cid, name: name, route: route || '' }); }
-  function tank(id, lid, no, product, wells) { T.push({ id: id, lid: lid, no: no, product: product }); wells.forEach(function (w) { K.push({ tid: id, well: w[0], rate: w[1], set: w[1] }); }); }
+  function tank(id, lid, no, product, wells) { T.push({ id: id, lid: lid, no: no, product: product }); if (id === 'T1') T[T.length - 1].inj = 'Backside'; if (id === 'T2') T[T.length - 1].inj = 'Flowline'; wells.forEach(function (w) { K.push({ tid: id, well: w[0], rate: w[1], set: w[1] }); }); }
   function reading(tid, daysAgo, gallons, rates, by) {
     var wells = K.filter(function (k) { return k.tid === tid; }).map(function (k, i) { var r = rates ? rates[i] : k.rate; return { well: k.well, found: r, left: r }; });
     R.push({ id: 'S' + (++seq), tid: tid, at: ago(daysAgo), gallons: gallons, by: by || 'Sample Tech', note: '', wells: wells, offline: false, sent: true, sample: true });
@@ -1272,7 +1275,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (VIEW ? '<div class="ciqrow"><a class="ciqback" href="' + CUSTOMERIQ_HOME + '">\u2190 Back to CustomerIQ</a></div>' : '') +      /* r75: a customer's own people get the way back to CustomerIQ on every screen (Mark, 12/19) */
       '<header>' + (back && !(VIEW && /^https:/.test(back)) ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t98 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t98') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t99 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t99') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   /* r75: Back to CustomerIQ closes this tab (TankIQ opens in its own tab from the app); when the tab cannot close, it goes to the app instead. */
   document.addEventListener('click', function (e) {
@@ -1456,11 +1459,19 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   }
   /* account manager: change a tank's product or size, or a location's name */
   /* r83: what the account manager can change about ONE tank, inside "Manage this tank" on the tank's own screen (it used to be a page of its own, "Edit tank information") */
+  /* r85 (Mark, 12/22): where the chemical goes in. One pick per tank, kept on the customer's Tanks tab ("Injection Point"); the same list is the dropdown in the sheet. */
+  var INJ = ['Backside', 'Flowline', 'Wellhead', 'Capillary string', 'Facility', 'Heater treater', 'Separator', 'Tank battery', 'SWD / injection plant', 'Pipeline', 'Other'];
+  function injOf(t) { return FI.clean(t && t.inj || ''); }
+  function injCard(t, mgr) {
+    var v = injOf(t); if (!v && !mgr) return '';
+    return '<div class="card injc"><div class="lbl">Injection point</div><div class="injv' + (v ? '' : ' none') + '">' + (v ? esc(v) : 'Not set') + '</div>' + (v ? '' : '<div class="ds">Pick it under Manage this tank, at the bottom of this screen.</div>') + '</div>';
+  }
   function tankEditCard(t) {
     return '<div class="card form etank" data-tid="' + esc(t.id) + '" data-prod="' + esc(t.product) + '" data-size="' + esc(String(t.size)) + '" data-on="' + (t.inactive ? '0' : '1') + '"><div class="mrow first"><span class="nm">Tank information</span>' +
       '<label class="sw ai"><input type="checkbox" class="eact"' + (t.inactive ? '' : ' checked') + '><span class="knob"></span><span class="swt"></span></label></div>' +
       '<label>Product<input type="text" class="eprod" list="products" autocomplete="off" value="' + esc(t.product) + '"></label>' +
       '<label>Tank size (gallons)<input type="text" class="esize" inputmode="decimal" autocomplete="off" value="' + esc(String(t.size)) + '"></label>' +
+      '<label>Injection point<select class="einj" data-was="' + esc(injOf(t)) + '"><option value="">Not set</option>' + (injOf(t) && INJ.indexOf(injOf(t)) < 0 ? [injOf(t)] : []).concat(INJ).map(function (o) { return '<option' + (o === injOf(t) ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label>' +
       (t.batch ? '' : linksOf(t.id).map(function (w) { var v = FI.num(w.set), has = isFinite(v) && w.set !== null && w.set !== '';
         return '<label>Set rate, quarts per day \u00b7 ' + esc(w.well) + '<input type="text" class="erate" inputmode="decimal" autocomplete="off" data-well="' + esc(w.well) + '" data-was="' + (has ? esc(String(v)) : '') + '" value="' + (has ? esc(String(v)) : '') + '"></label>'; }).join('')) +
       '<div class="ds">An inactive tank keeps its readings but stops showing in the lists and the fill planner. Past readings keep the product they were taken with. The set rate is what the well is supposed to run at; changing it here does not change any reading.' + (LIVE ? ' Saving needs service.' : '') + '</div>' +
@@ -1534,6 +1545,8 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       var prodChanged = prod !== box.getAttribute('data-prod'), sizeChanged = Number(size) !== Number(FI.num(box.getAttribute('data-size')));
       if (prodChanged || sizeChanged) { if (!prodChanged) prod = t.product; if (!sizeChanged) size = t.size; }   // an untouched field keeps the newest value on file
       if (prodChanged || sizeChanged) ops.push({ body: { act: 'edit', tid: t.id, product: prod, size: size }, local: function () { t.product = prod; t.size = size; } });
+      var injEl = box.querySelector('.einj'), inj = injEl ? FI.clean(injEl.value) : '';
+      if (injEl && inj !== injEl.getAttribute('data-was')) ops.push({ body: { act: 'inj', tid: t.id, inj: inj }, local: function () { if (inj) t.inj = inj; else delete t.inj; } });
       Array.prototype.forEach.call(box.querySelectorAll('.erate'), function (inp) {
         var txt = String(inp.value).trim(), was = inp.getAttribute('data-was'), well = inp.getAttribute('data-well'); if (txt === was) return;
         var v = FI.num(txt); if (txt === '' || !(v >= 0) || v > 100000) { bad = bad || tankName(t) + ': enter the set rate for ' + well + ' in quarts per day.'; return; }
@@ -1669,7 +1682,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     var add = (canManage(customer(l.cid)) ? productList() + tankEditCard(t) : '') + (mayAdd(l.cid) && !t.batch ? '<a class="btn light" href="#/addwell/' + tid + '">+ Add a well to this tank</a>' + (linksOf(tid).length && (LIVE ? S.wellEdit === true : true) ? '<a class="btn light" href="#/wells/' + tid + '">Rename or remove a well</a>' : '') : '');
     if (CLEAN && add) add = '<details class="fold mgr"' + (t.inactive ? ' open' : '') + '><summary><span class="tap">Manage this tank</span></summary>' + add + '</details>';
     var inactNote = t.inactive ? '<div class="warn"><b>This tank is inactive.</b> It is out of the lists and the fill planner. Switch it back to Active under Manage this tank, at the bottom of this screen.</div>' : '';
-    return shell(tankName(t) + ' · ' + t.product + (t.batch ? ' · batch' : ''), '/l/' + l.id, inactNote + summaryCard(t, st) + gpsCard(t) + (maintHot(tid) ? maintCard(t) + form : form + maintCard(t)) + custReportCard(t) + hist + add, esc(l.name) + ' · ' + esc(customer(l.cid).name));
+    return shell(tankName(t) + ' · ' + t.product + (t.batch ? ' · batch' : ''), '/l/' + l.id, inactNote + summaryCard(t, st) + injCard(t, mgr) + gpsCard(t) + (maintHot(tid) ? maintCard(t) + form : form + maintCard(t)) + custReportCard(t) + hist + add, esc(l.name) + ' · ' + esc(customer(l.cid).name));
   }
 
   /* ---------- maintenance requests per tank (Mark, 12/9): anyone opens one on a tank and closes it out; the customer screen lists every open one ---------- */
