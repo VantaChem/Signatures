@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, version (r89)
+  NoisiV - TankIQ, version (r90)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -1210,9 +1210,13 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       out.changed = { at: u.at, n: u.n, est: est + delivered(tid, last.at, u.at) };      // what the rates say was in the tank at the last change (deliveries up to then counted)
       from = u.at;
       out.daysSet = FI.daysToEmpty(est + out.since, out.setQpd);
-      pace = isFinite(pace) && wasQpd > 0 ? pace * out.setQpd / wasQpd : NaN;                    // the measured pace, scaled by how far the rates were moved
+      // r90 (Mark, 12/22): how the measured pace carries past a rate change. When the old set rate matched what the tank was really using, the pace moves with the rates
+      // (turned up by half = uses half again as much). When it did NOT match (the stretch was flagged over or under pumped), the change is most likely somebody
+      // setting the rate to what the pump really does, so the pace is NOT multiplied: the larger of the measured pace and the new set rate is used.
+      var moved = function (p) { if (!(p > 0) || !(wasQpd > 0) || !(out.setQpd > 0)) return NaN; return out.b.flag ? Math.max(p, out.setQpd / 4) : p * out.setQpd / wasQpd; };
+      pace = moved(pace);
       out.daysActual = pace > 0 ? (est + out.since) / pace : NaN;
-      pg = pg > 0 && wasQpd > 0 ? pg * out.setQpd / wasQpd : NaN; if (!(pg > 0)) pg = NaN;
+      pg = moved(pg); if (!(pg > 0)) pg = NaN;
     }
     if (!out.batch && !out.off) {                                    // r81: Predicted = actual usage when the tank has one, otherwise the set rate
       var rate = pg > 0 ? pg : out.setQpd > 0 ? out.setQpd / 4 : NaN;
@@ -1274,7 +1278,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (VIEW ? '<div class="ciqrow"><a class="ciqback" href="' + CUSTOMERIQ_HOME + '">\u2190 Back to CustomerIQ</a></div>' : '') +      /* r75: a customer's own people get the way back to CustomerIQ on every screen (Mark, 12/19) */
       '<header>' + (back && !(VIEW && /^https:/.test(back)) ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r89 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r89') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r90 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r90') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   /* r75: Back to CustomerIQ closes this tab (TankIQ opens in its own tab from the app); when the tab cannot close, it goes to the app instead. */
   document.addEventListener('click', function (e) {
