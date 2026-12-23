@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, TEST version (t109)
+  NoisiV - TankIQ, TEST version (t110)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -1187,11 +1187,34 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   /* A delivery normally counts as in the tank before that day's reading. A reading saved with "I'm filling this tank after this reading" turns that round for the same day. */
   var FILL_AFTER = 'Filled after this reading.';
   function localDay(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  /* r92 (Mark, 12/23): a reading taken close to midnight landed on a different day on a phone set to another time zone, so the same tank could show
+     different numbers on two phones. The tracker now sends each customer's time zone and every phone works the day out in THAT zone. No zone sent (an
+     older tracker, the test page) = the phone's own day, as before. */
+  var DAYFMT = {}, DAYMEMO = {};
+  // This phone is asked four dates it must get right (11:30 PM Mountain = 12:30 AM Central, winter and summer). A phone that cannot answer them is
+  // never trusted with a customer's zone: it keeps using its own day, exactly as before.
+  var TZOK = (function () {
+    try {
+      var f = function (iso, tz) { var o = {}; new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(iso)).forEach(function (p) { o[p.type] = p.value; }); return o.year + '-' + o.month + '-' + o.day; };
+      return f('2026-12-22T06:30:00Z', 'America/Denver') === '2026-12-21' && f('2026-12-22T06:30:00Z', 'America/Chicago') === '2026-12-22' && f('2026-07-15T05:30:00Z', 'America/Denver') === '2026-07-14' && f('2026-07-15T05:30:00Z', 'America/Chicago') === '2026-07-15';
+    } catch (e) { return false; }
+  })();
+  function dayIn(iso, tz) {
+    if (!tz || !TZOK || DAYFMT[tz] === null) return localDay(iso);
+    var k = tz + '|' + iso, hit = DAYMEMO[k]; if (hit) return hit;
+    try {
+      var f = DAYFMT[tz] || (DAYFMT[tz] = new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' })), d = new Date(iso); if (isNaN(d)) return '';
+      var y = '', m = '', dd = ''; f.formatToParts(d).forEach(function (p) { if (p.type === 'year') y = p.value; else if (p.type === 'month') m = p.value; else if (p.type === 'day') dd = p.value; });
+      if (!/^\d{4}$/.test(y) || !/^\d{2}$/.test(m) || !/^\d{2}$/.test(dd)) throw new Error('parts');
+      return (DAYMEMO[k] = y + '-' + m + '-' + dd);
+    } catch (e) { DAYFMT[tz] = null; return localDay(iso); }              // a zone this phone does not know: its own day, as before
+  }
+  function tzOf(tid) { var c = custOfTank(tid); return c && typeof c.tz === 'string' ? c.tz : ''; }
   /* A reading's comment without the 'filled after' marker, and whether the marker is there (used by the Fix screen). */
   function fillNote(note) { var n = String(note || ''), on = n.indexOf(FILL_AFTER) === 0; return { on: on, text: on ? n.slice(FILL_AFTER.length).replace(/^\s+/, '') : n }; }
   function fillAfterAt(tid, d) {
-    var day = /^\d{4}-\d{2}-\d{2}/.test(String(d.date || '')) ? String(d.date).slice(0, 10) : localDay(d.at), hit = '';
-    S.readings.forEach(function (r) { if (r.tid === tid && String(r.note || '').indexOf(FILL_AFTER) === 0 && localDay(r.at) === day && r.at > hit) hit = r.at; });
+    var tz = tzOf(tid), day = /^\d{4}-\d{2}-\d{2}/.test(String(d.date || '')) ? String(d.date).slice(0, 10) : dayIn(d.at, tz), hit = '';
+    S.readings.forEach(function (r) { if (r.tid === tid && String(r.note || '').indexOf(FILL_AFTER) === 0 && dayIn(r.at, tz) === day && r.at > hit) hit = r.at; });
     return hit ? new Date(new Date(hit).getTime() + 1).toISOString() : '';
   }
   function deliveriesOf(tid) {
@@ -1213,7 +1236,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
      pumped warning needs a real inventory at BOTH ends, so it starts with the second real inventory. The usage numbers themselves are still shown. */
   function realRead(r) { return !!r && !/^(START|IMP)/i.test(String(r.id || '')); }
   function btw(tid, prev, cur) { var b = FI.between(prev, withDel(tid, prev, cur), ratioOf(custOfTank(tid)), NM()); if (b.flag && prev && !realRead(prev)) { b.flagHeld = b.flag; b.flag = ''; }
-    if (NM() && prev && isFinite(b.raw) && (b.filled || b.delivered > 0) && localDay(prev.at) === localDay(cur.at)) { b.fillRead = true; b.took = FI.num(cur.gallons) - FI.num(prev.gallons); b.flag = ''; }      // t107: read, filled, read again the same day
+    if (NM() && prev && isFinite(b.raw) && (b.filled || b.delivered > 0) && dayIn(prev.at, tzOf(tid)) === dayIn(cur.at, tzOf(tid))) { b.fillRead = true; b.took = FI.num(cur.gallons) - FI.num(prev.gallons); b.flag = ''; }      // t107: read, filled, read again the same day
     return b; }
   /* deliveries the tracker could not place on its own (billed to one location, pumped into a tank at another): the account manager says where they went */
   function prodKey(p) { return FI.nameKey(p).replace(/^vc/, ''); }                                            // "VC-SCW193" on a ticket = "SCW-193" on a tank
@@ -1235,7 +1258,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
      4. A tank that rose more than its tickets explain is "filled - waiting on a ticket": no usage is made up for that stretch; it works itself out when the ticket comes in. */
   var DRAFT = null;      // the reading being typed (not saved yet), so the preview places a same-day delivery the way the saved reading will
   function drafted(tid, cur, fn) { DRAFT = NM() ? { tid: tid, at: cur.at, gallons: cur.gallons, id: '' } : null; try { return fn(); } finally { DRAFT = null; } }
-  function delDay(d) { return /^\d{4}-\d{2}-\d{2}/.test(String(d.date || '')) ? String(d.date).slice(0, 10) : localDay(d.at); }
+  function delDay(d) { return /^\d{4}-\d{2}-\d{2}/.test(String(d.date || '')) ? String(d.date).slice(0, 10) : dayIn(d.at, tzOf(d.tid)); }
   /** Where each of a tank's deliveries sits next to the readings of its own day. Returns delivery -> { at, how }: how '' = no real reading that day (left as stamped);
       'after' / 'between' = counted from at; 'before' = it was already in the tank when the tank was read (left as stamped, 2 AM that day). */
   function placer(tid, mine) {
@@ -1244,7 +1267,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     if (DRAFT && DRAFT.tid === tid && FI.num(DRAFT.gallons) >= 0) rs.push(DRAFT);
     if (!rs.length) return function () { return none; };
     rs.sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
-    var days = rs.map(function (r) { return localDay(r.at); }), just = function (r) { return new Date(new Date(r.at).getTime() + 1).toISOString(); },
+    var tz = tzOf(tid), days = rs.map(function (r) { return dayIn(r.at, tz); }), just = function (r) { return new Date(new Date(r.at).getTime() + 1).toISOString(); },
       ahead = function (r, d) { return d.at < r.at ? '' : new Date(new Date(r.at).getTime() - 1).toISOString(); };      // 'before': as stamped (2 AM), or just ahead of a reading taken earlier than that
     return function (d) {
       var day = delDay(d), same = [], prev = null, i, g = FI.num(d.gallons);
@@ -1254,7 +1277,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       for (i = 0; i < same.length - 1; i++) if (FI.num(same[i + 1].gallons) - FI.num(same[i].gallons) > FI.RISE_GAL) return { at: just(same[i]), how: 'between' };   // read, filled, read again
       var first = FI.num(same[0].gallons), last = FI.num(same[same.length - 1].gallons);
       if (prev && first - FI.num(prev.gallons) > FI.RISE_GAL && first >= g - FI.RISE_GAL) {          // the tank was already up when it was read...
-        var pd = localDay(prev.at), other = mine.some(function (x) { var xd = delDay(x); return x.id !== d.id && xd >= pd && xd <= day; });
+        var pd = dayIn(prev.at, tz), other = mine.some(function (x) { var xd = delDay(x); return x.id !== d.id && xd >= pd && xd <= day; });
         if (!other) return { at: ahead(same[0], d), how: 'before' };                                  // ...and no other delivery explains that
       }
       if (size > 0 && last + g > size + Math.max(FI.RISE_GAL, size * 0.05)) return { at: ahead(same[0], d), how: 'before' };      // it would not fit on top of what was read
@@ -1310,7 +1333,8 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     var moved = rows.filter(function (r) { return !r.oldFlag && !r.newFlag && ((r.oldSoon === null) !== (r.newSoon === null) || (r.oldSoon !== null && Math.abs(r.oldSoon - r.newSoon) >= 1)); });
     var body = '<div class="card"><div class="lbl">Tanks with an over / under pumped warning</div><div class="pair"><div><div class="lbl">Today\'s math</div><div class="big">' + was + '</div></div><div><div class="lbl">New math</div><div class="big">' + now + '</div></div></div>' +
       '<div class="ds">Out of ' + rows.length + ' tanks with a reading. Tap a tank to open it. The new math needs the gap to be more than ' + n1(FI.FLAG_MIN_GAL, 0) + ' gal as well as ' + n1(ratioOf(c) * 100, 0) + '%, and it judges every reading since the rates were last set.</div></div>' +
-      sec('Warning goes away', gone) + sec('Warning stays', stay) + sec('New warning', fresh) + sec('No warning either way, days until empty change', moved) + sec('Usage worked out where today\'s math says "tank was filled"', rows.filter(function (r) { return r.oldFilled && !r.newFilled; })) + sec('Filled, waiting on a ticket', rows.filter(function (r) { return r.newFilled && !r.fillRead; }));
+      sec('Warning goes away', gone) + sec('Warning stays', stay) + sec('New warning', fresh) + sec('No warning either way, days until empty change', moved) + sec('Usage worked out where today\'s math says "tank was filled"', rows.filter(function (r) { return r.oldFilled && !r.newFilled; })) + sec('Filled, waiting on a ticket', rows.filter(function (r) { return r.newFilled && !r.fillRead; })) +
+      '<div class="ds" id="tzline" style="margin:14px 4px">Time zone check on this phone: <b>' + (TZOK ? 'OK' : 'NOT available - this phone keeps using its own day') + '</b>' + (function () { try { return ' (' + esc(Intl.DateTimeFormat().resolvedOptions().timeZone || '?') + ')'; } catch (e) { return ''; } })() + '</div>';
     return shell('Today\'s math and the new math', '/c/' + cid, body, esc(c.name));
   }
   function mathBar() { return '<div class="mathbar">Showing <b>' + (NM() ? 'the NEW math' : 'TODAY\'S math') + '</b> \u00b7 <a href="#" data-act="math">switch to ' + (NM() ? 'today\'s math' : 'the new math') + '</a></div>'; }
@@ -1433,7 +1457,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (VIEW ? '<div class="ciqrow"><a class="ciqback" href="' + CUSTOMERIQ_HOME + '">\u2190 Back to CustomerIQ</a></div>' : '') +      /* r75: a customer's own people get the way back to CustomerIQ on every screen (Mark, 12/19) */
       '<header>' + (back && !(VIEW && /^https:/.test(back)) ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t109 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t109') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t110 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t110') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   /* r75: Back to CustomerIQ closes this tab (TankIQ opens in its own tab from the app); when the tab cannot close, it goes to the app instead. */
   document.addEventListener('click', function (e) {
