@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, TEST version (t108)
+  NoisiV - TankIQ, TEST version (t109)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -1198,7 +1198,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     var mine = (S.deliveries || []).filter(function (d) { return d.tid === tid; }), by = function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; };
     if (!NM()) return mine.map(function (d) { var at = fillAfterAt(tid, d); if (!at || at <= d.at) return d; var o = {}; for (var k in d) o[k] = d[k]; o.at = at; return o; }).sort(by);
     var place = placer(tid, mine);                                    // t107 new math: nobody is asked - see placer()
-    return mine.map(function (d) { var w = place(d); if (!w.how) return d; var o = {}; for (var k in d) o[k] = d[k]; if (w.at && w.at > d.at) o.at = w.at; o.placed = w.how; return o; }).sort(by);
+    return mine.map(function (d) { var w = place(d); if (!w.how) return d; var o = {}; for (var k in d) o[k] = d[k]; if (w.at) o.at = w.at; o.placed = w.how; return o; }).sort(by);
   }
   function delivered(tid, fromIso, toIso) { return deliveriesOf(tid).reduce(function (t, d) { return d.at > fromIso && d.at <= toIso ? t + FI.num(d.gallons) : t; }, 0); }
   function withDel(tid, prev, cur) {
@@ -1244,7 +1244,8 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     if (DRAFT && DRAFT.tid === tid && FI.num(DRAFT.gallons) >= 0) rs.push(DRAFT);
     if (!rs.length) return function () { return none; };
     rs.sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
-    var days = rs.map(function (r) { return localDay(r.at); }), just = function (r) { return new Date(new Date(r.at).getTime() + 1).toISOString(); };
+    var days = rs.map(function (r) { return localDay(r.at); }), just = function (r) { return new Date(new Date(r.at).getTime() + 1).toISOString(); },
+      ahead = function (r, d) { return d.at < r.at ? '' : new Date(new Date(r.at).getTime() - 1).toISOString(); };      // 'before': as stamped (2 AM), or just ahead of a reading taken earlier than that
     return function (d) {
       var day = delDay(d), same = [], prev = null, i, g = FI.num(d.gallons);
       for (i = 0; i < rs.length; i++) { if (days[i] === day) same.push(rs[i]); else if (days[i] < day) prev = rs[i]; }
@@ -1254,9 +1255,9 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       var first = FI.num(same[0].gallons), last = FI.num(same[same.length - 1].gallons);
       if (prev && first - FI.num(prev.gallons) > FI.RISE_GAL && first >= g - FI.RISE_GAL) {          // the tank was already up when it was read...
         var pd = localDay(prev.at), other = mine.some(function (x) { var xd = delDay(x); return x.id !== d.id && xd >= pd && xd <= day; });
-        if (!other) return { at: '', how: 'before' };                                                 // ...and no other delivery explains that
+        if (!other) return { at: ahead(same[0], d), how: 'before' };                                  // ...and no other delivery explains that
       }
-      if (size > 0 && last + g > size + Math.max(FI.RISE_GAL, size * 0.05)) return { at: '', how: 'before' };      // it would not fit on top of what was read
+      if (size > 0 && last + g > size + Math.max(FI.RISE_GAL, size * 0.05)) return { at: ahead(same[0], d), how: 'before' };      // it would not fit on top of what was read
       return { at: just(same[same.length - 1]), how: 'after' };
     };
   }
@@ -1432,7 +1433,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (VIEW ? '<div class="ciqrow"><a class="ciqback" href="' + CUSTOMERIQ_HOME + '">\u2190 Back to CustomerIQ</a></div>' : '') +      /* r75: a customer's own people get the way back to CustomerIQ on every screen (Mark, 12/19) */
       '<header>' + (back && !(VIEW && /^https:/.test(back)) ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t108 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t108') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t109 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t109') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   /* r75: Back to CustomerIQ closes this tab (TankIQ opens in its own tab from the app); when the tab cannot close, it goes to the app instead. */
   document.addEventListener('click', function (e) {
