@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, version (r91)
+  NoisiV - TankIQ, version (r92)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -1021,7 +1021,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       var mine = S.readings.filter(function (r) { return !r.sent; }), have = {};
       d.readings.forEach(function (r) { have[r.id] = 1; });
       S.user = { name: d.user.name, email: d.user.email, canAdd: false };
-      S.customers = d.customers; S.locations = d.locations; S.tanks = d.tanks; S.links = d.links; S.deliveries = d.deliveries || []; S.todo = d.todo || null; S.rules = d.rules || []; S.skipped = d.skipped || []; S.ro = d.ro === true; S.assign = d.assign === true; S.gpsOn = d.gps === true; S.wellEdit = d.wellEdit === true; S.maintOn = d.maint === true; S.maintReport = d.maintReport === true; S.maintView = d.maintView === true;
+      S.customers = d.customers; S.locations = d.locations; S.tanks = d.tanks; S.links = d.links; S.deliveries = d.deliveries || []; S.todo = d.todo || null; S.rules = d.rules || []; S.skipped = d.skipped || []; S.ro = d.ro === true; S.assign = d.assign === true; S.gpsOn = d.gps === true; S.wellEdit = d.wellEdit === true; S.readFix = d.readFix === true; S.maintOn = d.maint === true; S.maintReport = d.maintReport === true; S.maintView = d.maintView === true;
       S.maint = (d.maintenance || []).filter(function (m) { return tankOf(m.tid); }); maintReplay();
       S.gps = (S.gps || []).filter(function (x) { return tankOf(x.tid); });
       S.gps.forEach(function (x) { var g0 = tankOf(x.tid); if (!hasGps(g0)) { g0.lat = x.lat; g0.lng = x.lng; } });       // taken on this phone, not sent yet: the button stays away
@@ -1089,6 +1089,10 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   function tanksOf(lid) { return allTanksOf(lid).filter(function (t) { return !t.inactive; }); }                // inactive tanks keep their history but stay out of the lists
   function mayAdd(cid) { return LIVE ? canManage(customer(cid)) : !!S.user.canAdd; }                           // who may add locations, tanks and wells
   function canManage(c) { return RO() ? false : LIVE ? !!(c && c.manager) : !!S.user.canAdd; }                                  // the account manager (and the people who see everything)
+  /* r92 (Mark, 12/23): EVERYONE ON THE TEAM CAN CORRECT A READING (gallons, comment). Crews were saving a second reading minutes after the first because they
+     could not fix it. Deleting a reading stays with the account manager. The tracker says when it takes corrections from the whole team (readFix). */
+  function canFix(c) { return RO() ? false : LIVE ? !!(c && (c.manager || S.readFix === true)) : !!(S.user && S.user.canAdd); }
+  function fixable(r) { return !!r && !/^START/.test(String(r.id || '')) && (LIVE ? r.sent !== false : true); }      // a reading the tracker already holds (on the test page: any reading)
   /* a well's SET RATE: what it is supposed to run at (the account manager keeps it, under Manage this tank); "found at" and "left at" are what the pump was actually on */
   function setText(w) { var v = w ? FI.num(w.set) : NaN; return isFinite(v) && v >= 0 && w.set !== null && w.set !== '' ? n1(v, 2) : '\u2014'; }
   function setTotal(ws) { var t = 0, any = false; (ws || []).forEach(function (w) { var v = FI.num(w.set); if (isFinite(v) && w.set !== null && w.set !== '' && !w.off) { t += v; any = true; } }); return any ? n1(t, 2) : '\u2014'; }
@@ -1135,11 +1139,34 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   /* A delivery normally counts as in the tank before that day's reading. A reading saved with "I'm filling this tank after this reading" turns that round for the same day. */
   var FILL_AFTER = 'Filled after this reading.';
   function localDay(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  /* r92 (Mark, 12/23): a reading taken close to midnight landed on a different day on a phone set to another time zone, so the same tank could show
+     different numbers on two phones. The tracker now sends each customer's time zone and every phone works the day out in THAT zone. No zone sent (an
+     older tracker, the test page) = the phone's own day, as before. */
+  var DAYFMT = {}, DAYMEMO = {};
+  // This phone is asked four dates it must get right (11:30 PM Mountain = 12:30 AM Central, winter and summer). A phone that cannot answer them is
+  // never trusted with a customer's zone: it keeps using its own day, exactly as before.
+  var TZOK = (function () {
+    try {
+      var f = function (iso, tz) { var o = {}; new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(iso)).forEach(function (p) { o[p.type] = p.value; }); return o.year + '-' + o.month + '-' + o.day; };
+      return f('2026-12-22T06:30:00Z', 'America/Denver') === '2026-12-21' && f('2026-12-22T06:30:00Z', 'America/Chicago') === '2026-12-22' && f('2026-07-15T05:30:00Z', 'America/Denver') === '2026-07-14' && f('2026-07-15T05:30:00Z', 'America/Chicago') === '2026-07-15';
+    } catch (e) { return false; }
+  })();
+  function dayIn(iso, tz) {
+    if (!tz || !TZOK || DAYFMT[tz] === null) return localDay(iso);
+    var k = tz + '|' + iso, hit = DAYMEMO[k]; if (hit) return hit;
+    try {
+      var f = DAYFMT[tz] || (DAYFMT[tz] = new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' })), d = new Date(iso); if (isNaN(d)) return '';
+      var y = '', m = '', dd = ''; f.formatToParts(d).forEach(function (p) { if (p.type === 'year') y = p.value; else if (p.type === 'month') m = p.value; else if (p.type === 'day') dd = p.value; });
+      if (!/^\d{4}$/.test(y) || !/^\d{2}$/.test(m) || !/^\d{2}$/.test(dd)) throw new Error('parts');
+      return (DAYMEMO[k] = y + '-' + m + '-' + dd);
+    } catch (e) { DAYFMT[tz] = null; return localDay(iso); }              // a zone this phone does not know: its own day, as before
+  }
+  function tzOf(tid) { var c = custOfTank(tid); return c && typeof c.tz === 'string' ? c.tz : ''; }
   /* A reading's comment without the 'filled after' marker, and whether the marker is there (used by the Fix screen). */
   function fillNote(note) { var n = String(note || ''), on = n.indexOf(FILL_AFTER) === 0; return { on: on, text: on ? n.slice(FILL_AFTER.length).replace(/^\s+/, '') : n }; }
   function fillAfterAt(tid, d) {
-    var day = /^\d{4}-\d{2}-\d{2}/.test(String(d.date || '')) ? String(d.date).slice(0, 10) : localDay(d.at), hit = '';
-    S.readings.forEach(function (r) { if (r.tid === tid && String(r.note || '').indexOf(FILL_AFTER) === 0 && localDay(r.at) === day && r.at > hit) hit = r.at; });
+    var tz = tzOf(tid), day = /^\d{4}-\d{2}-\d{2}/.test(String(d.date || '')) ? String(d.date).slice(0, 10) : dayIn(d.at, tz), hit = '';
+    S.readings.forEach(function (r) { if (r.tid === tid && String(r.note || '').indexOf(FILL_AFTER) === 0 && dayIn(r.at, tz) === day && r.at > hit) hit = r.at; });
     return hit ? new Date(new Date(hit).getTime() + 1).toISOString() : '';
   }
   function deliveriesOf(tid) { return (S.deliveries || []).filter(function (d) { return d.tid === tid; }).map(function (d) { var at = fillAfterAt(tid, d); if (!at || at <= d.at) return d; var o = {}; for (var k in d) o[k] = d[k]; o.at = at; return o; }).sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; }); }
@@ -1279,7 +1306,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (VIEW ? '<div class="ciqrow"><a class="ciqback" href="' + CUSTOMERIQ_HOME + '">\u2190 Back to CustomerIQ</a></div>' : '') +      /* r75: a customer's own people get the way back to CustomerIQ on every screen (Mark, 12/19) */
       '<header>' + (back && !(VIEW && /^https:/.test(back)) ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r91 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r91') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r92 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r92') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   /* r75: Back to CustomerIQ closes this tab (TankIQ opens in its own tab from the app); when the tab cannot close, it goes to the app instead. */
   document.addEventListener('click', function (e) {
@@ -1497,7 +1524,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   }
   /* account manager: correct or delete a reading */
   function fixScreen(rid) {
-    var r = S.readings.filter(function (x) { return x.id === rid; })[0], t = r && tankOf(r.tid), c = t && custOfTank(t.id); if (!r || !t || !canManage(c)) return home();
+    var r = S.readings.filter(function (x) { return x.id === rid; })[0], t = r && tankOf(r.tid), c = t && custOfTank(t.id); if (!r || !t || !canFix(c) || !fixable(r)) return home();
     var l = locationOf(t.lid);
     var body = '<div class="card form"><div class="ds">Read ' + dTime(r.at) + ' by ' + esc(r.by) + '</div>' +
       '<label>Gallons in the tank<input type="text" id="fgal2" inputmode="decimal" autocomplete="off" value="' + esc(String(r.gallons)) + '"></label>' +
@@ -1506,11 +1533,12 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       '<div class="ds">Select this when a delivery on the same day went in after the reading, so it is added on top of the gallons read.</div>' +
       '<div class="ds">The old value is kept on the Changes tab of the customer\'s file.' + (LIVE ? ' This needs service.' : '') + '</div></div>' +
       '<div id="err" class="err"></div><button class="btn" data-act="fixsave" data-rid="' + esc(rid) + '">Save correction</button>' +
-      '<button class="btn light" data-act="fixdel" data-rid="' + esc(rid) + '">Delete this reading</button>';
+      (canManage(c) ? '<button class="btn light" data-act="fixdel" data-rid="' + esc(rid) + '">Delete this reading</button>' : '');
     return shell('Fix a reading', '/t/' + t.id, body, tankName(t) + ' · ' + esc(t.product) + ' · ' + esc(l.name));
   }
   function fixReading(btn, del) {
     var rid = btn.getAttribute('data-rid'), r = S.readings.filter(function (x) { return x.id === rid; })[0], err = document.getElementById('err'); if (!r) return;
+    if (!canFix(custOfTank(r.tid)) || (del && !canManage(custOfTank(r.tid)))) return;      // r92: the team corrects; only the account manager deletes
     var tid = r.tid, gal = FI.num(document.getElementById('fgal2').value), note = FI.clean(fillNote(document.getElementById('fnote').value).text);
     if ((document.getElementById('ffill') || {}).checked) note = FILL_AFTER + (note ? ' ' + note : '');
     err.textContent = '';
@@ -1687,7 +1715,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
         (it.e.tankOn === false && it.e.tankWhy ? '<br><b>Why:</b> ' + esc(it.e.tankWhy) : '') + (it.e.wells || []).filter(function (w) { return w.note; }).map(function (w) { return '<br>' + esc(w.well) + ': ' + esc(w.note); }).join('') + (it.e.note ? '<br>' + esc(it.e.note) : '') +
         '<br>' + esc(it.e.by || '') + (it.e.sent ? '' : ' · <span class="wait">on this phone</span>') + '</div></div>';
       var r = it.r, i = rs.indexOf(r), b = btw(tid, rs[i - 1] || null, r);
-      return '<div class="hrow"><div><b>' + n1(FI.num(r.gallons)) + ' gal</b> · ' + dTime(r.at) + (mgr && r.sent !== false && !/^START/.test(r.id) ? ' <a class="flink" href="#/fix/' + encodeURIComponent(r.id) + '">Fix</a>' : '') + '</div><div class="ds">' +
+      return '<div class="hrow"><div><b>' + n1(FI.num(r.gallons)) + ' gal</b> · ' + dTime(r.at) + (canFix(customer(l.cid)) && fixable(r) ? ' <a class="flink" href="#/fix/' + encodeURIComponent(r.id) + '">Fix</a>' : '') + '</div><div class="ds">' +
         (b.first ? 'first reading' : b.filled ? 'tank was filled' : t.batch ? n1(b.usage) + ' gal pulled' : 'used ' + n1(b.usage) + ' gal, ' + n1(b.actualQpd) + ' qt/day') + (b.delivered > 0 ? ' (after ' + n1(b.delivered) + ' gal delivered)' : '') + ' · ' + esc(r.by) +
         (r.sent ? '' : ' · <span class="wait">on this phone</span>') + (r.tankOn === false ? '<br><b>Tank off:</b> ' + esc(r.tankWhy || '') : '') + (r.wells || []).filter(function (w) { return w.note || w.on === false; }).map(function (w) { return '<br>' + esc(w.well) + (w.on === false ? ' <b>off</b>' : '') + (w.note ? ': ' + esc(w.note) : ''); }).join('') + (r.note ? '<br>' + esc(r.note) : '') + '</div></div>';
     })(); }).join('') + (CLEAN && items.length > cut ? '</details>' : '') : '<div class="empty">No readings yet.</div>') + '</div>';
@@ -1958,6 +1986,10 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     }
     if (!(f.gallons >= 0) || isNaN(f.at) || f.hard) { box.innerHTML = ''; return; }
     var cur = { at: f.at.toISOString(), gallons: f.gallons, wells: f.wells }, b = btw(tid, last, cur), h = '<div class="pv"><div class="lbl">With this reading</div>';
+    if (last && fixable(last) && canFix(custOfTank(tid))) {              // r92: a second reading minutes after the first is nearly always a correction - point at Fix instead
+      var minsAgo = (f.at.getTime() - new Date(last.at).getTime()) / 60000;
+      if (minsAgo >= 0 && minsAgo <= 60) h += '<div class="chg">This tank was read ' + (minsAgo < 1.5 ? 'a minute' : Math.round(minsAgo) + ' minutes') + ' ago (' + n1(FI.num(last.gallons)) + ' gal). To correct that reading, <a class="flink" style="margin-left:0" href="#/fix/' + encodeURIComponent(last.id) + '">fix it</a> instead of saving a second one.</div>';
+    }
     if (b.first) h += '<div>First reading for this tank. Usage starts counting from here.</div>';
     else if (b.filled) h += '<div><b>Tank was filled</b> (higher than the last reading of ' + n1(FI.num(last.gallons)) + ' gal). Usage starts counting fresh from here.</div>';
     else if (isFinite(b.usage) && tk0.batch) h += '<div><b>' + n1(b.usage) + ' gal</b> pulled in ' + n1(b.days, 1) + ' days since the last reading.</div>';
