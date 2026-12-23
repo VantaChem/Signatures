@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, version (r90)
+  NoisiV - TankIQ, version (r91)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -57,6 +57,7 @@
   .nm { font-weight: 700; font-size: 17px; color: #FFFFFF; }
   .prod { font-weight: 600; font-size: 14px; color: #A6CF45; margin-left: 6px; }
   .ds { color: #9AA394; font-size: 13.5px; margin: 3px 0 6px; }
+  .pd { color: #9AA394; font-size: 13.5px; margin: 2px 0 0; } .pd b { color: #FFFFFF; font-weight: 700; }      /* r91: the pad a location is on, under its name on the location card */
   .ds.line { color: #C9CFC4; font-size: 14.5px; margin-top: 10px; }
   .ds b, .pv b { color: #FFFFFF; }
   .lbl { color: #9AA394; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
@@ -355,7 +356,7 @@ function fiSampleData(nowMs) {
   'use strict';
   var ago = function (d) { return new Date(nowMs - d * 86400000).toISOString(); };
   var L = [], T = [], K = [], R = [], seq = 0;
-  function loc(id, cid, name, route) { L.push({ id: id, cid: cid, name: name, route: route || '' }); }
+  function loc(id, cid, name, route, pad) { L.push({ id: id, cid: cid, name: name, route: route || '' }); if (pad) L[L.length - 1].pad = pad; }
   function tank(id, lid, no, product, wells) { T.push({ id: id, lid: lid, no: no, product: product }); if (id === 'T1') T[T.length - 1].inj = 'Backside'; if (id === 'T2') T[T.length - 1].inj = 'Flowline'; wells.forEach(function (w) { K.push({ tid: id, well: w[0], rate: w[1], set: w[1] }); }); }
   function reading(tid, daysAgo, gallons, rates, by) {
     var wells = K.filter(function (k) { return k.tid === tid; }).map(function (k, i) { var r = rates ? rates[i] : k.rate; return { well: k.well, found: r, left: r }; });
@@ -369,7 +370,7 @@ function fiSampleData(nowMs) {
   loc('L2', 'C1', 'Demo Miller 1-12H');
   tank('T4', 'L2', 1, 'VC-SFW621', [['Demo Miller 1-12H', 4]]);
   reading('T4', 14, 55);
-  loc('L3', 'C1', 'Demo North Battery', 'West');
+  loc('L3', 'C1', 'Demo North Battery', 'West', 'North Pad 2');
   var nb = ['Demo NB 1H', 'Demo NB 2H', 'Demo NB 3H', 'Demo NB 4H', 'Demo NB 5H'];
   tank('T5', 'L3', 1, 'VC-SCW193', nb.map(function (w, i) { return [w, [5, 5, 6, 4, 5][i]]; }));
   tank('T6', 'L3', 2, 'VC-WAW075', nb.map(function (w) { return [w, 3]; }));
@@ -1115,9 +1116,9 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   }
   function inRoute(cid, key) { return locationsOf(cid).filter(function (l) { return FI.nameKey(routeOf(l)) === key; }); }
   function worstChip(ls) {
-    var worst = null, flag = false, any = false, stale = 0, batch = false;
-    ls.forEach(function (l) { tanksOf(l.id).forEach(function (t) { var st = status(t.id); if (st.last) any = true; if (st.batch && st.last) batch = true; if (st.flag) flag = true; if (st.stale > stale) stale = st.stale; if (isFinite(st.soon) && (!worst || st.soon < worst.soon)) worst = st; }); });
-    return worst ? chip({ last: 1, soon: worst.soon, flag: flag ? 'x' : '', stale: stale }) : batch ? '<span class="chip blue">Batch / consignment</span>' : '<span class="chip gray">' + (any ? 'No rate set' : 'No reading yet') + '</span>';
+    var worst = null, flag = false, any = false, stale = 0, batch = false, over = false, under = false;      // r91: the card used to say "Under pumped?" for every flagged tank, over pumped ones included
+    ls.forEach(function (l) { tanksOf(l.id).forEach(function (t) { var st = status(t.id); if (st.last) any = true; if (st.batch && st.last) batch = true; if (st.flag) { flag = true; if (st.flag === 'over') over = true; else under = true; } if (st.stale > stale) stale = st.stale; if (isFinite(st.soon) && (!worst || st.soon < worst.soon)) worst = st; }); });
+    return worst ? chip({ last: 1, soon: worst.soon, flag: !flag ? '' : over && under ? 'both' : over ? 'over' : 'under', stale: stale }) : batch ? '<span class="chip blue">Batch / consignment</span>' : '<span class="chip gray">' + (any ? 'No rate set' : 'No reading yet') + '</span>';
   }
   function waiting() { return S.readings.filter(function (r) { return !r.sent && !r.bad; }).length + S.events.filter(function (e) { return !e.sent && !e.bad; }).length + S.adds.filter(function (a) { return !a.sent; }).length; }
   /* t78 - CHANGES SAVED WITHOUT A TANK VOLUME: a well or the whole tank switched off or on, or a rate changed, with nobody gauging the tank.
@@ -1244,7 +1245,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     if (!isFinite(st.soon)) return '<span class="chip gray">No rate set</span>' + staleChip(st);
     var cls = st.soon < 7 ? 'red' : st.soon < 14 ? 'amber' : 'green';
     var label = st.soon <= 0 ? 'May be empty' : 'About ' + Math.max(1, Math.round(st.soon)) + (Math.round(st.soon) <= 1 ? ' day left' : ' days left');
-    return '<span class="chip ' + cls + '">' + label + '</span>' + (st.flag ? ' <span class="chip amber">' + (st.flag === 'over' ? 'Over pumped?' : 'Under pumped?') + '</span>' : '') + staleChip(st);
+    return '<span class="chip ' + cls + '">' + label + '</span>' + (st.flag ? ' <span class="chip amber">' + (st.flag === 'over' ? 'Over pumped?' : st.flag === 'both' ? 'Over / under pumped?' : 'Under pumped?') + '</span>' : '') + staleChip(st);
   }
   /* Dot on each tank's banner: how long since the last inventory. 0-7 days green, 8-14 yellow, 15+ red (Mark, 12/9; was 8-21 / 22+). No reading yet = gray ring. */
   function readDot(st) {
@@ -1278,7 +1279,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (VIEW ? '<div class="ciqrow"><a class="ciqback" href="' + CUSTOMERIQ_HOME + '">\u2190 Back to CustomerIQ</a></div>' : '') +      /* r75: a customer's own people get the way back to CustomerIQ on every screen (Mark, 12/19) */
       '<header>' + (back && !(VIEW && /^https:/.test(back)) ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r90 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r90') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version r91 &middot; &copy; 2026 VantaChem, LLC' : 'Test version r91') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   /* r75: Back to CustomerIQ closes this tab (TankIQ opens in its own tab from the app); when the tab cannot close, it goes to the app instead. */
   document.addEventListener('click', function (e) {
@@ -1313,7 +1314,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     var k = FI.nameKey(q); if (k.length < 2) return '';
     var hits = S.locations.filter(shown).filter(function (l) {
       if (cid && l.cid !== cid) return false;
-      if (FI.nameKey(l.name).indexOf(k) >= 0) return true;
+      if (FI.nameKey(l.name).indexOf(k) >= 0 || (padOf(l) && FI.nameKey(padOf(l)).indexOf(k) >= 0)) return true;
       return tanksOf(l.id).some(function (t) { return linksOf(t.id).some(function (w) { return FI.nameKey(w.well).indexOf(k) >= 0; }); });
     }).slice(0, 12);
     if (!hits.length) return '<div class="empty">Nothing matches.</div>';
@@ -1328,7 +1329,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   function locCard(l, withCustomer) {
     var ts = tanksOf(l.id), r = routeOf(l);
     var dots = ts.map(function (t) { var st = status(t.id); return '<div class="lcr">' + readDot(st) + '<span>Tank ' + esc(t.no) + '</span>' + (st.off ? '<span class="offtag">OFF</span>' : '') + '</div>'; }).join('');   // OFF = the whole tank was turned off at its last reading          // one dot per tank, in tank order: days since its last inventory
-    return '<a class="card link lc" href="#/l/' + l.id + '"><div class="lcm"><div class="nm">' + esc(l.name) + (l.added ? ' <span class="chip blue">New</span>' : '') + '</div><div class="ds">' +
+    return '<a class="card link lc" href="#/l/' + l.id + '"><div class="lcm"><div class="nm">' + esc(l.name) + (l.added ? ' <span class="chip blue">New</span>' : '') + '</div>' + (padOf(l) ? '<div class="pd">Pad <b>' + esc(padOf(l)) + '</b></div>' : '') + '<div class="ds">' +
       (withCustomer ? esc(customer(l.cid).name) + ' · ' + (r ? 'Route ' + esc(r) + ' · ' : '') : '') + ts.length + ' tank' + (ts.length === 1 ? '' : 's') + '</div><div>' + worstChip([l]) + maintChip(maintOpenAt(l)) + gpsChip(l) + '</div></div>' +
       (dots ? '<div class="lcd">' + dots + '</div>' : '') + '</a>';
   }
@@ -1339,7 +1340,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     var mgrC = canManage(c);      // r83 (Mark, 12/21): the "Edit tank information" page is gone. A tank is edited under "Manage this tank", a location under "Manage this location"; what was about the whole customer is on this screen.
     if (mgrC) { var probs = (S.problems || []).filter(function (x) { return typeof x === 'string' && x.length > 20 && !(S.assign && /^Delivery not matched/.test(x)); }); if (probs.length) body += '<div class="warn">' + probs.map(esc).join('<br>') + '</div>'; }
     if (td.length) body += '<a class="warn wlink" href="#/deliv/' + cid + '"><b>' + needText(td.length) + '.</b> Tap here to say which tank got ' + (td.length === 1 ? 'it' : 'them') + '.</a>';
-    if (routes.length || loose.length) body += '<input class="search" id="cq" data-cid="' + esc(cid) + '" type="search" placeholder="Find a location or well" autocomplete="off"><div id="cresults"></div>';
+    if (routes.length || loose.length) body += '<input class="search" id="cq" data-cid="' + esc(cid) + '" type="search" placeholder="' + (S.locations.some(function (l) { return l.cid === cid && padOf(l); }) ? 'Find a location, pad or well' : 'Find a location or well') + '" autocomplete="off"><div id="cresults"></div>';
     body += '<div id="cbody">';
     if (routes.length) body += '<div class="lbl sec">Routes</div>' + routes.map(function (r) {
       var ls = inRoute(cid, FI.nameKey(r));
@@ -1393,7 +1394,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     var own = all.some(function (t) { return !t.inactive && FI.nameKey(locationOf(t.lid).name) === lk && prodKey(t.product) === pk; });
     var row = function (t) {
       var l = locationOf(t.lid), st = status(t.id);
-      return '<label class="prow" data-k="' + esc(FI.nameKey(l.name + ' ' + t.product)) + '"><input type="radio" name="pt" value="' + esc(t.id) + '" data-same="' + (prodKey(t.product) === pk ? 1 : 0) + '" data-here="' + (FI.nameKey(l.name) === lk ? 1 : 0) + '" data-prod="' + esc(t.product) + '"' + (x.now === t.id ? ' checked' : '') + '>' +
+      return '<label class="prow" data-k="' + esc(FI.nameKey(l.name + ' ' + t.product + ' ' + padOf(l))) + '"><input type="radio" name="pt" value="' + esc(t.id) + '" data-same="' + (prodKey(t.product) === pk ? 1 : 0) + '" data-here="' + (FI.nameKey(l.name) === lk ? 1 : 0) + '" data-prod="' + esc(t.product) + '"' + (x.now === t.id ? ' checked' : '') + '>' +
         '<span><b>' + esc(l.name) + '</b> · ' + tankName(t) + ' <span class="prod">' + esc(t.product) + '</span>' + (x.now === t.id ? ' <span class="chip gray">it is here now</span>' : '') +
         '<br><span class="ds">' + (st.last ? n1(FI.num(st.last.gallons)) + ' gal on ' + dDate(st.last.at) : 'no reading yet') + (t.size > 0 ? ' · holds ' + n1(FI.num(t.size), 0) + ' gal' : '') + '</span></span></label>';
     };
@@ -1465,9 +1466,13 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   /* r85 (Mark, 12/22): where the chemical goes in. One pick per tank, kept on the customer's Tanks tab ("Injection Point"); the same list is the dropdown in the sheet. */
   var INJ = ['Backside', 'Flowline', 'Capillary string', 'Facility', 'Heater treater', 'Separator', 'Tank battery', 'SWD Inlet', 'SWD Discharge', 'Pipeline', 'Other'];      // r87 (Mark, 12/22): SWD Inlet added, SWD / injection plant renamed SWD Discharge, Wellhead removed
   function injOf(t) { return FI.clean(t && t.inj || ''); }
+  /* r91 (Mark, 12/22): the pad a location is on - the "Pad" column right after Route on the customer's Tanks tab. Shown under the location name, and only when one is filled in. */
+  function padOf(l) { return FI.clean(l && l.pad || ''); }
+  function padLine(l) { var p = padOf(l); return p ? '<div class="tinfo"><span>Pad</span> <b>' + esc(p) + '</b></div>' : ''; }
   /* plain lines under the location name, above the Last reading box (Mark, 12/22): the tank's description - size and injection point - not a box */
   function tankInfo(t, mgr) {
-    var v = injOf(t), rows = [];
+    var v = injOf(t), rows = [], pl = padLine(locationOf(t.lid));
+    if (pl) rows.push(pl);
     if (t.size > 0) rows.push('<div class="tinfo"><span>Tank size</span> <b>' + n1(t.size, 0) + ' gal</b></div>');
     if (v || mgr) rows.push('<div class="tinfo"><span>Injection point</span> ' + (v ? '<b>' + esc(v) + '</b>' : '<i>not set \u2013 pick it under Manage this tank</i>') + '</div>');
     return rows.length ? '<div class="tinfos">' + rows.join('') + '</div>' : '';
@@ -1618,6 +1623,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       body += '<details class="fold mgr"><summary><span class="tap">Manage this location</span></summary>' + locEditCard(l) + '</details>';
     }
     var rk = FI.nameKey(routeOf(l));
+    if (padOf(l)) body = '<div class="tinfos">' + padLine(l) + '</div>' + body;
     return shell(l.name, rk ? '/r/' + l.cid + '/' + encodeURIComponent(rk) : '/c/' + l.cid, body, esc(customer(l.cid).name) + (rk ? ' · Route ' + esc(routeOf(l)) : '') + (l.added ? ' · added by ' + esc(l.added.by) + ' on ' + dDate(l.added.at) : ''));
   }
   function summaryCard(t, st) {
@@ -2229,7 +2235,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       var st = status(t.id); if (!st.last) return;
       var since = st.since > 0 ? st.since : 0, gal = st.pred ? st.pred.gal : FI.num(st.last.gallons) + since, room = t.size > 0 ? Math.max(0, FI.round(t.size - gal, 0)) : NaN;   // in the tank now = the last reading + what was delivered after it
       var why = FI.fillCheck(gal, st.soon, lowDays, lowGal) || (minRoom > 0 && room >= minRoom ? 'room' : '');   // 'room' = it can take at least that many gallons; r80: a tank that meets none of the numbers is kept as an "extra" the search box can find
-      rows.push({ pred: !!st.pred, readGal: FI.num(st.last.gallons), extra: !why, tid: t.id, route: routeOf(l), location: l.name, tank: tankName(t), product: t.product || '', gallons: gal, since: since, days: st.soon, size: t.size > 0 ? t.size : NaN, room: room, why: why, read: st.last.at });
+      rows.push({ pred: !!st.pred, readGal: FI.num(st.last.gallons), extra: !why, tid: t.id, route: routeOf(l), location: l.name, pad: padOf(l), tank: tankName(t), product: t.product || '', gallons: gal, since: since, days: st.soon, size: t.size > 0 ? t.size : NaN, room: room, why: why, read: st.last.at });
     }); });
     return rows.sort(function (a, b) { return (a.extra ? 1 : 0) - (b.extra ? 1 : 0) || (isFinite(a.days) ? a.days : 1e9) - (isFinite(b.days) ? b.days : 1e9); });
   }
@@ -2381,7 +2387,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     if (note) { note.style.display = hidTick ? '' : 'none'; note.textContent = hidTick ? 'The fill sheet still includes the ' + hidTick + ' ticked tank' + (hidTick === 1 ? '' : 's') + ' not shown.' : ''; }
   }
   function fillCard(r) {
-      return '<div class="card frow' + (r.extra ? ' fx' : '') + '" data-room="' + (isFinite(r.room) ? r.room : '') + '" data-tid="' + esc(r.tid) + '" data-k="' + esc(FI.nameKey(r.location + ' ' + r.tank + ' ' + (r.route ? 'route ' + r.route : '') + ' ' + r.product)) + '"><label class="fpick"><input type="checkbox" class="fck"' + (r.extra ? '' : ' checked') + '> <span class="nm">' + esc(r.location) + ' · ' + esc(r.tank) + '</span></label>' +
+      return '<div class="card frow' + (r.extra ? ' fx' : '') + '" data-room="' + (isFinite(r.room) ? r.room : '') + '" data-tid="' + esc(r.tid) + '" data-k="' + esc(FI.nameKey(r.location + ' ' + r.tank + ' ' + (r.route ? 'route ' + r.route : '') + ' ' + r.product + ' ' + (r.pad || ''))) + '"><label class="fpick"><input type="checkbox" class="fck"' + (r.extra ? '' : ' checked') + '> <span class="nm">' + esc(r.location) + ' · ' + esc(r.tank) + '</span></label>' +
         '<div class="ds">' + esc(r.product || 'no product on file') + (r.route ? ' · Route ' + esc(r.route) : '') + '</div>' +
         (r.extra ? '<div class="ds fxnote">Not low by the numbers above. Tick it to put it on the fill sheet.</div>' : '') +
         '<div class="ds line"><b' + (r.why === 'gallons' || r.why === 'both' ? ' class="hot"' : '') + '>' + n1(r.gallons, r.pred ? 0 : 1) + ' gal</b> ' + (r.pred ? 'predicted ' : '') + 'in the tank' + (isFinite(r.size) ? ' of ' + n1(r.size, 0) : '') + ' · <b' + (r.why === 'days' || r.why === 'both' ? ' class="hot"' : '') + '>' + (isFinite(r.days) ? (r.days <= 0 ? 'may be empty' : 'about ' + Math.max(1, Math.round(r.days)) + ' days left') : 'no rate set') + '</b>' + (isFinite(r.room) ? ' · <b' + (r.why === 'room' ? ' class="hot"' : '') + '>room for ' + n1(r.room, 0) + ' gal</b>' : '') + ' · read ' + (r.pred ? n1(r.readGal) + ' gal ' : '') + ago(r.read) + (r.since > 0 ? ' · includes ' + n1(r.since) + ' gal delivered since' : '') + '</div>' +
