@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, TEST version (t110)
+  NoisiV - TankIQ, TEST version (t111)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -25,6 +25,7 @@
   #app { max-width: 560px; margin: 0 auto; padding: 0 14px calc(28px + env(safe-area-inset-bottom)); }
   .test { background: #5C3B00; color: #FFE2A8; font-weight: 700; font-size: 13px; text-align: center; padding: 7px 10px; margin: 0 -14px; }
   .mathbar { background: #14190F; color: #C9CFC4; font-size: 13px; text-align: center; padding: 7px 10px; margin: 0 -14px; border-bottom: 1px solid #3A4A1E; } .mathbar a { color: #B9E060; font-weight: 700; }      /* t107: test page only - which math is showing */
+  .mathbar2 { background: #14190F; color: #8F9A86; font-size: 11.5px; text-align: center; padding: 4px 10px 6px; margin: 0 -14px; border-bottom: 1px solid #3A4A1E; } .mathbar2 b { color: #C9CFC4; }
   .cmpl { border-style: dashed; } .cmpl .ds b, .cmpr .ds b { color: #FFFFFF; } .cmpr .ds { margin-top: 3px; } .cmpc { border-style: dashed; }
   header { display: flex; justify-content: space-between; align-items: center; padding: 12px 0 2px; }
   .back { color: #E9EBE6; text-decoration: none; font-weight: 600; font-size: 15px; border: 1px solid #4B5544; border-radius: 999px; padding: 7px 15px; }
@@ -176,6 +177,7 @@ input:disabled { opacity: .5; }
 <body>
 <div id="app"></div>
 <div id="toast" role="status"></div>
+<script>window.FI_BUILD = 't111';</script>
 <script>
 /* Chemical Field Inventory - the math (no screen code in here, so it can be tested on its own).
    Volumes are gallons. Rates are quarts per day (QPD); 4 quarts = 1 gallon. Times are ISO date-time strings. */
@@ -1337,7 +1339,8 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       '<div class="ds" id="tzline" style="margin:14px 4px">Time zone check on this phone: <b>' + (TZOK ? 'OK' : 'NOT available - this phone keeps using its own day') + '</b>' + (function () { try { return ' (' + esc(Intl.DateTimeFormat().resolvedOptions().timeZone || '?') + ')'; } catch (e) { return ''; } })() + '</div>';
     return shell('Today\'s math and the new math', '/c/' + cid, body, esc(c.name));
   }
-  function mathBar() { return '<div class="mathbar">Showing <b>' + (NM() ? 'the NEW math' : 'TODAY\'S math') + '</b> \u00b7 <a href="#" data-act="math">switch to ' + (NM() ? 'today\'s math' : 'the new math') + '</a></div>'; }
+  function mathBar() { return '<div class="mathbar">Showing <b>' + (NM() ? 'the NEW math' : 'TODAY\'S math') + '</b> \u00b7 <a href="#" data-act="math">switch to ' + (NM() ? 'today\'s math' : 'the new math') + '</a></div>' +
+      '<div class="mathbar2" id="tztop">Build ' + esc(String(window.FI_BUILD || '?')) + ' \u00b7 Time zone check: <b>' + (TZOK ? 'OK' : 'NOT available') + '</b>' + (function () { try { return ' (' + esc(Intl.DateTimeFormat().resolvedOptions().timeZone || '?') + ')'; } catch (e) { return ''; } })() + '</div>'; }
   function cmpCard(cid) { return '<a class="card cmpc" href="#/cmp/' + cid + '"><div class="nm">Compare today\'s math with the new math</div><div class="ds">Test page only. Every tank whose warning or days until empty changes.</div></a>'; }
   function cmpLine(tid) {
     var o = inMath('old', function () { return status(tid); }), n = inMath('new', function () { return status(tid); }); if (!n.last) return '';
@@ -1457,7 +1460,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (VIEW ? '<div class="ciqrow"><a class="ciqback" href="' + CUSTOMERIQ_HOME + '">\u2190 Back to CustomerIQ</a></div>' : '') +      /* r75: a customer's own people get the way back to CustomerIQ on every screen (Mark, 12/19) */
       '<header>' + (back && !(VIEW && /^https:/.test(back)) ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t110 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t110') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t111 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t111') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   /* r75: Back to CustomerIQ closes this tab (TankIQ opens in its own tab from the app); when the tab cannot close, it goes to the app instead. */
   document.addEventListener('click', function (e) {
