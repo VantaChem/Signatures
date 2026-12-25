@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, TEST version (t115)
+  NoisiV - TankIQ, TEST version (t116)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -178,7 +178,7 @@ input:disabled { opacity: .5; }
 <body>
 <div id="app"></div>
 <div id="toast" role="status"></div>
-<script>window.FI_BUILD = 't115';</script>
+<script>window.FI_BUILD = 't116';</script>
 <script>
 /* Chemical Field Inventory - the math (no screen code in here, so it can be tested on its own).
    Volumes are gallons. Rates are quarts per day (QPD); 4 quarts = 1 gallon. Times are ISO date-time strings. */
@@ -1077,7 +1077,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       var mine = S.readings.filter(function (r) { return !r.sent; }), have = {};
       d.readings.forEach(function (r) { have[r.id] = 1; });
       S.user = { name: d.user.name, email: d.user.email, canAdd: false };
-      S.customers = d.customers; S.locations = d.locations; S.tanks = d.tanks; S.links = d.links; S.deliveries = d.deliveries || []; S.todo = d.todo || null; S.rules = d.rules || []; S.skipped = d.skipped || []; S.ro = d.ro === true; S.assign = d.assign === true; S.gpsOn = d.gps === true; S.wellEdit = d.wellEdit === true; S.readFix = d.readFix === true; S.dplace = d.dplace === true; S.maintOn = d.maint === true; S.maintReport = d.maintReport === true; S.maintView = d.maintView === true;
+      S.customers = d.customers; S.locations = d.locations; S.tanks = d.tanks; S.links = d.links; S.deliveries = d.deliveries || []; S.todo = d.todo || null; S.rules = d.rules || []; S.skipped = d.skipped || []; S.ro = d.ro === true; S.assign = d.assign === true; S.gpsOn = d.gps === true; S.wellEdit = d.wellEdit === true; S.readFix = d.readFix === true; S.dplace = d.dplace === true; S.pumpOn = d.pump === true; S.pumpLists = d.pumpLists && typeof d.pumpLists === 'object' ? d.pumpLists : null; S.maintOn = d.maint === true; S.maintReport = d.maintReport === true; S.maintView = d.maintView === true;
       S.maint = (d.maintenance || []).filter(function (m) { return tankOf(m.tid); }); maintReplay();
       S.gps = (S.gps || []).filter(function (x) { return tankOf(x.tid); });
       S.gps.forEach(function (x) { var g0 = tankOf(x.tid); if (!hasGps(g0)) { g0.lat = x.lat; g0.lng = x.lng; } });       // taken on this phone, not sent yet: the button stays away
@@ -1504,7 +1504,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (VIEW ? '<div class="ciqrow"><a class="ciqback" href="' + CUSTOMERIQ_HOME + '">\u2190 Back to CustomerIQ</a></div>' : '') +      /* r75: a customer's own people get the way back to CustomerIQ on every screen (Mark, 12/19) */
       '<header>' + (back && !(VIEW && /^https:/.test(back)) ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t115 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t115') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t116 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t116') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   /* r75: Back to CustomerIQ closes this tab (TankIQ opens in its own tab from the app); when the tab cannot close, it goes to the app instead. */
   document.addEventListener('click', function (e) {
@@ -1692,6 +1692,20 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   /* r85 (Mark, 12/22): where the chemical goes in. One pick per tank, kept on the customer's Tanks tab ("Injection Point"); the same list is the dropdown in the sheet. */
   var INJ = ['Backside', 'Flowline', 'Capillary string', 'Facility', 'Heater treater', 'Separator', 'Tank battery', 'SWD Inlet', 'SWD Discharge', 'Pipeline', 'Other'];      // r87 (Mark, 12/22): SWD Inlet added, SWD / injection plant renamed SWD Discharge, Wellhead removed
   function injOf(t) { return FI.clean(t && t.inj || ''); }
+  /* r98 (Mark, 12/22 and 12/24): THE PUMP ON A TANK - manufacturer, plunger size, number of heads, power source. Kept on the customer's Tanks tab (one value each per
+     tank), shown with the tank's size and injection point (customers see it too), picked from lists under Manage this tank. The lists come with the tanks from the
+     tracker, so they are changed there; the ones here are only the fallback. A batch tank has no pump. */
+  var PUMPF = ['make', 'plunger', 'heads', 'power'], PUMPWORD = { make: 'Pump manufacturer', plunger: 'Plunger size', heads: 'Number of heads', power: 'Power source' };
+  var PUMPLIST = { make: ['Wellmark', 'Txam', 'Other'], plunger: ['3/16"', '1/4"', '3/8"', '1/2"', '3/4"', '1"', 'Other'], heads: ['1', '2', '3', '4'], power: ['Electric (110v)', 'Solar', 'Pneumatic (gas)', 'Other'] };
+  function pumpOn() { return LIVE ? S.pumpOn === true : true; }                                  // the tracker says when it keeps pump details
+  function isPump(f) { return /^pump\./.test(String(f)); }
+  function pumpOf(t) { var p = (t && t.pump) || {}, o = {}; PUMPF.forEach(function (f) { o[f] = FI.clean(p[f] || ''); }); return o; }
+  function pumpList(f) { var l = LIVE && S.pumpLists && S.pumpLists[f]; return l && l.length ? l.map(function (x) { return FI.clean(x); }).filter(function (x) { return x; }) : PUMPLIST[f]; }
+  function pumpText(t) {
+    var p = pumpOf(t), a = [];
+    if (p.make) a.push(p.make); if (p.plunger) a.push(p.plunger + ' plunger'); if (p.heads) a.push(/^\d+$/.test(p.heads) ? p.heads + (p.heads === '1' ? ' head' : ' heads') : p.heads); if (p.power) a.push(p.power);
+    return a.join(' \u00b7 ');
+  }
   /* r91 (Mark, 12/22): the pad a location is on - the "Pad" column right after Route on the customer's Tanks tab. Shown under the location name, and only when one is filled in. */
   function padOf(l) { return FI.clean(l && l.pad || ''); }
   function padLine(l) { var p = padOf(l); return p ? '<div class="tinfo"><span>Pad</span> <b>' + esc(p) + '</b></div>' : ''; }
@@ -1701,6 +1715,8 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     if (pl) rows.push(pl);
     if (t.size > 0) rows.push('<div class="tinfo"><span>Tank size</span> <b>' + n1(t.size, 0) + ' gal</b></div>');
     if (v || mgr) rows.push('<div class="tinfo"><span>Injection point</span> ' + (v ? '<b>' + esc(v) + '</b>' : '<i>not set \u2013 pick it under Manage this tank</i>') + '</div>');
+    var pt = t.batch ? '' : pumpText(t);
+    if (pt || (mgr && pumpOn() && !t.batch)) rows.push('<div class="tinfo tpump"><span>Pump</span> ' + (pt ? '<b>' + esc(pt) + '</b>' : '<i>not set \u2013 add it under Manage this tank</i>') + '</div>');
     return rows.length ? '<div class="tinfos">' + rows.join('') + '</div>' : '';
   }
   function tankEditCard(t) {
@@ -1709,6 +1725,8 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       '<label>Product<input type="text" class="eprod" list="products" autocomplete="off" value="' + esc(t.product) + '"></label>' +
       '<label>Tank size (gallons)<input type="text" class="esize" inputmode="decimal" autocomplete="off" value="' + esc(String(t.size)) + '"></label>' +
       '<label>Injection point<select class="einj" data-was="' + esc(injOf(t)) + '"><option value="">Not set</option>' + (injOf(t) && INJ.indexOf(injOf(t)) < 0 ? [injOf(t)] : []).concat(INJ).map(function (o) { return '<option' + (o === injOf(t) ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label>' +
+      (pumpOn() && !t.batch ? PUMPF.map(function (f) { var cur = pumpOf(t)[f], list = pumpList(f);
+        return '<label>' + PUMPWORD[f] + '<select class="epump" data-f="' + f + '" data-was="' + esc(cur) + '"><option value="">Not set</option>' + (cur && list.indexOf(cur) < 0 ? [cur] : []).concat(list).map(function (o) { return '<option' + (o === cur ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label>'; }).join('') : '') +
       (t.batch ? '' : linksOf(t.id).map(function (w) { var v = FI.num(w.set), has = isFinite(v) && w.set !== null && w.set !== '';
         return '<label>Set rate, quarts per day \u00b7 ' + esc(w.well) + '<input type="text" class="erate" inputmode="decimal" autocomplete="off" data-well="' + esc(w.well) + '" data-was="' + (has ? esc(String(v)) : '') + '" value="' + (has ? esc(String(v)) : '') + '"></label>'; }).join('')) +
       '<div class="ds">An inactive tank keeps its readings but stops showing in the lists and the fill planner. Past readings keep the product they were taken with. The set rate is what the well is supposed to run at; changing it here does not change any reading.' + (LIVE ? ' With no service, your changes are kept on this phone and send on their own when it is back.' : '') + '</div>' +
@@ -1785,24 +1803,25 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   function editLink(tid, well) { return S.links.filter(function (k) { return k.tid === tid && FI.nameKey(k.well) === FI.nameKey(well); })[0] || null; }
   function editNorm(f, v) {
     if (f === 'product') return FI.clean(v).slice(0, 60).trim();
-    if (f === 'inj') return FI.clean(v);
+    if (f === 'inj' || isPump(f)) return FI.clean(v);
     if (f === 'active') return v === true || v === 'true';
     if (f === 'size') { var n = FI.num(v); return isFinite(n) ? n : ''; }
     var r = v === null || v === undefined || v === '' ? NaN : FI.num(v); return isFinite(r) ? Math.round(r * 100) / 100 : '';      // set rate: two decimals, as the tracker keeps it
   }
   function editSame(f, a, b) { a = editNorm(f, a); b = editNorm(f, b); return typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-9 : a === b; }
-  function editGet(t, f, well) { var k; return f === 'product' ? editNorm(f, t.product) : f === 'size' ? editNorm(f, t.size) : f === 'inj' ? injOf(t) : f === 'active' ? !t.inactive : (k = editLink(t.id, well)) ? editNorm('set', k.set) : ''; }
+  function editGet(t, f, well) { var k; return isPump(f) ? pumpOf(t)[f.slice(5)] || '' : f === 'product' ? editNorm(f, t.product) : f === 'size' ? editNorm(f, t.size) : f === 'inj' ? injOf(t) : f === 'active' ? !t.inactive : (k = editLink(t.id, well)) ? editNorm('set', k.set) : ''; }
   function editPut(t, f, well, v) {
     v = editNorm(f, v);
     if (f === 'product') t.product = v; else if (f === 'size') t.size = v; else if (f === 'inj') { if (v) t.inj = v; else delete t.inj; }
     else if (f === 'active') { if (v) delete t.inactive; else t.inactive = true; }
+    else if (isPump(f)) { var pk = f.slice(5), pp = t.pump || {}; if (v) pp[pk] = v; else delete pp[pk]; if (Object.keys(pp).length) t.pump = pp; else delete t.pump; }
     else S.links.forEach(function (k) { if (k.tid === t.id && FI.nameKey(k.well) === FI.nameKey(well)) k.set = v === '' ? null : v; });
   }
   function editKey(x) { return x.tid + '|' + x.f + '|' + (x.f === 'set' ? FI.nameKey(x.well) : ''); }
-  function editShow(f, v) { v = editNorm(f, v); return f === 'product' ? (v || 'blank') : f === 'size' ? (v === '' ? 'blank' : n1(v, 2) + ' gal') : f === 'inj' ? (v || 'not set') : f === 'active' ? (v ? 'active' : 'inactive') : v === '' ? 'blank' : n1(v, 2) + ' qt/day'; }
+  function editShow(f, v) { v = editNorm(f, v); return f === 'product' ? (v || 'blank') : f === 'size' ? (v === '' ? 'blank' : n1(v, 2) + ' gal') : f === 'inj' || isPump(f) ? (v || 'not set') : f === 'active' ? (v ? 'active' : 'inactive') : v === '' ? 'blank' : n1(v, 2) + ' qt/day'; }
   function editText(x) {
     return x.f === 'active' ? (editNorm('active', x.val) ? 'Tank set active' : 'Tank set inactive')
-      : (x.f === 'product' ? 'Product' : x.f === 'size' ? 'Tank size' : x.f === 'inj' ? 'Injection point' : 'Set rate, ' + x.well) + ': ' + editShow(x.f, x.was) + ' \u2192 ' + editShow(x.f, x.val);
+      : (isPump(x.f) ? (PUMPWORD[x.f.slice(5)] || 'Pump') : x.f === 'product' ? 'Product' : x.f === 'size' ? 'Tank size' : x.f === 'inj' ? 'Injection point' : 'Set rate, ' + x.well) + ': ' + editShow(x.f, x.was) + ' \u2192 ' + editShow(x.f, x.val);
   }
   /** One field of one tank changed: it shows at once and waits to be sent. A second change to the same field replaces the first (and takes nothing out if it puts the old value back). */
   function editAdd(t, f, well, val) {
@@ -1842,7 +1861,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       var j = jobs[i++], items = j.items.filter(function (y) { return S.editQ.indexOf(y) >= 0 && !y.bad; }), t = tankOf(j.tid), x = items[0];
       if (!items.length) return next();                                                         // changed again or cleared while this was going
       if (!t) { items.forEach(function (y) { y.bad = 'This tank is not on the list any more (the location may have been renamed).'; }); save(); return next(); }
-      var body = j.both ? { t: p, act: 'edit', tid: t.id, product: t.product, size: t.size } : x.f === 'inj' ? { t: p, act: 'inj', tid: t.id, inj: x.val } : x.f === 'set' ? { t: p, act: 'setrate', tid: t.id, well: x.well, rate: x.val } : { t: p, act: 'tank', tid: t.id, active: x.val === true };
+      var body = j.both ? { t: p, act: 'edit', tid: t.id, product: t.product, size: t.size } : x.f === 'inj' ? { t: p, act: 'inj', tid: t.id, inj: x.val } : x.f === 'set' ? { t: p, act: 'setrate', tid: t.id, well: x.well, rate: x.val } : isPump(x.f) ? { t: p, act: 'pump', tid: t.id, f: x.f.slice(5), v: x.val } : { t: p, act: 'tank', tid: t.id, active: x.val === true };
       return fetchT(45000, LIVE.api + '?fi=save', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(jsonOf).then(function (a) {
         if (a && a.why === 'pass') { S.passBad = true; throw new Error('pass'); }
         if (a && a.ok && a.tank) {
@@ -1946,6 +1965,10 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       if (prodChanged || sizeChanged) ops.push({ body: { act: 'edit', tid: t.id, product: prod, size: size }, local: function () { t.product = prod; t.size = size; }, q: (prodChanged ? [{ t: t, f: 'product', val: prod }] : []).concat(sizeChanged ? [{ t: t, f: 'size', val: size }] : []) });
       var injEl = box.querySelector('.einj'), inj = injEl ? FI.clean(injEl.value) : '';
       if (injEl && inj !== injEl.getAttribute('data-was')) ops.push({ body: { act: 'inj', tid: t.id, inj: inj }, local: function () { if (inj) t.inj = inj; else delete t.inj; }, q: [{ t: t, f: 'inj', val: inj }] });
+      Array.prototype.forEach.call(box.querySelectorAll('.epump'), function (sel) {
+        var pf = sel.getAttribute('data-f'), pv = FI.clean(sel.value); if (PUMPF.indexOf(pf) < 0 || pv === sel.getAttribute('data-was')) return;
+        ops.push({ body: { act: 'pump', tid: t.id, f: pf, v: pv }, local: function () { editPut(t, 'pump.' + pf, '', pv); }, q: [{ t: t, f: 'pump.' + pf, val: pv }] });
+      });
       Array.prototype.forEach.call(box.querySelectorAll('.erate'), function (inp) {
         var txt = String(inp.value).trim(), was = inp.getAttribute('data-was'), well = inp.getAttribute('data-well'); if (txt === was) return;
         var v = FI.num(txt); if (txt === '' || !(v >= 0) || v > 100000) { bad = bad || tankName(t) + ': enter the set rate for ' + well + ' in quarts per day.'; return; }
