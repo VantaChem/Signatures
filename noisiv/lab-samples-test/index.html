@@ -7,8 +7,8 @@
 <meta name="theme-color" content="#0F1211">
 <title>Lab Samples (TEST)</title>
 <!--
-  NoisiV - Lab Samples, TEST version (t1)
-  A first tap-through of the sampling process Mark described on 12/24/2026: district, customer, pad, locations, type of testing,
+  NoisiV - Lab Samples, TEST version (t2)
+  A tap-through of the sampling process Mark described on 12/24 and 12/25/2026: district, customer, wells or locations from any pad, then the testing,
   a chain of custody with a QR code, the lab's own side (receive, in process, results), and a dashboard of where every one is.
   Every customer, location and chain of custody in it is MADE UP. Nothing is sent anywhere: what is tapped in stays on this phone.
   Not linked from NoisiV.
@@ -39,13 +39,15 @@
   .btn.small { width: auto; display: inline-block; padding: 9px 14px; font-size: 14px; margin: 6px 6px 0 0; }
   .btn[disabled] { opacity: .5; }
   label { display: block; color: #C9CFC4; font-size: 14px; font-weight: 600; margin: 0 0 12px; }
-  input[type=text], input[type=number], textarea, select { display: block; width: 100%; margin-top: 5px; background: #0F1211; color: #FFFFFF; border: 1px solid #4B5544; border-radius: 9px; padding: 12px; font-size: 16px; font-family: inherit; }
+  input[type=text], input[type=number], input[type=search], textarea, select { display: block; width: 100%; margin-top: 5px; background: #0F1211; color: #FFFFFF; border: 1px solid #4B5544; border-radius: 9px; padding: 12px; font-size: 16px; font-family: inherit; }
   input:focus, textarea:focus, select:focus { outline: 2px solid #A6CF45; outline-offset: 1px; }
   input[type=file] { display: block; width: 100%; margin-top: 6px; color: #C9CFC4; font-size: 14px; }
   [hidden] { display: none !important; }
   .prow { display: flex; align-items: flex-start; gap: 10px; border-top: 1px solid #262C22; padding: 11px 0; margin: 0; font-weight: 400; color: #E9EBE6; font-size: 15px; }
   .prow input { width: 22px; height: 22px; flex: none; margin: 2px 0 0; accent-color: #A6CF45; }
   .prow small { display: block; color: #9AA394; font-size: 12.5px; }
+  .pgh { margin: 14px 0 2px; color: #B9E060; } .pgroup:first-of-type .pgh { margin-top: 10px; } .pk.well { padding-left: 30px; } .pk { border-top-color: #20261C; }
+  .who { display: grid; grid-template-columns: 130px 1fr; column-gap: 10px; border-top: 1px solid #262C22; padding: 8px 0; font-size: 14.5px; } .who span { color: #9AA394; font-size: 12.5px; font-weight: 700; grid-row: span 2; padding-top: 2px; } .who b { color: #FFFFFF; } .who small { color: #9AA394; font-size: 12.5px; word-break: break-all; }
   .err { color: #FF9B93; font-size: 14px; font-weight: 600; margin: 0 0 10px; min-height: 0; }
   .note { background: #14190F; border: 1px solid #3A4A1E; border-radius: 10px; color: #C9CFC4; font-size: 13.5px; padding: 10px 12px; margin: 0 0 12px; }
   .warn { background: #2E2410; border: 1px solid #B07A1E; color: #F1DDB4; border-radius: 10px; font-size: 13.5px; padding: 10px 12px; margin: 0 0 12px; }
@@ -61,7 +63,7 @@
   .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 0 0 12px; }
   .tile { background: #171C14; border: 1px solid #2B3326; border-radius: 10px; padding: 9px 4px; text-align: center; } .tile b { display: block; font-size: 22px; color: #FFFFFF; } .tile span { display: block; font-size: 10.5px; color: #9AA394; font-weight: 700; line-height: 1.15; }
   .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; } .tab { border: 1px solid #4B5544; color: #C9CFC4; border-radius: 999px; padding: 6px 12px; font-size: 13.5px; font-weight: 700; text-decoration: none; } .tab.on { background: #A6CF45; color: #10140B; border-color: #A6CF45; }
-  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
   .foot { color: #6F7869; font-size: 12px; text-align: center; margin: 18px 0 0; } .foot a { color: #9AA394; }
   details.fold { margin: 0 0 12px; } details.fold summary { color: #B9E060; font-weight: 700; font-size: 14px; cursor: pointer; padding: 4px 0; }
   .paper { display: none; }
@@ -2385,38 +2387,48 @@ var qrcode = function() {
 <script>
 (function () {
   'use strict';
-  /* NoisiV - Lab Samples, TEST page. Everything here is made up and stays on this phone (localStorage). No tracker, no sign-in, no email. */
-  var VER = 't1', KEY = 'vc_lab_test_v1';
+  /* NoisiV - Lab Samples, TEST page. Everything here is made up and stays on this phone (localStorage). No tracker, no sign-in, no email is sent.
+     t2 (Mark, 12/25): wells or locations are added from anywhere under the customer (any pad, search), THEN the testing is asked once for all of them
+     (and can differ for one); some tests need field data before a bottle counts as collected; an email goes to the person submitting it, the account
+     manager and the lab's representative when it is created with its lab (shown here, not sent). */
+  var VER = 't2', KEY = 'vc_lab_test_v2';
   var app = document.getElementById('app');
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
-  /* The labs. Mitchell's address is from its Field Sampling Procedure & Container Guide (SOP-SMP-001, 12/3/2026). */
+  /* The labs. Mitchell's address is from its Field Sampling Procedure & Container Guide (SOP-SMP-001, 12/3/2026). The representatives are MADE UP. */
   var LABS = {
-    M: { name: 'Mitchell Analytical Laboratory', short: 'Mitchell', addr: '2638 Faudree Road, Odessa, TX 79765', phone: '432-561-5579' },
-    D: { name: 'DBI', short: 'DBI', addr: 'Address to be added', phone: '' }
+    M: { name: 'Mitchell Analytical Laboratory', short: 'Mitchell', addr: '2638 Faudree Road, Odessa, TX 79765', phone: '432-561-5579', rep: { n: 'Mitchell representative (made up)', e: 'rep@mitchell-lab.example' } },
+    D: { name: 'DBI', short: 'DBI', addr: 'Address to be added', phone: '', rep: { n: 'DBI representative (made up)', e: 'rep@dbi-lab.example' } }
   };
-  /* The types of testing, with the least amount to collect and the container - from Mitchell's guide. (DBI's own list is still to come; the same one is used for now.) */
+  /* The types of testing, with the least amount to collect and the container - from Mitchell's guide. (DBI's own list is still to come; the same one is used for now.)
+     f = FIELD DATA taken at the sample point. Only the Millipore throughput is from the guide; the water and gas ones are a STARTER GUESS for Mark to correct. */
   var TESTS = [
-    { n: 'Water Analysis', v: '100 mL minimum', c: 'Glass prescription bottle' },
+    { n: 'Water Analysis', v: '100 mL minimum', c: 'Glass prescription bottle', f: [{ k: 'ph', l: 'pH', req: 1 }, { k: 'temp', l: 'Temperature', u: '\u00b0F', req: 1 }, { k: 'h2s', l: 'H2S', u: 'ppm' }, { k: 'co2', l: 'CO2', u: 'ppm' }, { k: 'bicarb', l: 'Bicarbonate', u: 'mg/L' }] },
     { n: 'Iron & Manganese (Fe / Mn)', v: '30 mL minimum', c: 'Glass prescription bottle' },
     { n: 'Phosphate Residual', v: '30 mL minimum', c: 'Glass prescription bottle' },
     { n: 'Amine Content', v: '30 mL minimum', c: 'Glass prescription bottle' },
     { n: 'Oil Carryover', v: '80 - 120 mL', c: 'Graduated glass prescription bottle', norinse: true },
     { n: 'Total Petroleum Hydrocarbons (TPH)', v: '80 - 120 mL', c: 'Graduated glass prescription bottle', norinse: true },
-    { n: 'Millipore Filtration', v: '1 filter', c: 'Filter cassette / petri slide', thru: true },
+    { n: 'Millipore Filtration', v: '1 filter', c: 'Filter cassette / petri slide', f: [{ k: 'thru', l: 'Throughput', u: 'mL', req: 1 }] },
     { n: 'Solids / Scale / Sludge', v: '10 g minimum', c: 'Any clean container (jar, bag, bottle)' },
     { n: 'Complete Oil Analysis / C20+ Carbon Chain', v: '100 mL minimum', c: 'Glass prescription bottle' },
-    { n: 'Gas Analysis (C6+ & C10+)', v: '300 cc', c: 'Lab provided cylinder' }
+    { n: 'Gas Analysis (C6+ & C10+)', v: '300 cc', c: 'Lab provided cylinder', f: [{ k: 'psi', l: 'Pressure', u: 'psi', req: 1 }, { k: 'temp', l: 'Temperature', u: '\u00b0F', req: 1 }] }
   ];
   var POINTS = ['Wellhead', 'Flowline', 'Separator', 'Heater treater', 'Free water knockout', 'Tank battery', 'SWD Inlet', 'SWD Discharge', 'Pipeline', 'Other'];
   var STAGES = ['Created', 'Collected', 'Received', 'In process', 'Results ready'], STAGECHIP = ['gray', 'amber', 'blue', 'amber', 'green'];
-  /* MADE-UP districts, customers, pads and locations. A pad with no name = locations that are not on a pad yet. */
+  /* MADE-UP districts, customers, account managers, pads, locations and wells. A pad with no name = locations that are not on a pad yet. w = the wells at a location. */
   var DATA = [
     { d: 'North district (made up)', cust: [
-      { n: 'Prairie Oil (made up)', pads: [{ p: 'Pad 12-7', l: ['HAWK 12-7 1H', 'HAWK 12-7 2H', 'HAWK 12-7 3H'] }, { p: 'Pad 14-23', l: ['FALCON 14-23 1H', 'FALCON 14-23 2H'] }, { p: '', l: ['OSPREY 8-1', 'PRAIRIE SWD 1'] }] },
-      { n: 'Badger Creek Energy (made up)', pads: [{ p: '', l: ['BADGER 1-4H', 'BADGER 2-4H', 'BADGER 3-9H'] }] }] },
+      { n: 'Prairie Oil (made up)', am: { n: 'Alex Manager (made up)', e: 'alex.manager@vantachem.example' }, pads: [
+        { p: 'Pad 12-7', l: [{ n: 'HAWK 12-7 1H' }, { n: 'HAWK 12-7 2H' }, { n: 'HAWK 12-7 3H' }] },
+        { p: 'Pad 14-23', l: [{ n: 'FALCON 14-23 CENTRAL BATTERY', w: ['FALCON 14-23 1H', 'FALCON 14-23 2H'] }] },
+        { p: '', l: [{ n: 'OSPREY 8-1' }, { n: 'PRAIRIE SWD 1' }] }] },
+      { n: 'Badger Creek Energy (made up)', am: { n: 'Blake Manager (made up)', e: 'blake.manager@vantachem.example' }, pads: [{ p: '', l: [{ n: 'BADGER 1-4H' }, { n: 'BADGER 2-4H' }, { n: 'BADGER 3-9H' }] }] }] },
     { d: 'South district (made up)', cust: [
-      { n: 'Red Mesa Operating (made up)', pads: [{ p: 'Mesa Pad A', l: ['MESA 21 FED 1H', 'MESA 21 FED 2H'] }, { p: 'Mesa Pad B', l: ['MESA 28 STATE 1H', 'MESA 28 STATE 2H', 'MESA 28 STATE 3H'] }, { p: '', l: ['RED MESA SWD 2'] }] }] }
+      { n: 'Red Mesa Operating (made up)', am: { n: 'Casey Manager (made up)', e: 'casey.manager@vantachem.example' }, pads: [
+        { p: 'Mesa Pad A', l: [{ n: 'MESA 21 FED 1H' }, { n: 'MESA 21 FED 2H' }] },
+        { p: 'Mesa Pad B', l: [{ n: 'MESA 28 STATE BATTERY', w: ['MESA 28 STATE 1H', 'MESA 28 STATE 2H', 'MESA 28 STATE 3H'] }] },
+        { p: '', l: [{ n: 'RED MESA SWD 2' }] }] }] }
   ];
 
   /* ---- small helpers ---- */
@@ -2429,40 +2441,54 @@ var qrcode = function() {
   function b64u(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function unb64u(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return decodeURIComponent(escape(atob(s))); }
   function cocOf(num) { for (var i = 0; i < S.cocs.length; i++) if (S.cocs[i].num === num) return S.cocs[i]; return null; }
-  function tests(c) { var seen = {}, out = []; c.samples.forEach(function (x) { if (!seen[x.test]) { seen[x.test] = 1; out.push(TESTS[x.test].n); } }); return out; }
-  function locs(c) { var seen = {}, out = []; c.samples.forEach(function (x) { if (!seen[x.loc]) { seen[x.loc] = 1; out.push(x.loc); } }); return out; }
+  function plc(x) { return x.well || x.loc; }                                            /* the well if one was picked, else the location */
+  function places(c) { var seen = {}, n = 0; c.samples.forEach(function (x) { var k = x.loc + '|' + (x.well || ''); if (!seen[k]) { seen[k] = 1; n++; } }); return n; }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+  function custByName(d, n) { for (var i = 0; i < DATA.length; i++) if (DATA[i].d === d) for (var j = 0; j < DATA[i].cust.length; j++) if (DATA[i].cust[j].n === n) return [i, j]; return null; }
+  function fields(ti) { return TESTS[ti].f || []; }
+  function fdText(x) { if (!x.coll || !x.coll.f) return ''; return fields(x.test).filter(function (f) { return x.coll.f[f.k]; }).map(function (f) { return f.l + ' ' + x.coll.f[f.k] + (f.u ? ' ' + f.u : ''); }).join(' \u00b7 '); }
+  function fdNeed(ti) { return fields(ti).filter(function (f) { return f.req; }).map(function (f) { return f.l; }); }
+
+  /* ---- the email that goes out when a chain of custody is created with its lab (shown on this test page, never sent) ---- */
+  function mailFor(c) {
+    var w = custByName(c.d, c.cust), am = w ? DATA[w[0]].cust[w[1]].am : { n: 'Account manager', e: '' }, L = LABS[c.lab];
+    return { at: c.t[0], subject: 'Chain of custody ' + c.num + ' - ' + c.cust + ' - to ' + L.short,
+      to: [{ role: 'Submitted by', n: c.by, e: 'their sign-in email' }, { role: 'Account manager', n: am.n, e: am.e }, { role: 'Lab representative', n: L.rep.n, e: L.rep.e }] };
+  }
 
   /* ---- what is kept on this phone ---- */
-  function newDraft() { return { d: '', c: '', p: '', picks: {}, lines: [], lab: 'M', by: '', note: '' }; }
-  function mk(n, d, cust, lab, by, hoursAgo, lines, stage, more) {
+  function newDraft() { return { d: '', c: '', pf: '', q: '', lines: [], tests: {}, lab: 'M', by: '', note: '' }; }
+  var SAMPLEF = { ph: '6.9', temp: '88', thru: '500', psi: '45' };
+  function mk(n, d, cust, lab, by, hoursAgo, lines, stage) {
     var t0 = Date.now() - hoursAgo * 3600000, at = function (h) { return new Date(t0 + h * 3600000).toISOString(); }, k = 0;
     var c = { num: 'COC-' + String(new Date().getFullYear()).slice(-2) + '-' + pad4(n), d: d, cust: cust, lab: lab, by: by, note: '', stage: stage, t: { 0: at(0) }, samples: [] };
-    lines.forEach(function (ln) { ln[3].forEach(function (ti) { k++; c.samples.push({ id: pad2(k), loc: ln[0], pad: ln[1], point: ln[2], test: ti, coll: stage >= 1 ? { at: at(2), by: initials(by), thru: TESTS[ti].thru ? '500' : '' } : null, got: stage >= 2 ? true : null, prob: '' }); }); });
+    lines.forEach(function (ln) { ln[4].forEach(function (ti) {
+      k++; var f = {}; fields(ti).forEach(function (fd) { if (fd.req) f[fd.k] = SAMPLEF[fd.k] || '1'; });
+      c.samples.push({ id: pad2(k), loc: ln[0], well: ln[1], pad: ln[2], point: ln[3], test: ti, coll: stage >= 1 ? { at: at(2), by: initials(by), f: f } : null, got: stage >= 2 ? true : null });
+    }); });
     if (stage >= 1) c.t[1] = at(2); if (stage >= 2) { c.t[2] = at(26); c.recvBy = 'Lab receiving (made up)'; } if (stage >= 3) c.t[3] = at(30); if (stage >= 4) { c.t[4] = at(72); c.file = c.num + ' results.pdf'; }
-    for (var x in (more || {})) c[x] = more[x];
-    return c;
+    c.mail = mailFor(c); return c;
   }
   function seed() {
-    return { v: 1, seq: 5, draft: newDraft(), cocs: [
-      mk(1, 'North district (made up)', 'Prairie Oil (made up)', 'M', 'Sam Fielder', 150, [['HAWK 12-7 1H', 'Pad 12-7', 'Separator', [0, 1]], ['HAWK 12-7 2H', 'Pad 12-7', 'Separator', [0]]], 4),
-      mk(2, 'South district (made up)', 'Red Mesa Operating (made up)', 'M', 'Jo Tester', 80, [['MESA 21 FED 1H', 'Mesa Pad A', 'Wellhead', [0, 6]], ['RED MESA SWD 2', '', 'SWD Inlet', [4, 5]]], 3),
-      mk(3, 'North district (made up)', 'Badger Creek Energy (made up)', 'D', 'Sam Fielder', 40, [['BADGER 1-4H', '', 'Heater treater', [0, 2, 3]]], 2),
-      mk(4, 'North district (made up)', 'Prairie Oil (made up)', 'M', 'Jo Tester', 3, [['FALCON 14-23 1H', 'Pad 14-23', 'Wellhead', [0, 7]], ['FALCON 14-23 2H', 'Pad 14-23', 'Wellhead', [0]]], 0)
+    return { v: 2, seq: 5, draft: newDraft(), cocs: [
+      mk(1, 'North district (made up)', 'Prairie Oil (made up)', 'M', 'Sam Fielder', 150, [['HAWK 12-7 1H', '', 'Pad 12-7', 'Separator', [0, 1]], ['HAWK 12-7 2H', '', 'Pad 12-7', 'Separator', [0]]], 4),
+      mk(2, 'South district (made up)', 'Red Mesa Operating (made up)', 'M', 'Jo Tester', 80, [['MESA 21 FED 1H', '', 'Mesa Pad A', 'Wellhead', [0, 6]], ['RED MESA SWD 2', '', '', 'SWD Inlet', [4, 5]]], 3),
+      mk(3, 'North district (made up)', 'Badger Creek Energy (made up)', 'D', 'Sam Fielder', 40, [['BADGER 1-4H', '', '', 'Heater treater', [0, 2, 3]]], 2),
+      mk(4, 'North district (made up)', 'Prairie Oil (made up)', 'M', 'Jo Tester', 3, [['FALCON 14-23 CENTRAL BATTERY', 'FALCON 14-23 1H', 'Pad 14-23', 'Wellhead', [0, 7]], ['FALCON 14-23 CENTRAL BATTERY', 'FALCON 14-23 2H', 'Pad 14-23', 'Wellhead', [0]]], 0)
     ] };
   }
-  function load() { var s = null; try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; } if (!s || !s.cocs || s.v !== 1) s = seed(); if (!s.draft) s.draft = newDraft(); return s; }
+  function load() { var s = null; try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; } if (!s || !s.cocs || s.v !== 2) s = seed(); if (!s.draft || !s.draft.tests) s.draft = newDraft(); return s; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* a full or blocked store: the page still works until it is closed */ } }
   var S = load(), F = { d: '', c: '', lab: '' }, msg = '';
 
-  /* ---- the QR code ---- */
-  /* TEST PAGE ONLY: the code carries the chain of custody itself (as positions in the made-up lists), so a second phone can open it with nothing to sign in to.
+  /* ---- the QR code ----
+     TEST PAGE ONLY: the code carries the chain of custody itself (as positions in the made-up lists), so a second phone can open it with nothing to sign in to.
      The real one will carry only a short link with the chain of custody number, and the lab signs in. */
-  function where(c) { for (var i = 0; i < DATA.length; i++) if (DATA[i].d === c.d) for (var j = 0; j < DATA[i].cust.length; j++) if (DATA[i].cust[j].n === c.cust) return [i, j]; return null; }
   function pack(c) {
-    var w = where(c), cu = DATA[w[0]].cust[w[1]];
+    var w = custByName(c.d, c.cust), cu = DATA[w[0]].cust[w[1]];
     return b64u(JSON.stringify({ n: c.num.slice(4), w: w, l: c.lab, b: c.by, a: Math.round(new Date(c.t[0]).getTime() / 1000).toString(36), s: c.samples.map(function (x) {
-      var pi = -1, li = -1; cu.pads.forEach(function (pd, i) { var k = pd.l.indexOf(x.loc); if (k >= 0 && pi < 0) { pi = i; li = k; } });
-      return [pi, li, POINTS.indexOf(x.point), x.test]; }) }));
+      var pi = -1, li = -1, wi = -1; cu.pads.forEach(function (pd, i) { pd.l.forEach(function (lo, j) { if (pi < 0 && lo.n === x.loc) { pi = i; li = j; wi = x.well ? (lo.w || []).indexOf(x.well) : -1; } }); });
+      return [pi, li, wi, POINTS.indexOf(x.point), x.test]; }) }));
   }
   function scanUrl(c) { return location.href.split('#')[0] + '#/scan/' + pack(c); }
   function qrSvg(text) { try { var q = qrcode(0, 'L'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) { return '<div class="ds">(QR code could not be drawn: ' + esc(e.message || e) + ')</div>'; } }
@@ -2471,8 +2497,11 @@ var qrcode = function() {
     var num = 'COC-' + o.n, c = cocOf(num), cu = DATA[o.w[0]].cust[o.w[1]]; if (c) return c;
     var t0 = parseInt(o.a, 36) * 1000;
     c = { num: num, d: DATA[o.w[0]].d, cust: cu.n, lab: o.l, by: String(o.b || '').slice(0, 60), note: '', stage: 0, t: { 0: t0 > 0 ? new Date(t0).toISOString() : nowIso() }, samples: [] };
-    o.s.forEach(function (x, i) { var pd = cu.pads[x[0]]; if (!TESTS[x[3]] || !pd || !pd.l[x[1]]) throw new Error('unknown line'); c.samples.push({ id: pad2(i + 1), loc: pd.l[x[1]], pad: pd.p, point: POINTS[x[2]] || 'Other', test: x[3], coll: null, got: null, prob: '' }); });
-    S.cocs.push(c); save(); return c;
+    o.s.forEach(function (x, i) {
+      var pd = cu.pads[x[0]], lo = pd && pd.l[x[1]]; if (!TESTS[x[4]] || !lo || (x[2] >= 0 && !(lo.w || [])[x[2]])) throw new Error('unknown line');
+      c.samples.push({ id: pad2(i + 1), loc: lo.n, well: x[2] >= 0 ? lo.w[x[2]] : '', pad: pd.p, point: POINTS[x[3]] || 'Other', test: x[4], coll: null, got: null });
+    });
+    c.mail = mailFor(c); S.cocs.push(c); save(); return c;
   }
 
   /* ---- pieces used on more than one screen ---- */
@@ -2486,63 +2515,86 @@ var qrcode = function() {
   function foot() { return '<div class="foot">Lab Samples, TEST version ' + VER + ' - &copy; 2026 VantaChem, LLC<br><a href="#/" data-act="reset">Start over with fresh test data</a></div>'; }
   function cocCard(c, href) {
     return '<a class="card" href="' + href + '"><div class="nm">' + esc(c.num) + ' ' + chip(c) + '</div><div class="ds"><b>' + esc(c.cust) + '</b> &middot; ' + esc(LABS[c.lab].short) + '</div>' +
-      '<div class="ds">' + c.samples.length + (c.samples.length === 1 ? ' bottle' : ' bottles') + ' from ' + locs(c).length + (locs(c).length === 1 ? ' location' : ' locations') + ' &middot; ' + esc(ago(c.t[c.stage])) + ' at this step</div></a>';
+      '<div class="ds">' + plural(c.samples.length, 'bottle', 'bottles') + ' from ' + plural(places(c), 'well or location', 'wells or locations') + ' &middot; ' + esc(ago(c.t[c.stage])) + ' at this step</div></a>';
   }
+  function whereLine(x) { return '<b>' + esc(plc(x)) + '</b> &middot; ' + esc(x.point) + (x.well ? ' &middot; at ' + esc(x.loc) : '') + (x.pad ? ' &middot; ' + esc(x.pad) : ''); }
   function bottle(x, extra) {
     var t = TESTS[x.test];
-    return '<div class="bot"><div class="bn">Bottle ' + esc(x.id) + ' <span>&middot; ' + esc(t.n) + '</span></div><div class="ds"><b>' + esc(x.loc) + '</b> &middot; ' + esc(x.point) + (x.pad ? ' &middot; ' + esc(x.pad) : '') + '</div>' +
-      '<div class="ds">' + esc(t.c) + ' &middot; ' + esc(t.v) + '</div>' + (extra || '') + '</div>';
+    return '<div class="bot"><div class="bn">Bottle ' + esc(x.id) + ' <span>&middot; ' + esc(t.n) + '</span></div><div class="ds">' + whereLine(x) + '</div><div class="ds">' + esc(t.c) + ' &middot; ' + esc(t.v) + '</div>' + (extra || '') + '</div>';
   }
-  function collLine(x) { return x.coll ? '<div class="ds">Collected <b>' + esc(fmt(x.coll.at)) + '</b> by ' + esc(x.coll.by) + (x.coll.thru ? ' &middot; throughput ' + esc(x.coll.thru) + ' mL' : '') + '</div>' : ''; }
+  function collLine(x) { if (!x.coll) return ''; var fd = fdText(x); return '<div class="ds">Collected <b>' + esc(fmt(x.coll.at)) + '</b> by ' + esc(x.coll.by) + '</div>' + (fd ? '<div class="ds">Field data: <b>' + esc(fd) + '</b></div>' : ''); }
+  function testBoxes(set, attr) { return TESTS.map(function (t, ti) { return '<label class="prow"><input type="checkbox" ' + attr.replace('#', ti) + (set[ti] ? ' checked' : '') + '><span>' + esc(t.n) + '<small>' + esc(t.c) + ' &middot; ' + esc(t.v) + (fdNeed(ti).length ? ' &middot; field data needed: ' + esc(fdNeed(ti).join(', ')) : '') + '</small></span></label>'; }).join(''); }
 
   /* ---- home ---- */
   function home() {
     return top('') + '<h1>Lab Samples</h1><p class="sub">A first look at the sampling process, to tap through.</p>' +
-      '<a class="card" href="#/new"><div class="nm">Start a sample submission</div><div class="ds">District, customer, pad, locations, type of testing. Makes the chain of custody and its QR code.</div></a>' +
+      '<a class="card" href="#/new"><div class="nm">Start a sample submission</div><div class="ds">District, customer, the wells or locations, then the testing. Makes the chain of custody and its QR code.</div></a>' +
       '<a class="card" href="#/dash"><div class="nm">Where the samples are</div><div class="ds">Every chain of custody and the step it is at.</div></a>' +
       '<a class="card" href="#/lab"><div class="nm">Lab side</div><div class="ds">What the lab sees and does: receive, in process, upload results. Nothing else.</div></a>' + foot();
   }
 
   /* ---- start a submission ---- */
   function custOf(D) { return D.d !== '' && D.c !== '' ? DATA[D.d].cust[D.c] : null; }
+  function onIt(D, loc, well) { return D.lines.some(function (ln) { return ln.loc === loc && (ln.well || '') === (well || ''); }); }
+  function lineTests(D, ln) { var set = ln.own || D.tests; return Object.keys(set).map(Number).filter(function (k) { return set[k]; }).sort(function (a, b) { return a - b; }); }
   function newScreen() {
-    var D = S.draft, h = top('#/') + '<h1>New sample submission</h1><p class="sub">Pick where, then what to test.</p>', cu = custOf(D), locked = D.lines.length > 0;
-    h += '<div class="card"><div class="ttl">1. Where</div>' +
+    var D = S.draft, h = top('#/') + '<h1>New sample submission</h1><p class="sub">Add the wells or locations first, then say what testing is needed.</p>', cu = custOf(D), locked = D.lines.length > 0;
+    h += '<div class="card"><div class="ttl">1. Wells and locations' + (D.lines.length ? ' (' + D.lines.length + ' added)' : '') + '</div>' +
       '<label>District<select data-ch="d"' + (locked ? ' disabled' : '') + '><option value="">Pick the district</option>' + DATA.map(function (x, i) { return '<option value="' + i + '"' + (String(D.d) === String(i) ? ' selected' : '') + '>' + esc(x.d) + '</option>'; }).join('') + '</select></label>';
     if (D.d !== '') h += '<label>Customer<select data-ch="c"' + (locked ? ' disabled' : '') + '><option value="">Pick the customer</option>' + DATA[D.d].cust.map(function (x, i) { return '<option value="' + i + '"' + (String(D.c) === String(i) ? ' selected' : '') + '>' + esc(x.n) + '</option>'; }).join('') + '</select></label>';
     if (locked) h += '<div class="ds">One chain of custody is for one customer. <a href="#/new" data-act="clear" style="color:#B9E060">Start over</a> to pick another.</div>';
     if (cu) {
-      h += '<label>Pad<select data-ch="p"><option value="">Pick the pad</option>' + cu.pads.map(function (x, i) { return '<option value="' + i + '"' + (String(D.p) === String(i) ? ' selected' : '') + '>' + esc(x.p || 'Locations with no pad') + ' (' + x.l.length + ')</option>'; }).join('') + '</select></label>';
-      if (D.p !== '') {
-        var pd = cu.pads[D.p];
-        h += '<div class="lbl">Locations ' + (pd.p ? 'on ' + esc(pd.p) : 'with no pad') + '</div>' + pd.l.map(function (l) { return '<label class="prow"><input type="checkbox" data-pick="' + esc(l) + '"' + (D.picks[l] ? ' checked' : '') + '><span>' + esc(l) + '</span></label>'; }).join('') +
-          '<div class="err" id="perr"></div><button class="btn light" data-act="addlocs">Add to the chain of custody</button>';
-      }
+      h += '<div class="row2"><label>Pad<select data-ch="pf"><option value="">All pads</option>' + cu.pads.map(function (x, i) { return '<option value="' + i + '"' + (String(D.pf) === String(i) ? ' selected' : '') + '>' + esc(x.p || 'No pad') + '</option>'; }).join('') + '</select></label>' +
+        '<label>Search<input type="search" data-in="q" value="' + esc(D.q) + '" placeholder="Well or location" autocomplete="off"></label></div>' +
+        '<div class="ds">Tick every well or location to sample, from any pad.</div>';
+      cu.pads.forEach(function (pd, pi) {
+        if (D.pf !== '' && String(D.pf) !== String(pi)) return;
+        h += '<div class="pgroup"><div class="lbl pgh">' + esc(pd.p || 'No pad') + '</div>' + pd.l.map(function (lo, li) {
+          var row = function (wi, name, sub) { return '<label class="prow pk' + (wi >= 0 ? ' well' : '') + '" data-name="' + esc((name + ' ' + lo.n).toLowerCase()) + '"><input type="checkbox" data-place="' + pi + ',' + li + ',' + wi + '"' + (onIt(D, lo.n, wi >= 0 ? lo.w[wi] : '') ? ' checked' : '') + '><span>' + esc(name) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></label>'; };
+          return row(-1, lo.n, lo.w ? plural(lo.w.length, 'well', 'wells') + ' here - tick the location, or a well below' : '') + (lo.w || []).map(function (wn, wi) { return row(wi, wn, 'well at ' + lo.n); }).join('');
+        }).join('') + '</div>';
+      });
+      h += '<div class="ds" id="pnone" hidden>Nothing matches that search.</div>';
     }
     h += '</div>';
-    h += '<div class="card"><div class="ttl">2. What to test' + (D.lines.length ? ' (' + D.lines.length + ')' : '') + '</div>';
-    if (!D.lines.length) h += '<div class="ds">Locations you add show here. Then pick the sample point and the type of testing for each.</div>';
-    D.lines.forEach(function (ln, i) {
-      h += '<div class="line"><div class="lh"><div><div class="nm">' + esc(ln.loc) + '</div><div class="ds">' + esc(ln.pad || 'No pad') + '</div></div><button class="x" data-act="rmline" data-i="' + i + '">Remove</button></div>' +
-        '<label>Sample point<select data-ch="point" data-i="' + i + '"><option value="">Pick the sample point</option>' + POINTS.map(function (p) { return '<option' + (ln.point === p ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select></label>' +
-        '<div class="lbl">Type of testing</div>' + TESTS.map(function (t, ti) { return '<label class="prow"><input type="checkbox" data-test="' + ti + '" data-i="' + i + '"' + (ln.tests[ti] ? ' checked' : '') + '><span>' + esc(t.n) + '<small>' + esc(t.c) + ' &middot; ' + esc(t.v) + (t.thru ? ' &middot; throughput must be on the label' : '') + '</small></span></label>'; }).join('') +
-        '<button class="btn light small" data-act="dupline" data-i="' + i + '">+ another sample point here</button></div>';
-    });
+    h += '<div class="card"><div class="ttl">2. Testing</div>';
+    if (!D.lines.length) h += '<div class="ds">Add at least one well or location above. Then pick the testing once for all of them.</div>';
+    else {
+      h += '<div class="lbl">Type of testing for all ' + D.lines.length + '</div>' + testBoxes(D.tests, 'data-gtest="#"') +
+        '<label style="margin-top:14px">Sample point for all of them<select data-ch="gpoint"><option value="">Pick, or set each one below</option>' + POINTS.map(function (p) { return '<option>' + esc(p) + '</option>'; }).join('') + '</select></label>';
+      D.lines.forEach(function (ln, i) {
+        var names = lineTests(D, ln).map(function (k) { return TESTS[k].n; });
+        h += '<div class="line"><div class="lh"><div><div class="nm">' + esc(plc(ln)) + '</div><div class="ds">' + (ln.well ? 'well at ' + esc(ln.loc) + ' &middot; ' : '') + esc(ln.pad || 'No pad') + '</div></div><button class="x" data-act="rmline" data-i="' + i + '">Remove</button></div>' +
+          '<label>Sample point<select data-ch="point" data-i="' + i + '"><option value="">Pick the sample point</option>' + POINTS.map(function (p) { return '<option' + (ln.point === p ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select></label>' +
+          (ln.own ? '<div class="lbl">Testing for this one only</div>' + testBoxes(ln.own, 'data-test="#" data-i="' + i + '"') + '<button class="btn light small" data-act="same" data-i="' + i + '">Same testing as the others</button>'
+            : '<div class="ds">Testing: <b>' + (names.length ? esc(names.join(', ')) : 'pick it above') + '</b></div><button class="btn light small" data-act="own" data-i="' + i + '">Different testing here</button>') +
+          '<button class="btn light small" data-act="dupline" data-i="' + i + '">+ another sample point here</button></div>';
+      });
+    }
     h += '</div>';
     h += '<div class="card"><div class="ttl">3. Lab and sampler</div><label>Send to<select data-ch="lab">' + Object.keys(LABS).map(function (k) { return '<option value="' + k + '"' + (D.lab === k ? ' selected' : '') + '>' + esc(LABS[k].name) + '</option>'; }).join('') + '</select></label>' +
-      '<label>Sampler (your name)<input type="text" data-in="by" value="' + esc(D.by) + '" autocomplete="off"></label><label>Notes for the lab (optional)<textarea rows="2" data-in="note">' + esc(D.note) + '</textarea></label></div>' +
+      '<label>Sampler (your name)<input type="text" data-in="by" value="' + esc(D.by) + '" autocomplete="off"></label><label>Notes for the lab (optional)<textarea rows="2" data-in="note">' + esc(D.note) + '</textarea></label>' +
+      '<div class="note" id="mailto"><b>When you create it, an email goes to:</b><br>You, the person submitting it<br>The account manager' + (cu ? ': ' + esc(cu.am.n) : '') + '<br>The lab: ' + esc(LABS[D.lab].rep.n) + '</div></div>' +
       '<div class="err" id="nerr">' + esc(msg) + '</div><button class="btn" data-act="create">Create the chain of custody</button>' + foot();
     return h;
   }
+  function applySearch() {
+    var q = String(S.draft.q || '').trim().toLowerCase(), any = false, rows = document.querySelectorAll('.pk'); if (!rows.length) return;
+    Array.prototype.forEach.call(document.querySelectorAll('.pgroup'), function (g) {
+      var shown = 0; Array.prototype.forEach.call(g.querySelectorAll('.pk'), function (r) { var ok = !q || r.getAttribute('data-name').indexOf(q) >= 0; r.hidden = !ok; if (ok) shown++; });
+      g.hidden = !shown; if (shown) any = true;
+    });
+    var none = document.getElementById('pnone'); if (none) none.hidden = any;
+  }
   function create() {
     var D = S.draft, cu = custOf(D), bad = '';
-    if (!cu || !D.lines.length) bad = 'Add at least one location first.';
-    else D.lines.some(function (ln) { var n = Object.keys(ln.tests).filter(function (k) { return ln.tests[k]; }).length; if (!ln.point) bad = 'Pick the sample point for ' + ln.loc + '.'; else if (!n) bad = 'Pick at least one type of testing for ' + ln.loc + '.'; return bad; });
+    if (!cu || !D.lines.length) bad = 'Add at least one well or location first.';
+    else D.lines.some(function (ln) { if (!lineTests(D, ln).length) bad = ln.own ? 'Pick at least one type of testing for ' + plc(ln) + '.' : 'Pick the type of testing.'; else if (!ln.point) bad = 'Pick the sample point for ' + plc(ln) + '.'; return bad; });
     if (!bad && !D.by.trim()) bad = 'Enter the sampler\u2019s name.';
     if (bad) { msg = bad; render(true); var e = document.getElementById('nerr'); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'center' }); return; }
     var c = { num: 'COC-' + String(new Date().getFullYear()).slice(-2) + '-' + pad4(S.seq++), d: DATA[D.d].d, cust: cu.n, lab: D.lab, by: D.by.trim(), note: D.note.trim(), stage: 0, t: { 0: nowIso() }, samples: [] }, k = 0;
-    D.lines.forEach(function (ln) { Object.keys(ln.tests).map(Number).sort(function (a, b) { return a - b; }).forEach(function (ti) { if (ln.tests[ti]) { k++; c.samples.push({ id: pad2(k), loc: ln.loc, pad: ln.pad, point: ln.point, test: ti, coll: null, got: null, prob: '' }); } }); });
-    S.cocs.push(c); S.draft = newDraft(); msg = ''; save(); location.hash = '#/coc/' + c.num;
+    D.lines.forEach(function (ln) { lineTests(D, ln).forEach(function (ti) { k++; c.samples.push({ id: pad2(k), loc: ln.loc, well: ln.well || '', pad: ln.pad, point: ln.point, test: ti, coll: null, got: null }); }); });
+    c.mail = mailFor(c); S.cocs.push(c); S.draft = newDraft(); msg = ''; save(); location.hash = '#/coc/' + c.num;
   }
 
   /* ---- one chain of custody (VantaChem side) ---- */
@@ -2551,10 +2603,17 @@ var qrcode = function() {
     return '<div class="paper"><div class="ph"><div><h2>Chain of Custody</h2><div><b>' + esc(c.num) + '</b> &nbsp; VantaChem, LLC &nbsp; (TEST - made-up data)</div>' +
       '<div class="two" style="margin-top:8pt"><div><b>Customer</b><br>' + esc(c.cust) + '<br>' + esc(c.d) + '</div><div><b>Send to</b><br>' + esc(L.name) + '<br>' + esc(L.addr) + (L.phone ? '<br>' + esc(L.phone) : '') + '</div></div>' +
       '<div style="margin-top:6pt"><b>Sampler</b> ' + esc(c.by) + ' &nbsp; <b>Started</b> ' + esc(fmt(c.t[0])) + (c.note ? '<br><b>Notes</b> ' + esc(c.note) : '') + '</div></div><div class="pq">' + qrSvg(scanUrl(c)) + '</div></div>' +
-      '<table><tr><th>Bottle</th><th>Lease / well and sample point</th><th>Requested analysis</th><th>Container, least amount</th><th>Date and time collected</th><th>Sampler</th><th>Throughput</th></tr>' +
-      c.samples.map(function (x) { var t = TESTS[x.test]; return '<tr><td>' + esc(c.num.slice(4)) + '-' + esc(x.id) + '</td><td>' + esc(x.loc) + '<br>' + esc(x.point) + '</td><td>' + esc(t.n) + '</td><td>' + esc(t.c) + '<br>' + esc(t.v) + '</td><td>' + esc(x.coll ? fmt(x.coll.at) : '') + '</td><td>' + esc(x.coll ? x.coll.by : '') + '</td><td>' + esc(t.thru ? (x.coll && x.coll.thru ? x.coll.thru + ' mL' : 'required') : '') + '</td></tr>'; }).join('') + '</table>' +
+      '<table><tr><th>Bottle</th><th>Lease / well and sample point</th><th>Requested analysis</th><th>Container, least amount</th><th>Date and time collected</th><th>Sampler</th><th>Field data</th></tr>' +
+      c.samples.map(function (x) { var t = TESTS[x.test], need = fdNeed(x.test); return '<tr><td>' + esc(c.num.slice(4)) + '-' + esc(x.id) + '</td><td>' + esc(plc(x)) + (x.well ? '<br>at ' + esc(x.loc) : '') + '<br>' + esc(x.point) + '</td><td>' + esc(t.n) + '</td><td>' + esc(t.c) + '<br>' + esc(t.v) + '</td><td>' + esc(x.coll ? fmt(x.coll.at) : '') + '</td><td>' + esc(x.coll ? x.coll.by : '') + '</td><td>' + esc(x.coll ? fdText(x) : (need.length ? 'needed: ' + need.join(', ') : '')) + '</td></tr>'; }).join('') + '</table>' +
       '<div class="sig"><div>Relinquished by (name, signature)</div><div>Date and time</div><div>Received by (name, signature)</div><div>Date and time</div></div>' +
       '<div class="small">Label every container with: client, lease or well and sample point, date and time collected, sampler\u2019s initials, requested analysis, and throughput volume for Millipores. Scan the code to open this chain of custody.</div></div>';
+  }
+  function mailCard(c) {
+    var m = c.mail; if (!m) return '';
+    return '<div class="card" id="mailcard"><div class="ttl">Email when it was created</div><div class="ds">On the real one this goes out by itself. From this test page nothing is sent.</div>' +
+      m.to.map(function (p) { return '<div class="who"><span>' + esc(p.role) + '</span><b>' + esc(p.n) + '</b><small>' + esc(p.e) + '</small></div>'; }).join('') +
+      '<details class="fold" style="margin:10px 0 0"><summary>What the email says</summary><div class="note" style="margin:6px 0 0"><b>' + esc(m.subject) + '</b><br>' + esc(c.by) + ' started chain of custody ' + esc(c.num) + ' for ' + esc(c.cust) + '. It is going to ' + esc(LABS[c.lab].name) + '.<br>' +
+      plural(c.samples.length, 'bottle', 'bottles') + ' from ' + plural(places(c), 'well or location', 'wells or locations') + '. The chain of custody sheet is attached, and a link opens it.' + (c.note ? '<br>Notes: ' + esc(c.note) : '') + '</div></details></div>';
   }
   function cocScreen(num) {
     var c = cocOf(num); if (!c) return top('#/dash') + '<h1>Not found</h1><p class="sub">That chain of custody is not on this phone.</p>' + foot();
@@ -2567,23 +2626,27 @@ var qrcode = function() {
     h += '<div class="card"><div class="ttl">Bottles (' + c.samples.length + ')</div>' + (msg ? '<div class="err">' + esc(msg) + '</div>' : '') +
       c.samples.map(function (x) {
         var t = TESTS[x.test], ex = collLine(x);
-        if (!x.coll && c.stage < 2) ex = (t.thru ? '<label style="margin:6px 0 0">Throughput, mL (must also be on the label)<input type="number" inputmode="decimal" data-thru="' + x.id + '"></label>' : '') + (t.norinse ? '<div class="ds">Do not pre-rinse this bottle.</div>' : '') + '<button class="btn light small" data-act="coll" data-id="' + x.id + '">Collected now</button>';
+        if (!x.coll && c.stage < 2) ex = (fields(x.test).length ? '<div class="lbl" style="margin-top:8px">Field data</div><div class="row2">' + fields(x.test).map(function (f) { return '<label style="margin:6px 0 0">' + esc(f.l) + (f.u ? ', ' + esc(f.u) : '') + (f.req ? ' (required)' : '') + '<input type="number" inputmode="decimal" step="any" data-fd="' + x.id + ':' + f.k + '"></label>'; }).join('') + '</div>' : '') +
+          (t.norinse ? '<div class="ds">Do not pre-rinse this bottle.</div>' : '') + '<button class="btn light small" data-act="coll" data-id="' + x.id + '">Collected now</button>';
         if (x.got === false) ex += '<div class="ds" style="color:#FF9B93">The lab did not receive this bottle.</div>';
         return bottle(x, ex);
       }).join('') + (open && c.stage < 2 ? '<button class="btn" style="margin-top:10px" data-act="collall">Mark every bottle collected now</button>' : '') + '</div>';
+    h += mailCard(c);
     h += '<details class="fold"><summary>Collecting reminders from the lab</summary><div class="note">Flush the sample point 1 to 3 minutes before collecting. Wear clean nitrile gloves at each sample point and do not touch the inside of caps or bottle necks. Never pre-rinse the bottles for Oil Carryover or TPH. Label every container right away with a permanent marker: client, lease or well and sample point, date and time, your initials, the analysis, and the throughput volume on Millipores.</div></details>';
     return h + foot() + paper(c);
   }
   function collect(c, ids) {
-    var miss = '';
+    var miss = '', keep = {};
+    Array.prototype.forEach.call(document.querySelectorAll('[data-fd]'), function (el) { keep[el.getAttribute('data-fd')] = String(el.value || '').trim(); });     /* what is typed so far, bottle by bottle */
     ids.forEach(function (id) {
       var x = c.samples.filter(function (s) { return s.id === id; })[0]; if (!x || x.coll) return;
-      var t = TESTS[x.test], el = document.querySelector('[data-thru="' + id + '"]'), thru = el ? String(el.value || '').trim() : '';
-      if (t.thru && !(parseFloat(thru) > 0)) { miss = 'Bottle ' + id + ' is a Millipore: enter its throughput first.'; return; }
-      x.coll = { at: nowIso(), by: initials(c.by), thru: t.thru ? thru : '' };
+      var f = {}, lacking = []; fields(x.test).forEach(function (fd) { var v = keep[id + ':' + fd.k] || ''; if (v !== '' && !isNaN(parseFloat(v))) f[fd.k] = v; else if (fd.req) lacking.push(fd.l); });
+      if (lacking.length) { if (!miss) miss = 'Bottle ' + id + ' (' + TESTS[x.test].n + ') needs its field data first: ' + lacking.join(', ') + '.'; return; }
+      x.coll = { at: nowIso(), by: initials(c.by), f: f };
     });
     if (c.stage < 1 && c.samples.every(function (x) { return x.coll; })) { c.stage = 1; c.t[1] = nowIso(); }
     msg = miss; save(); render(true);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-fd]'), function (el) { var v = keep[el.getAttribute('data-fd')]; if (v) el.value = v; });                 /* put back what was typed for the bottles still open */
   }
 
   /* ---- the lab's side ---- */
@@ -2607,7 +2670,7 @@ var qrcode = function() {
     var h = top('#/lab/' + k, k) + '<h1>' + esc(c.num) + '</h1><p class="sub">' + esc(c.cust) + ' &middot; from VantaChem, ' + esc(c.by) + ', ' + esc(fmt(c.t[0])) + '</p>' + steps(c) + (c.note ? '<div class="note">Notes from VantaChem: ' + esc(c.note) + '</div>' : '');
     if (c.stage < 2) {
       h += '<div class="card"><div class="ttl">Receive the samples</div><div class="ds">Untick any bottle that did not arrive.</div>' +
-        c.samples.map(function (x) { var t = TESTS[x.test]; return '<label class="prow"><input type="checkbox" data-got="' + x.id + '" checked><span>Bottle ' + esc(x.id) + ' &middot; ' + esc(t.n) + '<small>' + esc(x.loc) + ' &middot; ' + esc(x.point) + (x.coll ? ' &middot; collected ' + esc(fmt(x.coll.at)) + ' by ' + esc(x.coll.by) + (x.coll.thru ? ' &middot; throughput ' + esc(x.coll.thru) + ' mL' : '') : ' &middot; collection time not entered') + '</small></span></label>'; }).join('') +
+        c.samples.map(function (x) { var t = TESTS[x.test], fd = fdText(x); return '<label class="prow"><input type="checkbox" data-got="' + x.id + '" checked><span>Bottle ' + esc(x.id) + ' &middot; ' + esc(t.n) + '<small>' + esc(plc(x)) + ' &middot; ' + esc(x.point) + (x.coll ? ' &middot; collected ' + esc(fmt(x.coll.at)) + ' by ' + esc(x.coll.by) : ' &middot; collection time not entered') + (fd ? '<br>Field data: ' + esc(fd) : '') + '</small></span></label>'; }).join('') +
         '<label style="margin-top:12px">Anything wrong? (leaking, no label, low volume)<textarea rows="2" id="rprob"></textarea></label><label>Received by (your name)<input type="text" id="rname" autocomplete="off"></label>' +
         '<div class="err" id="rerr">' + esc(msg) + '</div><button class="btn" data-act="receive" data-num="' + c.num + '">Receive these samples</button></div>';
     } else {
@@ -2651,6 +2714,7 @@ var qrcode = function() {
       else h = home();
     } catch (e) { h = top('#/') + '<h1>Something went wrong</h1><div class="warn">' + esc(e && e.message || e) + '</div>' + foot(); if (window.console) console.error(e); }
     app.innerHTML = h;
+    if (p[0] === 'new') applySearch();
     if (r === lastRoute || keep) window.scrollTo(0, y); else window.scrollTo(0, 0);
     lastRoute = r;
   }
@@ -2661,14 +2725,10 @@ var qrcode = function() {
     var act = el.getAttribute('data-act'), D = S.draft, c, i = parseInt(el.getAttribute('data-i'), 10);
     if (act === 'reset') { ev.preventDefault(); S = seed(); F = { d: '', c: '', lab: '' }; msg = ''; save(); if (location.hash !== '#/' && location.hash !== '') location.hash = '#/'; else render(); return; }
     if (act === 'clear') { ev.preventDefault(); S.draft = newDraft(); msg = ''; save(); render(); return; }
-    if (act === 'addlocs') {
-      var cu = custOf(D), pd = cu && D.p !== '' ? cu.pads[D.p] : null, pick = pd ? pd.l.filter(function (l) { return D.picks[l]; }) : [];
-      if (!pick.length) { var pe = document.getElementById('perr'); if (pe) pe.textContent = 'Tick at least one location.'; return; }
-      pick.forEach(function (l) { if (!D.lines.some(function (ln) { return ln.loc === l; })) D.lines.push({ loc: l, pad: pd.p, point: '', tests: {} }); });
-      D.picks = {}; msg = ''; save(); render(true); return;
-    }
     if (act === 'rmline') { D.lines.splice(i, 1); save(); render(true); return; }
-    if (act === 'dupline') { D.lines.splice(i + 1, 0, { loc: D.lines[i].loc, pad: D.lines[i].pad, point: '', tests: {} }); save(); render(true); return; }
+    if (act === 'dupline') { D.lines.splice(i + 1, 0, { loc: D.lines[i].loc, well: D.lines[i].well, pad: D.lines[i].pad, point: '', own: D.lines[i].own ? JSON.parse(JSON.stringify(D.lines[i].own)) : null }); save(); render(true); return; }
+    if (act === 'own') { D.lines[i].own = JSON.parse(JSON.stringify(D.tests)); save(); render(true); return; }
+    if (act === 'same') { D.lines[i].own = null; save(); render(true); return; }
     if (act === 'create') { create(); return; }
     if (act === 'print') { window.print(); return; }
     var num = el.getAttribute('data-num') || decodeURIComponent(((location.hash || '').split('/coc/')[1] || '').split('/')[0]); c = cocOf(num); if (!c) return;
@@ -2688,17 +2748,24 @@ var qrcode = function() {
   });
   document.addEventListener('change', function (ev) {
     var el = ev.target, D = S.draft, k = el.getAttribute && el.getAttribute('data-ch'), i = parseInt(el.getAttribute && el.getAttribute('data-i'), 10);
-    if (k === 'd') { D.d = el.value; D.c = ''; D.p = ''; D.picks = {}; save(); render(true); }
-    else if (k === 'c') { D.c = el.value; D.p = ''; D.picks = {}; save(); render(true); }
-    else if (k === 'p') { D.p = el.value; D.picks = {}; save(); render(true); }
-    else if (k === 'lab') { D.lab = el.value; save(); }
+    if (k === 'd') { D.d = el.value; D.c = ''; D.pf = ''; D.q = ''; save(); render(true); }
+    else if (k === 'c') { D.c = el.value; D.pf = ''; D.q = ''; save(); render(true); }
+    else if (k === 'pf') { D.pf = el.value; save(); render(true); }
+    else if (k === 'lab') { D.lab = el.value; save(); render(true); }
     else if (k === 'point') { D.lines[i].point = el.value; save(); }
-    else if (el.hasAttribute && el.hasAttribute('data-pick')) { D.picks[el.getAttribute('data-pick')] = el.checked; save(); }
-    else if (el.hasAttribute && el.hasAttribute('data-test')) { D.lines[i].tests[el.getAttribute('data-test')] = el.checked; save(); }
+    else if (k === 'gpoint') { if (el.value) { D.lines.forEach(function (ln) { ln.point = el.value; }); save(); render(true); } }
+    else if (el.hasAttribute && el.hasAttribute('data-place')) {
+      var a = el.getAttribute('data-place').split(',').map(Number), cu = custOf(D), pd = cu.pads[a[0]], lo = pd.l[a[1]], well = a[2] >= 0 ? lo.w[a[2]] : '';
+      if (el.checked) { if (!onIt(D, lo.n, well)) D.lines.push({ loc: lo.n, well: well, pad: pd.p, point: '', own: null }); }
+      else D.lines = D.lines.filter(function (ln) { return !(ln.loc === lo.n && (ln.well || '') === well); });
+      msg = ''; save(); render(true);
+    }
+    else if (el.hasAttribute && el.hasAttribute('data-gtest')) { D.tests[el.getAttribute('data-gtest')] = el.checked; save(); render(true); }
+    else if (el.hasAttribute && el.hasAttribute('data-test')) { D.lines[i].own[el.getAttribute('data-test')] = el.checked; save(); }
     else if (el.id === 'rfile') { msg = ''; var fe = document.getElementById('rerr'); if (fe) fe.textContent = ''; }
     else if (el.hasAttribute && el.hasAttribute('data-f')) { F[el.getAttribute('data-f')] = el.value; if (el.getAttribute('data-f') === 'd') F.c = ''; render(true); }
   });
-  document.addEventListener('input', function (ev) { var k = ev.target.getAttribute && ev.target.getAttribute('data-in'); if (k) { S.draft[k] = ev.target.value; save(); } });
+  document.addEventListener('input', function (ev) { var k = ev.target.getAttribute && ev.target.getAttribute('data-in'); if (k) { S.draft[k] = ev.target.value; save(); if (k === 'q') applySearch(); else if (msg) { msg = ''; var ne = document.getElementById('nerr'); if (ne) ne.textContent = ''; } } });
   window.addEventListener('hashchange', function () { render(); });
   window.__lab = { state: function () { return S; }, tests: TESTS, labs: LABS, pack: pack, unpack: unpack };
   render();
