@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, TEST version (t116)
+  NoisiV - TankIQ, TEST version (t117)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -178,7 +178,7 @@ input:disabled { opacity: .5; }
 <body>
 <div id="app"></div>
 <div id="toast" role="status"></div>
-<script>window.FI_BUILD = 't116';</script>
+<script>window.FI_BUILD = 't117';</script>
 <script>
 /* Chemical Field Inventory - the math (no screen code in here, so it can be tested on its own).
    Volumes are gallons. Rates are quarts per day (QPD); 4 quarts = 1 gallon. Times are ISO date-time strings. */
@@ -1504,7 +1504,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (VIEW ? '<div class="ciqrow"><a class="ciqback" href="' + CUSTOMERIQ_HOME + '">\u2190 Back to CustomerIQ</a></div>' : '') +      /* r75: a customer's own people get the way back to CustomerIQ on every screen (Mark, 12/19) */
       '<header>' + (back && !(VIEW && /^https:/.test(back)) ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t116 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t116') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t117 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t117') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   /* r75: Back to CustomerIQ closes this tab (TankIQ opens in its own tab from the app); when the tab cannot close, it goes to the app instead. */
   document.addEventListener('click', function (e) {
@@ -1696,7 +1696,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
      tank), shown with the tank's size and injection point (customers see it too), picked from lists under Manage this tank. The lists come with the tanks from the
      tracker, so they are changed there; the ones here are only the fallback. A batch tank has no pump. */
   var PUMPF = ['make', 'plunger', 'heads', 'power'], PUMPWORD = { make: 'Pump manufacturer', plunger: 'Plunger size', heads: 'Number of heads', power: 'Power source' };
-  var PUMPLIST = { make: ['Wellmark', 'Txam', 'Other'], plunger: ['3/16"', '1/4"', '3/8"', '1/2"', '3/4"', '1"', 'Other'], heads: ['1', '2', '3', '4'], power: ['Electric (110v)', 'Solar', 'Pneumatic (gas)', 'Other'] };
+  var PUMPLIST = { make: ['Wellmark', 'TXAM', 'Graco', 'Simple Injection', 'Western Chemical Pumps', 'Other'], plunger: ['3/16"', '1/4"', '3/8"', '1/2"', '3/4"', '1"', 'Other'], heads: ['1', '2', '3', '4'], power: ['Electric (110v)', 'Solar', 'Pneumatic (gas)', 'Mechanical', 'Other'] };
   function pumpOn() { return LIVE ? S.pumpOn === true : true; }                                  // the tracker says when it keeps pump details
   function isPump(f) { return /^pump\./.test(String(f)); }
   function pumpOf(t) { var p = (t && t.pump) || {}, o = {}; PUMPF.forEach(function (f) { o[f] = FI.clean(p[f] || ''); }); return o; }
