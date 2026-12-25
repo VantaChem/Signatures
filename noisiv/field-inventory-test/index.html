@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TankIQ">
 <!--
-  NoisiV - TankIQ, TEST version (t114)
+  NoisiV - TankIQ, TEST version (t115)
   A stand-alone page that keeps working with no service. The tanks in it are made up, and everything typed in stays on this phone.
   Not linked from NoisiV. The math lives in the FI block (tested separately); the screens are in the last script block.
 -->
@@ -178,7 +178,7 @@ input:disabled { opacity: .5; }
 <body>
 <div id="app"></div>
 <div id="toast" role="status"></div>
-<script>window.FI_BUILD = 't114';</script>
+<script>window.FI_BUILD = 't115';</script>
 <script>
 /* Chemical Field Inventory - the math (no screen code in here, so it can be tested on its own).
    Volumes are gallons. Rates are quarts per day (QPD); 4 quarts = 1 gallon. Times are ISO date-time strings. */
@@ -890,7 +890,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
 
   /* ---------- storage ---------- */
   function seed() { S = fiSampleData(Date.now()); save(); }
-  function blank() { return { v: 1, live: true, user: { name: '', email: '', canAdd: false }, customers: [], locations: [], tanks: [], links: [], readings: [], deliveries: [], todo: null, rules: [], skipped: [], assign: false, gps: [], gpsOn: false, adds: [], events: [], editQ: [], wellNames: {}, products: [], syncedAt: '', passBad: false }; }
+  function blank() { return { v: 1, live: true, user: { name: '', email: '', canAdd: false }, customers: [], locations: [], tanks: [], links: [], readings: [], deliveries: [], todo: null, rules: [], skipped: [], assign: false, gps: [], gpsOn: false, adds: [], events: [], editQ: [], fixQ: [], wellNames: {}, products: [], syncedAt: '', passBad: false }; }
   function load() {
     try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
     if (LIVE) { if (!S || S.v !== 1 || !S.customers) S = blank(); if (!S.events) S.events = []; editTidy(); takePass(); return; }
@@ -999,7 +999,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   /* t84 - SENDING SHOWS, AND A STUCK SEND LETS GO. A phone with a bar of signal and no data says it has service, so a send could hang for minutes
      with nothing on the screen. Now every call in sync() gives up after a set time (the readings stay on the phone, as before), a failed sync is tried
      again on its own (1, 2, then every 5 minutes, while something is waiting), and a bar under the header says what is happening. */
-  var sentAt = 0, syncFails = 0, retryT = null, again = false;
+  var sentAt = 0, syncFails = 0, retryT = null, again = false, refetch = false, flying = {};      // flying: the readings in the send that is going right now (r97)
   function fetchT(ms, url, opts) {
     if (typeof AbortController === 'undefined') return fetch(url, opts);
     var ac = new AbortController(), o = opts || {}, t = setTimeout(function () { try { ac.abort(); } catch (e) {} }, ms);
@@ -1030,6 +1030,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     syncing = true; updateNet();
     var gpsNo = [], maintNo = [];
     var out = S.readings.filter(function (r) { return !r.sent && !r.bad; });
+    flying = {}; out.forEach(function (r) { flying[r.id] = 1; });
     var outE = S.events.filter(function (e) { return !e.sent && !e.bad; });                      // changes saved without a tank volume
     var send = out.length || outE.length ? fetchT(45000, LIVE.api + '?fi=save', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ t: p, readings: out.map(function (r) { return { id: r.id, tid: r.tid, at: r.at, gallons: r.gallons, note: r.note, tankOn: r.tankOn, tankWhy: r.tankWhy, wells: r.wells }; }),
@@ -1038,6 +1039,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       if (a && a.why === 'pass') { S.passBad = true; throw new Error('pass'); }
       (a.saved || []).forEach(function (rid) { S.readings.forEach(function (r) { if (r.id === rid) r.sent = true; }); });
       (a.refused || []).forEach(function (x) { S.readings.forEach(function (r) { if (r.id === x.id) r.bad = x.why || 'not accepted'; }); });
+      flying = {};
       (a.savedEvents || []).forEach(function (eid) { S.events.forEach(function (e) { if (e.id === eid) e.sent = true; }); });      // a tracker that does not know changes yet answers without these: they stay on the phone
       (a.refusedEvents || []).forEach(function (x) { S.events.forEach(function (e) { if (e.id === x.id) e.bad = x.why || 'not accepted'; }); });
       save();
@@ -1087,14 +1089,15 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       else S.events = S.events.filter(function (e) { return tankOf(e.tid); });                  // an older tracker: keep what this phone has
       mine.concat(mineE).filter(function (r) { return !r.bad; }).sort(function (a, b) { return a.at < b.at ? -1 : 1; }).forEach(applyReading);   // what is still only on this phone counts too
       var lost = editSettle();                                                                  // r96: tank information changes still waiting on this phone
+      lost += fixSettle();                                                                      // r97: reading corrections still waiting on this phone
       S.syncedAt = new Date().toISOString(); S.passBad = false; S.problems = d.problems || [];
       save(); loadLogos();
       if (maintNo.length) toast('A maintenance request was not accepted: ' + (maintNo[0].why || 'try again') + '.', true);
       else if (gpsNo.length) toast('A tank location was not accepted: ' + (gpsNo[0].why || 'try again at the tank') + '.', true);
-      else if (lost) toast('A tank change was not sent: it was changed from somewhere else first. See the note on the tank.', true);
+      else if (lost) toast('A change was not sent: it was changed from somewhere else first. See the note on the tank.', true);
       else if (loud) toast('Up to date.');
-    }).then(function () { return editSend(p); }).then(function () { syncFails = 0; }).catch(function (e) {
-      save(); syncFails++;
+    }).then(function () { return editSend(p); }).then(function () { return fixSend(p); }).then(function () { syncFails = 0; }).catch(function (e) {
+      save(); syncFails++; flying = {};
       if (loud || String(e && e.message) === 'pass') toast(String(e && e.message) === 'pass' ? (VIEW ? 'Your sign-in has run out. Open TankIQ from the CustomerIQ app again.' : 'Your sign-in has run out. Open this page from NoisiV again.') : 'Could not reach the tracker. Readings stay on this phone and will be sent later.', true);
     }).then(function () {
       syncing = false;
@@ -1102,7 +1105,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       var r = route().name;
       if (r === 't') maintRedraw();
       if (r === 't' || r === 'add' || r === 'addtank' || r === 'addwell' || r === 'wells' || r === 'fill' || r === 'edit' || r === 'editloc' || r === 'fix' || r === 'dpick' || (r === 'l' && document.querySelector('details.mgr[open]'))) updateNet(); else if (r === 'maint') { updateNet(); maintRedraw(); } else render();   // never redraw under someone who is halfway through a reading
-      if (again) { again = false; if (!syncFails && waiting() && navigator.onLine) setTimeout(sync, 400); }
+      if (again || refetch) { var rf = refetch; again = false; refetch = false; if (!syncFails && navigator.onLine && (rf || waiting())) setTimeout(sync, 400); }      // refetch: the tracker said no to a correction, so the readings are fetched fresh
     });
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { toast('This phone could not save. Free up space and try again.', true); return false; } }
@@ -1149,7 +1152,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
   /* r92 (Mark, 12/23): EVERYONE ON THE TEAM CAN CORRECT A READING (gallons, comment). Crews were saving a second reading minutes after the first because they
      could not fix it. Deleting a reading stays with the account manager. The tracker says when it takes corrections from the whole team (readFix). */
   function canFix(c) { return RO() ? false : LIVE ? !!(c && (c.manager || S.readFix === true)) : !!(S.user && S.user.canAdd); }
-  function fixable(r) { return !!r && !/^START/.test(String(r.id || '')) && (LIVE ? r.sent !== false : true); }      // a reading the tracker already holds (on the test page: any reading)
+  function fixable(r) { return !!r && !/^START/.test(String(r.id || '')) && (LIVE ? !r.bad : true); }      // r97: any reading taken in the app, sent or still on this phone (not one the tracker refused)
   /* a well's SET RATE: what it is supposed to run at (the account manager keeps it, under Manage this tank); "found at" and "left at" are what the pump was actually on */
   function setText(w) { var v = w ? FI.num(w.set) : NaN; return isFinite(v) && v >= 0 && w.set !== null && w.set !== '' ? n1(v, 2) : '\u2014'; }
   function setTotal(ws) { var t = 0, any = false; (ws || []).forEach(function (w) { var v = FI.num(w.set); if (isFinite(v) && w.set !== null && w.set !== '' && !w.off) { t += v; any = true; } }); return any ? n1(t, 2) : '\u2014'; }
@@ -1188,7 +1191,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     ls.forEach(function (l) { tanksOf(l.id).forEach(function (t) { var st = status(t.id); if (st.last) any = true; if (st.batch && st.last) batch = true; if (st.flag) { flag = true; if (st.flag === 'over') over = true; else under = true; } if (st.stale > stale) stale = st.stale; if (isFinite(st.soon) && (!worst || st.soon < worst.soon)) worst = st; }); });
     return worst ? chip({ last: 1, soon: worst.soon, flag: !flag ? '' : over && under ? 'both' : over ? 'over' : 'under', stale: stale }) : batch ? '<span class="chip blue">Batch / consignment</span>' : '<span class="chip gray">' + (any ? 'No rate set' : 'No reading yet') + '</span>';
   }
-  function waiting() { return S.readings.filter(function (r) { return !r.sent && !r.bad; }).length + S.events.filter(function (e) { return !e.sent && !e.bad; }).length + S.adds.filter(function (a) { return !a.sent; }).length + (S.editQ || []).filter(function (x) { return !x.bad; }).length; }
+  function waiting() { return S.readings.filter(function (r) { return !r.sent && !r.bad; }).length + S.events.filter(function (e) { return !e.sent && !e.bad; }).length + S.adds.filter(function (a) { return !a.sent; }).length + (S.editQ || []).filter(function (x) { return !x.bad; }).length + (S.fixQ || []).filter(function (x) { return !x.bad; }).length; }
   /* t78 - CHANGES SAVED WITHOUT A TANK VOLUME: a well or the whole tank switched off or on, or a rate changed, with nobody gauging the tank.
      They are not readings: the last reading stays the last reading and the "not read in" count keeps running. The rates count from the time of the change. */
   /** What a change did, as a list of lines. The phone keeps a list; the tracker hands it back as one line of text (r65). */
@@ -1501,7 +1504,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       (VIEW ? '<div class="ciqrow"><a class="ciqback" href="' + CUSTOMERIQ_HOME + '">\u2190 Back to CustomerIQ</a></div>' : '') +      /* r75: a customer's own people get the way back to CustomerIQ on every screen (Mark, 12/19) */
       '<header>' + (back && !(VIEW && /^https:/.test(back)) ? (/^https:/.test(back) ? '<a class="back" href="' + back + '">' + (RO() ? '‹ CustomerIQ' : '‹ NoisiV Main Page') + '</a>' : '<a class="back" href="#' + back + '">‹ Back</a>') : '<span class="vc"><img src="vantachem-logo.png" alt="VantaChem" width="80" height="38"></span>') + '<div class="net">' + net + '</div></header>' + (function () { var sb = sendBar(); return '<div id="sendbar" class="sendbar ' + sb.cls + '"' + (sb.html ? '' : ' hidden') + '>' + sb.html + '</div>'; })() +
       (back ? '<div class="h1row"><h1>' + esc(title) + '</h1>' + (tool || '') + '</div>' : '<h1 class="logo"><img src="inventory-logo.png" alt="' + esc(title) + '" width="960" height="200"></h1>') + (sub ? '<div class="sub">' + sub + '</div>' : '') + body +
-      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t114 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t114') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
+      '<footer>' + (RO() ? '' : '<a href="#/out" id="waitn">' + waitText() + '</a> · <a href="#/table">Readings table</a><br>') + (LIVE ? '<span id="synced">' + syncedLine() + '</span><br>TankIQ&trade; version t115 &middot; &copy; 2026 VantaChem, LLC' : 'Test version t115') + (back ? '' : '<div class="va"><span>Part of</span><img src="vanta-advantage.png" alt="Vanta Advantage" width="720" height="52"></div><div class="legal">TankIQ&trade; is a VantaChem application for authorized VantaChem use only. Unauthorized use, or sharing of information from it, will result in removal from the application.</div>') + '</footer>';
   }
   /* r75: Back to CustomerIQ closes this tab (TankIQ opens in its own tab from the app); when the tab cannot close, it goes to the app instead. */
   document.addEventListener('click', function (e) {
@@ -1727,7 +1730,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       '<label>Comments<textarea id="fnote" class="grow" rows="2">' + esc(fillNote(r.note).text) + '</textarea></label>' +
       (NM() ? '' : '<label class="check"><input type="checkbox" id="ffill"' + (fillNote(r.note).on ? ' checked' : '') + '> The tank was filled after this reading</label>'
         + '<div class="ds">Select this when a delivery on the same day went in after the reading, so it is added on top of the gallons read.</div>') +
-      '<div class="ds">The old value is kept on the Changes tab of the customer\'s file.' + (LIVE ? ' This needs service.' : '') + '</div></div>' +
+      '<div class="ds">The old value is kept on the Changes tab of the customer\'s file.' + (LIVE ? ' With no service, the correction is kept on this phone and sent on its own when it is back.' : '') + '</div></div>' +
       '<div id="err" class="err"></div><button class="btn" data-act="fixsave" data-rid="' + esc(rid) + '">Save correction</button>' +
       (canManage(c) ? '<button class="btn light" data-act="fixdel" data-rid="' + esc(rid) + '">Delete this reading</button>' : '');
     return shell('Fix a reading', '/t/' + t.id, body, tankName(t) + ' · ' + esc(t.product) + ' · ' + esc(l.name));
@@ -1745,13 +1748,15 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       save(); toast(del ? 'Reading deleted.' : 'Reading corrected.'); location.hash = '#/t/' + tid; if (LIVE) sync();
     }
     if (!LIVE) return done();
-    if (!navigator.onLine || !pass()) { err.textContent = 'This needs service. Try again when you have it.'; return; }
-    btn.disabled = true;
-    fetch(LIVE.api + '?fi=save', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(del ? { t: pass(), act: 'rfix', tid: tid, rid: rid, del: true } : { t: pass(), act: 'rfix', tid: tid, rid: rid, gallons: gal, note: note }) }).then(jsonOf).then(function (a) {
-      btn.disabled = false;
-      if (a && a.ok && a.reading === rid) return done();
-      err.textContent = a && a.why === 'pass' ? 'Your sign-in has run out. Open this page from NoisiV again.' : (a && a.msg) || 'That could not be changed right now.';
-    }).catch(function () { btn.disabled = false; err.textContent = 'Could not reach the tracker. Try again in a minute.'; });
+    // r97: kept on this phone and sent by sync(), service or not. A reading that has not gone out yet is simply changed here before it goes.
+    var q0 = fixQ().slice(), r0 = S.readings.slice(), keep = { gallons: r.gallons, note: r.note }, here = !r.sent && !flying[rid];
+    if (!here) fixAdd(r, del, gal, note);
+    else if (del) { S.readings = S.readings.filter(function (x) { return x.id !== rid; }); replay(tid); }
+    else { r.gallons = gal; r.note = note; }
+    if (!save()) { S.fixQ = q0; S.readings = r0; r.gallons = keep.gallons; r.note = keep.note; err.textContent = 'This phone could not keep the correction. Free up space and try again.'; return; }
+    var tail = navigator.onLine ? 'Sending now.' : 'No service right now \u2013 it will send on its own.';
+    toast(here ? (del ? 'Reading deleted. It had not been sent yet.' : 'Reading corrected. It had not been sent yet, so it goes out corrected.') : (del ? 'Reading deleted on this phone. ' : 'Correction saved on this phone. ') + tail);
+    location.hash = '#/t/' + tid; sync();
   }
   /** The account manager takes a change (saved without a volume) back out. The tank's switches and rates go back to what the readings and the other changes say. */
   function removeChange(btn) {
@@ -1775,7 +1780,8 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
        - the tracker says no (not the account manager, tank gone...) -> the value on the screen goes back and the note says why.
      Adding, renaming and removing wells, tanks and locations still need service: they change what the tank IS, not a value on it. */
   function editQ() { return S.editQ || (S.editQ = []); }
-  function editTidy() { if (!S.editQ) S.editQ = []; S.editQ = S.editQ.filter(function (x) { return x && x.tid && x.f && !(x.bad && Date.now() - new Date(x.at).getTime() > 14 * 86400000); }); }
+  function editTidy() { if (!S.editQ) S.editQ = []; S.editQ = S.editQ.filter(function (x) { return x && x.tid && x.f && !(x.bad && Date.now() - new Date(x.at).getTime() > 14 * 86400000); });
+    if (!S.fixQ) S.fixQ = []; S.fixQ = S.fixQ.filter(function (x) { return x && x.tid && x.rid && x.was && !(x.bad && Date.now() - new Date(x.at).getTime() > 14 * 86400000); }); }
   function editLink(tid, well) { return S.links.filter(function (k) { return k.tid === tid && FI.nameKey(k.well) === FI.nameKey(well); })[0] || null; }
   function editNorm(f, v) {
     if (f === 'product') return FI.clean(v).slice(0, 60).trim();
@@ -1852,14 +1858,78 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     }
     return next();
   }
+  /* r97 - FIXING A READING WORKS WITH NO SERVICE (Mark, 12/24). "Fix" on a reading used to go straight to the tracker (refused with no service), and a reading that
+     had not been sent yet could not be fixed at all. Now:
+       - a reading still on this phone is corrected (or deleted) right here before it goes; nothing extra is sent.
+       - a reading the tracker already holds - or one that is on its way at that very moment - gets a correction that is kept on this phone (S.fixQ, one per reading),
+         shows at once, and is sent by sync() after the newest readings are in (fixSettle, then fixSend), through the tracker's own "rfix" call.
+       - somebody else corrected the same reading meanwhile -> this one is NOT sent and says so. The tracker says no -> the reading goes back and the note says why.
+     Who may do what is unchanged: the team corrects, only the account manager deletes. */
+  function fixQ() { return S.fixQ || (S.fixQ = []); }
+  function fixNote(v) { return String(v === undefined || v === null ? '' : v).slice(0, 1000); }
+  function fixSame(a, b) { return Math.abs(FI.num(a.gallons) - FI.num(b.gallons)) < 1e-9 && fixNote(a.note) === fixNote(b.note); }
+  function fixOf(rid) { return (S.fixQ || []).filter(function (x) { return !x.bad && x.rid === rid; })[0] || null; }
+  function fixRead(rid) { return S.readings.filter(function (y) { return y.id === rid; })[0] || null; }
+  function fixText(x) {
+    var g = x.val && Math.abs(FI.num(x.was.gallons) - FI.num(x.val.gallons)) > 1e-9, c = x.val && fixNote(x.was.note) !== fixNote(x.val.note);
+    return 'Reading of ' + dTime(x.rat) + (x.del ? ' (' + n1(FI.num(x.was.gallons)) + ' gal) deleted' : ': ' + (g ? n1(FI.num(x.was.gallons)) + ' gal \u2192 ' + n1(FI.num(x.val.gallons)) + ' gal' : '') + (g && c ? ', ' : '') + (c ? 'comment changed' : ''));
+  }
+  /** A correction (or a delete) for a reading the tracker holds: it shows at once and waits to be sent. A second correction replaces the first; putting the old value back takes it out. */
+  function fixAdd(r, del, gal, note) {
+    var old = fixOf(r.id), was = old ? old.was : { gallons: FI.num(r.gallons), note: fixNote(r.note) }, val = del ? null : { gallons: gal, note: fixNote(note) };
+    S.fixQ = fixQ().filter(function (x) { return x.rid !== r.id; });
+    if (del) { S.readings = S.readings.filter(function (x) { return x.id !== r.id; }); replay(r.tid); } else { r.gallons = gal; r.note = val.note; }      // a deleted reading takes its rates and switches with it
+    if (del || !fixSame(was, val)) S.fixQ.push({ k: id('F'), rid: r.id, tid: r.tid, rat: r.at, del: !!del, was: was, val: val, at: new Date().toISOString(), by: S.user.name });
+  }
+  /** After the newest readings arrive: what does each waiting correction still have to do? Returns how many were NOT sent because the reading was changed from somewhere else. */
+  function fixSettle() {
+    var lost = 0;
+    S.fixQ = fixQ().filter(function (x) {
+      if (x.bad) return true;
+      var r = fixRead(x.rid);
+      if (!r || !r.sent) return true;                                                           // not among the readings this phone was given, or still on its way: it is sent and the tracker answers
+      if (!x.del && fixSame(r, x.val)) return false;                                            // the tracker already has it: done
+      if (!fixSame(r, x.was)) {
+        x.bad = (Math.abs(FI.num(r.gallons) - FI.num(x.was.gallons)) > 1e-9 ? 'It was changed to ' + n1(FI.num(r.gallons)) + ' gal' : 'Its comment was changed') + ' from somewhere else while this was waiting, so yours was not sent.' + (x.del ? '' : ' Fix it again if yours is still right.');
+        lost++; return true;
+      }
+      if (x.del) { S.readings = S.readings.filter(function (y) { return y.id !== x.rid; }); replay(x.tid); } else { r.gallons = x.val.gallons; r.note = x.val.note; }      // still waiting: the screen keeps showing it
+      return true;
+    });
+    return lost;
+  }
+  /** Sends the waiting corrections one after the other (called by sync() after the tank changes). */
+  function fixSend(p) {
+    var list = fixQ().filter(function (x) { var r = fixRead(x.rid); return !x.bad && !(r && !r.sent && !r.bad); });      // a reading still waiting to go out goes first; its correction follows on the next send (a reading the tracker refused never will, so its correction is sent and answered)
+    if (!list.length) return null;
+    var i = 0, sent = 0;
+    function next() {
+      if (i >= list.length) { if (sent) { sentAt = Date.now(); setTimeout(updateNet, 6500); } return null; }
+      var x = list[i++]; if (S.fixQ.indexOf(x) < 0 || x.bad) return next();                     // corrected again or cleared while this was going
+      var body = x.del ? { t: p, act: 'rfix', tid: x.tid, rid: x.rid, del: true } : { t: p, act: 'rfix', tid: x.tid, rid: x.rid, gallons: x.val.gallons, note: x.val.note };
+      return fetchT(45000, LIVE.api + '?fi=save', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(jsonOf).then(function (a) {
+        if (a && a.why === 'pass') { S.passBad = true; throw new Error('pass'); }
+        var gone = a && a.ok === false && /not on file/i.test(String(a.msg || ''));
+        if ((a && a.ok && a.reading === x.rid) || (gone && x.del)) {                            // saved - or it was to be deleted and is already gone
+          S.fixQ.forEach(function (z) { if (z !== x && !z.bad && z.rid === x.rid && x.val) z.was = x.val; });      // corrected again while this one was on its way
+          S.fixQ = S.fixQ.filter(function (z) { return z !== x; }); sent++;
+        } else if (a && a.ok === false && a.msg && a.why !== 'error') {                           // the tracker says no: the reading goes back, with the reason
+          if (S.fixQ.indexOf(x) >= 0) { x.bad = String(a.msg).slice(0, 200); var r = fixRead(x.rid); if (r && x.val) { r.gallons = x.was.gallons; r.note = x.was.note; } S.stamp = ''; refetch = true; }
+        } else throw new Error('answer');                                                       // no proper answer: it stays on the phone and is tried again
+        save(); return next();
+      });
+    }
+    return next();
+  }
   /** What is waiting, or was not sent, for one tank: shown at the top of the tank's screen (and kept current by updateNet). */
   function editNote(tid) {
-    var q = (S.editQ || []).filter(function (x) { return x.tid === tid; }), w = q.filter(function (x) { return !x.bad; });
-    return (w.length ? '<div class="ds qwait"><span class="wait">On this phone, waiting to send:</span> ' + w.map(function (x) { return esc(editText(x)); }).join('; ') + '.</div>' : '') +
-      q.filter(function (x) { return x.bad; }).map(function (x) { return '<div class="warn qbad" style="margin:8px 0 10px"><b>Not sent:</b> ' + esc(editText(x)) + '. ' + esc(x.bad) + ' <a href="#" class="flink" data-act="qclear" data-k="' + esc(x.k) + '">OK, clear this</a></div>'; }).join('');
+    var q = (S.editQ || []).filter(function (x) { return x.tid === tid; }).concat((S.fixQ || []).filter(function (x) { return x.tid === tid; })), w = q.filter(function (x) { return !x.bad; });
+    var say = function (x) { return x.rid ? fixText(x) : editText(x); };
+    return (w.length ? '<div class="ds qwait"><span class="wait">On this phone, waiting to send:</span> ' + w.map(function (x) { return esc(say(x)); }).join('; ') + '.</div>' : '') +
+      q.filter(function (x) { return x.bad; }).map(function (x) { return '<div class="warn qbad" style="margin:8px 0 10px"><b>Not sent:</b> ' + esc(say(x)) + '. ' + esc(x.bad) + ' <a href="#" class="flink" data-act="qclear" data-k="' + esc(x.k) + '">OK, clear this</a></div>'; }).join('');
   }
   function tankHead(t) { return tankInfo(t, canManage(custOfTank(t.id))) + editNote(t.id); }
-  function editClear(btn) { var k = btn.getAttribute('data-k'); S.editQ = editQ().filter(function (x) { return !(x.bad && x.k === k); }); save(); render(); }
+  function editClear(btn) { var k = btn.getAttribute('data-k'); S.editQ = editQ().filter(function (x) { return !(x.bad && x.k === k); }); S.fixQ = fixQ().filter(function (x) { return !(x.bad && x.k === k); }); save(); render(); }
   /** One Save for the whole location: only what changed is sent; the name goes last because it changes the tank ids. */
   function saveLocEdit(btn) {
     var t0 = btn.getAttribute('data-tid') ? tankOf(btn.getAttribute('data-tid')) : null, lid = t0 ? t0.lid : btn.getAttribute('data-lid'), l = locationOf(lid), err = document.getElementById(t0 ? 'terr' : 'err'); if (!l || !err) return;
@@ -2017,7 +2087,7 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
       var r = it.r, i = rs.indexOf(r), b = btw(tid, rs[i - 1] || null, r);
       return '<div class="hrow"><div><b>' + n1(FI.num(r.gallons)) + ' gal</b> · ' + dTime(r.at) + (canFix(customer(l.cid)) && fixable(r) ? ' <a class="flink" href="#/fix/' + encodeURIComponent(r.id) + '">Fix</a>' : '') + '</div><div class="ds">' +
         (NM() ? useText(t, b) : (b.first ? 'first reading' : b.filled ? 'tank was filled' : t.batch ? n1(b.usage) + ' gal pulled' : 'used ' + n1(b.usage) + ' gal, ' + n1(b.actualQpd) + ' qt/day') + (b.delivered > 0 ? ' (after ' + n1(b.delivered) + ' gal delivered)' : '')) + ' · ' + esc(r.by) +
-        (r.sent ? '' : ' · <span class="wait">on this phone</span>') + (r.tankOn === false ? '<br><b>Tank off:</b> ' + esc(r.tankWhy || '') : '') + (r.wells || []).filter(function (w) { return w.note || w.on === false; }).map(function (w) { return '<br>' + esc(w.well) + (w.on === false ? ' <b>off</b>' : '') + (w.note ? ': ' + esc(w.note) : ''); }).join('') + (r.note ? '<br>' + esc(r.note) : '') + '</div></div>';
+        (r.sent ? '' : ' · <span class="wait">on this phone</span>') + (fixOf(r.id) ? ' · <span class="wait">correction waiting to send</span>' : '') + (r.tankOn === false ? '<br><b>Tank off:</b> ' + esc(r.tankWhy || '') : '') + (r.wells || []).filter(function (w) { return w.note || w.on === false; }).map(function (w) { return '<br>' + esc(w.well) + (w.on === false ? ' <b>off</b>' : '') + (w.note ? ': ' + esc(w.note) : ''); }).join('') + (r.note ? '<br>' + esc(r.note) : '') + '</div></div>';
     })(); }).join('') + (CLEAN && items.length > cut ? '</details>' : '') : '<div class="empty">No readings yet.</div>') + '</div>';
     var add = (canManage(customer(l.cid)) ? productList() + tankEditCard(t) : '') + (mayAdd(l.cid) && !t.batch ? '<a class="btn light" href="#/addwell/' + tid + '">+ Add a well to this tank</a>' + (linksOf(tid).length && (LIVE ? S.wellEdit === true : true) ? '<a class="btn light" href="#/wells/' + tid + '">Rename or remove a well</a>' : '') : '');
     if (CLEAN && add) add = '<details class="fold mgr"' + (t.inactive ? ' open' : '') + '><summary><span class="tap">Manage this tank</span></summary>' + add + '</details>';
@@ -2533,13 +2603,15 @@ if (typeof module !== 'undefined') module.exports = FI_XLSX;
     var es = S.events.filter(function (e) { return !e.sent && !e.bad; }), badE = S.events.filter(function (e) { return e.bad; });
     var qs = (S.editQ || []).filter(function (x) { return !x.bad; }), badQ = (S.editQ || []).filter(function (x) { return x.bad; });
     var qCard = function (x) { var t = tankOf(x.tid), l = t ? locationOf(t.lid) : null; return '<div class="card"><div class="nm">' + (x.bad ? 'Not sent: tank change' : 'Tank change') + (l ? ' \u00b7 ' + esc(l.name) + ' \u00b7 ' + tankName(t) : '') + '</div><div class="ds">' + dTime(x.at) + ' \u00b7 ' + esc(editText(x)) + (x.bad ? ' \u00b7 ' + esc(x.bad) + ' <a href="#" class="flink" data-act="qclear" data-k="' + esc(x.k) + '">OK, clear this</a>' : '') + '</div></div>'; };
+    var fs = (S.fixQ || []).filter(function (x) { return !x.bad; }), badF = (S.fixQ || []).filter(function (x) { return x.bad; });
+    var fCard = function (x) { var t = tankOf(x.tid), l = t ? locationOf(t.lid) : null; return '<div class="card"><div class="nm">' + (x.bad ? 'Not sent: reading correction' : 'Reading correction') + (l ? ' \u00b7 ' + esc(l.name) + ' \u00b7 ' + tankName(t) : '') + '</div><div class="ds">' + dTime(x.at) + ' \u00b7 ' + esc(fixText(x)) + (x.bad ? ' \u00b7 ' + esc(x.bad) + ' <a href="#" class="flink" data-act="qclear" data-k="' + esc(x.k) + '">OK, clear this</a>' : '') + '</div></div>'; };
     var evCard = function (e, head) { var t = tankOf(e.tid), l = t ? locationOf(t.lid) : null; return '<div class="card"><div class="nm">' + head + (l ? ' · ' + esc(l.name) + ' · ' + tankName(t) : '') + '</div><div class="ds">' + dTime(e.at) + ' · ' + whatList(e).map(esc).join(', ') + (e.bad ? ' · ' + esc(e.bad) : '') + '</div></div>'; };
     var body = '<div class="card"><div class="ds">' + (LIVE ? 'Everything here goes to the customer\'s file by itself as soon as the phone has service.' : 'In the real version, everything here goes to the tank log by itself as soon as the phone has service. In this test it stays on this phone.') + '</div>' +
       (LIVE ? '<button class="btn light small" data-act="sync">Send now</button>' : '') + '</div>' +
       bad.map(function (r) { var t = tankOf(r.tid), l = t ? locationOf(t.lid) : null; return '<div class="card"><div class="nm">Not accepted: ' + n1(FI.num(r.gallons)) + ' gal' + (l ? ' · ' + esc(l.name) + ' · ' + tankName(t) : '') + '</div><div class="ds">' + dTime(r.at) + ' · ' + esc(r.bad) + '</div></div>'; }).join('') +
-      badE.map(function (e) { return evCard(e, 'Not accepted: change, no volume'); }).join('') + badQ.map(qCard).join('') +
-      (rs.length || as.length || es.length || qs.length ? '' : '<div class="empty">Nothing waiting.</div>') +
-      qs.map(qCard).join('') +
+      badE.map(function (e) { return evCard(e, 'Not accepted: change, no volume'); }).join('') + badQ.map(qCard).join('') + badF.map(fCard).join('') +
+      (rs.length || as.length || es.length || qs.length || fs.length ? '' : '<div class="empty">Nothing waiting.</div>') +
+      qs.map(qCard).join('') + fs.map(fCard).join('') +
       es.map(function (e) { return evCard(e, 'Change, no volume'); }).join('') +
       rs.map(function (r) { var t = tankOf(r.tid), l = locationOf(t.lid); return '<div class="card"><div class="nm">' + n1(FI.num(r.gallons)) + ' gal · ' + esc(l.name) + ' · ' + tankName(t) + '</div><div class="ds">' + dTime(r.at) + ' · ' + (r.offline ? 'taken with no service' : 'taken with service') + '</div></div>'; }).join('') +
       as.map(function (a) { return '<div class="card"><div class="nm">Added: ' + esc(a.what) + '</div><div class="ds">' + dTime(a.at) + ' by ' + esc(a.by) + '</div></div>'; }).join('');
