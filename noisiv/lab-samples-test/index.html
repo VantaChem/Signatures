@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0F1211">
 <title>Lab Samples (TEST)</title>
 <!--
-  NoisiV - Lab Samples, TEST version (t2)
+  NoisiV - Lab Samples, TEST version (t3)
   A tap-through of the sampling process Mark described on 12/24 and 12/25/2026: district, customer, wells or locations from any pad, then the testing,
   a chain of custody with a QR code, the lab's own side (receive, in process, results), and a dashboard of where every one is.
   Every customer, location and chain of custody in it is MADE UP. Nothing is sent anywhere: what is tapped in stays on this phone.
@@ -48,6 +48,8 @@
   .prow small { display: block; color: #9AA394; font-size: 12.5px; }
   .pgh { margin: 14px 0 2px; color: #B9E060; } .pgroup:first-of-type .pgh { margin-top: 10px; } .pk.well { padding-left: 30px; } .pk { border-top-color: #20261C; }
   .who { display: grid; grid-template-columns: 130px 1fr; column-gap: 10px; border-top: 1px solid #262C22; padding: 8px 0; font-size: 14.5px; } .who span { color: #9AA394; font-size: 12.5px; font-weight: 700; grid-row: span 2; padding-top: 2px; } .who b { color: #FFFFFF; } .who small { color: #9AA394; font-size: 12.5px; word-break: break-all; }
+  .why { margin: 0 0 8px 32px; padding: 8px 0 0 12px; border-left: 3px solid #B0443C; } .why label { margin-bottom: 8px; }
+  .nm .chip { margin-left: 4px; vertical-align: 2px; }
   .err { color: #FF9B93; font-size: 14px; font-weight: 600; margin: 0 0 10px; min-height: 0; }
   .note { background: #14190F; border: 1px solid #3A4A1E; border-radius: 10px; color: #C9CFC4; font-size: 13.5px; padding: 10px 12px; margin: 0 0 12px; }
   .warn { background: #2E2410; border: 1px solid #B07A1E; color: #F1DDB4; border-radius: 10px; font-size: 13.5px; padding: 10px 12px; margin: 0 0 12px; }
@@ -2390,8 +2392,10 @@ var qrcode = function() {
   /* NoisiV - Lab Samples, TEST page. Everything here is made up and stays on this phone (localStorage). No tracker, no sign-in, no email is sent.
      t2 (Mark, 12/25): wells or locations are added from anywhere under the customer (any pad, search), THEN the testing is asked once for all of them
      (and can differ for one); some tests need field data before a bottle counts as collected; an email goes to the person submitting it, the account
-     manager and the lab's representative when it is created with its lab (shown here, not sent). */
-  var VER = 't2', KEY = 'vc_lab_test_v2';
+     manager and the lab's representative when it is created with its lab (shown here, not sent).
+     t3 (Mark, 12/25): on the lab side every bottle starts ticked and the button says "Received all samples"; a bottle that did not show up is unticked and has to be
+     given a reason, which the VantaChem side and the dashboard then show. */
+  var VER = 't3', KEY = 'vc_lab_test_v2';
   var app = document.getElementById('app');
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
@@ -2415,6 +2419,7 @@ var qrcode = function() {
     { n: 'Gas Analysis (C6+ & C10+)', v: '300 cc', c: 'Lab provided cylinder', f: [{ k: 'psi', l: 'Pressure', u: 'psi', req: 1 }, { k: 'temp', l: 'Temperature', u: '\u00b0F', req: 1 }] }
   ];
   var POINTS = ['Wellhead', 'Flowline', 'Separator', 'Heater treater', 'Free water knockout', 'Tank battery', 'SWD Inlet', 'SWD Discharge', 'Pipeline', 'Other'];
+  var WHY = ['Not in the shipment', 'Broken or leaked in transit', 'Label missing or unreadable', 'Other'];      /* why a bottle did not show up at the lab - a starter list */
   var STAGES = ['Created', 'Collected', 'Received', 'In process', 'Results ready'], STAGECHIP = ['gray', 'amber', 'blue', 'amber', 'green'];
   /* MADE-UP districts, customers, account managers, pads, locations and wells. A pad with no name = locations that are not on a pad yet. w = the wells at a location. */
   var DATA = [
@@ -2514,7 +2519,8 @@ var qrcode = function() {
   function chip(c) { return '<span class="chip ' + STAGECHIP[c.stage] + '">' + STAGES[c.stage] + '</span>'; }
   function foot() { return '<div class="foot">Lab Samples, TEST version ' + VER + ' - &copy; 2026 VantaChem, LLC<br><a href="#/" data-act="reset">Start over with fresh test data</a></div>'; }
   function cocCard(c, href) {
-    return '<a class="card" href="' + href + '"><div class="nm">' + esc(c.num) + ' ' + chip(c) + '</div><div class="ds"><b>' + esc(c.cust) + '</b> &middot; ' + esc(LABS[c.lab].short) + '</div>' +
+    var lost = c.samples.filter(function (x) { return x.got === false; }).length;
+    return '<a class="card" href="' + href + '"><div class="nm">' + esc(c.num) + ' ' + chip(c) + (lost ? '<span class="chip red">' + lost + ' not received</span>' : '') + '</div><div class="ds"><b>' + esc(c.cust) + '</b> &middot; ' + esc(LABS[c.lab].short) + '</div>' +
       '<div class="ds">' + plural(c.samples.length, 'bottle', 'bottles') + ' from ' + plural(places(c), 'well or location', 'wells or locations') + ' &middot; ' + esc(ago(c.t[c.stage])) + ' at this step</div></a>';
   }
   function whereLine(x) { return '<b>' + esc(plc(x)) + '</b> &middot; ' + esc(x.point) + (x.well ? ' &middot; at ' + esc(x.loc) : '') + (x.pad ? ' &middot; ' + esc(x.pad) : ''); }
@@ -2628,7 +2634,7 @@ var qrcode = function() {
         var t = TESTS[x.test], ex = collLine(x);
         if (!x.coll && c.stage < 2) ex = (fields(x.test).length ? '<div class="lbl" style="margin-top:8px">Field data</div><div class="row2">' + fields(x.test).map(function (f) { return '<label style="margin:6px 0 0">' + esc(f.l) + (f.u ? ', ' + esc(f.u) : '') + (f.req ? ' (required)' : '') + '<input type="number" inputmode="decimal" step="any" data-fd="' + x.id + ':' + f.k + '"></label>'; }).join('') + '</div>' : '') +
           (t.norinse ? '<div class="ds">Do not pre-rinse this bottle.</div>' : '') + '<button class="btn light small" data-act="coll" data-id="' + x.id + '">Collected now</button>';
-        if (x.got === false) ex += '<div class="ds" style="color:#FF9B93">The lab did not receive this bottle.</div>';
+        if (x.got === false) ex += '<div class="ds" style="color:#FF9B93">The lab did not receive this bottle' + (x.why ? ': ' + esc(x.why) : '') + '.</div>';
         return bottle(x, ex);
       }).join('') + (open && c.stage < 2 ? '<button class="btn" style="margin-top:10px" data-act="collall">Mark every bottle collected now</button>' : '') + '</div>';
     h += mailCard(c);
@@ -2669,10 +2675,12 @@ var qrcode = function() {
     if (c.lab !== k) return top('#/lab/' + k, k) + '<h1>' + esc(num) + '</h1><div class="warn">This chain of custody was sent to another lab, so it does not open here.</div>' + foot();
     var h = top('#/lab/' + k, k) + '<h1>' + esc(c.num) + '</h1><p class="sub">' + esc(c.cust) + ' &middot; from VantaChem, ' + esc(c.by) + ', ' + esc(fmt(c.t[0])) + '</p>' + steps(c) + (c.note ? '<div class="note">Notes from VantaChem: ' + esc(c.note) + '</div>' : '');
     if (c.stage < 2) {
-      h += '<div class="card"><div class="ttl">Receive the samples</div><div class="ds">Untick any bottle that did not arrive.</div>' +
-        c.samples.map(function (x) { var t = TESTS[x.test], fd = fdText(x); return '<label class="prow"><input type="checkbox" data-got="' + x.id + '" checked><span>Bottle ' + esc(x.id) + ' &middot; ' + esc(t.n) + '<small>' + esc(plc(x)) + ' &middot; ' + esc(x.point) + (x.coll ? ' &middot; collected ' + esc(fmt(x.coll.at)) + ' by ' + esc(x.coll.by) : ' &middot; collection time not entered') + (fd ? '<br>Field data: ' + esc(fd) : '') + '</small></span></label>'; }).join('') +
-        '<label style="margin-top:12px">Anything wrong? (leaking, no label, low volume)<textarea rows="2" id="rprob"></textarea></label><label>Received by (your name)<input type="text" id="rname" autocomplete="off"></label>' +
-        '<div class="err" id="rerr">' + esc(msg) + '</div><button class="btn" data-act="receive" data-num="' + c.num + '">Receive these samples</button></div>';
+      h += '<div class="card"><div class="ttl">Receive the samples</div><div class="ds">Every bottle starts ticked. If one did not show up, untick it and say why.</div>' +
+        c.samples.map(function (x) { var t = TESTS[x.test], fd = fdText(x); return '<label class="prow"><input type="checkbox" data-got="' + x.id + '" checked><span>Bottle ' + esc(x.id) + ' &middot; ' + esc(t.n) + '<small>' + esc(plc(x)) + ' &middot; ' + esc(x.point) + (x.coll ? ' &middot; collected ' + esc(fmt(x.coll.at)) + ' by ' + esc(x.coll.by) : ' &middot; collection time not entered') + (fd ? '<br>Field data: ' + esc(fd) : '') + '</small></span></label>' +
+          '<div class="why" id="why' + x.id + '" hidden><label>Why did bottle ' + esc(x.id) + ' not show up?<select data-why="' + x.id + '"><option value="">Pick the reason</option>' + WHY.map(function (w) { return '<option>' + esc(w) + '</option>'; }).join('') + '</select></label>' +
+          '<label>More detail (needed for Other)<input type="text" data-whyn="' + x.id + '" autocomplete="off"></label></div>'; }).join('') +
+        '<label style="margin-top:12px">Anything else to note? (leaking, low volume)<textarea rows="2" id="rprob"></textarea></label><label>Received by (your name)<input type="text" id="rname" autocomplete="off"></label>' +
+        '<div class="err" id="rerr">' + esc(msg) + '</div><button class="btn" id="rbtn" data-act="receive" data-num="' + c.num + '">Received all samples</button></div>';
     } else {
       var lost = c.samples.filter(function (x) { return x.got === false; }).length;
       h += '<div class="card"><div class="ttl">' + (c.stage === 2 ? 'Received' : c.stage === 3 ? 'In process' : 'Results ready') + '</div><div class="ds">Received by <b>' + esc(c.recvBy || '') + '</b>, ' + esc(fmt(c.t[2])) + (lost ? ' &middot; <span style="color:#FF9B93">' + lost + ' not received</span>' : '') + (c.prob ? '<br>Noted: ' + esc(c.prob) : '') + '</div>' +
@@ -2680,9 +2688,15 @@ var qrcode = function() {
         (c.stage === 2 ? '<button class="btn" data-act="process" data-num="' + c.num + '">Start processing</button>' : '') +
         (c.stage === 3 ? '<label style="margin-top:8px">Results file (PDF or spreadsheet)<input type="file" id="rfile"></label><div class="ds">It is filed in ' + esc(c.cust) + '\u2019s own folder and VantaChem is told. (On this test page the file itself is not kept, only its name.)</div><div class="err" id="rerr">' + esc(msg) + '</div><button class="btn" data-act="upload" data-num="' + c.num + '">Upload the results</button>' : '') +
         (c.stage === 4 ? '<div class="ds">Results uploaded ' + esc(fmt(c.t[4])) + ': <b>' + esc(c.file || '') + '</b></div>' : '') + '</div>';
-      h += '<div class="card"><div class="ttl">Bottles (' + c.samples.length + ')</div>' + c.samples.map(function (x) { return bottle(x, collLine(x) + (x.got === false ? '<div class="ds" style="color:#FF9B93">Not received.</div>' : '')); }).join('') + '</div>';
+      h += '<div class="card"><div class="ttl">Bottles (' + c.samples.length + ')</div>' + c.samples.map(function (x) { return bottle(x, collLine(x) + (x.got === false ? '<div class="ds" style="color:#FF9B93">Not received' + (x.why ? ' - ' + esc(x.why) : '') + '.</div>' : '')); }).join('') + '</div>';
     }
     return h + foot();
+  }
+
+  function recvLabel() {                                    /* the reason box under an unticked bottle, and what the button says */
+    var all = document.querySelectorAll('[data-got]'), on = 0;
+    Array.prototype.forEach.call(all, function (b) { var w = document.getElementById('why' + b.getAttribute('data-got')); if (b.checked) on++; if (w) w.hidden = b.checked; });
+    var btn = document.getElementById('rbtn'); if (btn) btn.textContent = on === all.length ? 'Received all samples' : 'Receive ' + on + ' of ' + all.length + ' samples';
   }
 
   /* ---- where the samples are ---- */
@@ -2735,9 +2749,19 @@ var qrcode = function() {
     if (act === 'coll') { collect(c, [el.getAttribute('data-id')]); return; }
     if (act === 'collall') { collect(c, c.samples.map(function (x) { return x.id; })); return; }
     if (act === 'receive') {
-      var nm = (document.getElementById('rname') || {}).value || ''; if (!nm.trim()) { msg = 'Enter who is receiving them.'; var re = document.getElementById('rerr'); if (re) re.textContent = msg; return; }
-      var any = false; c.samples.forEach(function (x) { var b = document.querySelector('[data-got="' + x.id + '"]'); x.got = !!(b && b.checked); if (x.got) any = true; });
-      if (!any) { msg = 'Tick at least one bottle, or leave the chain of custody waiting.'; var r2 = document.getElementById('rerr'); if (r2) r2.textContent = msg; c.samples.forEach(function (x) { x.got = null; }); return; }
+      var fail = function (m) { msg = m; var re = document.getElementById('rerr'); if (re) re.textContent = m; };
+      var nm = (document.getElementById('rname') || {}).value || '', got = {}, why = {}, any = false, bad = '';
+      c.samples.forEach(function (x) {
+        var b = document.querySelector('[data-got="' + x.id + '"]'); got[x.id] = !!(b && b.checked); if (got[x.id]) { any = true; return; }
+        var r = ((document.querySelector('[data-why="' + x.id + '"]') || {}).value || '').trim(), note = ((document.querySelector('[data-whyn="' + x.id + '"]') || {}).value || '').trim();
+        if (!r) { if (!bad) bad = 'Say why bottle ' + x.id + ' did not show up.'; }
+        else if (r === 'Other' && !note) { if (!bad) bad = 'Bottle ' + x.id + ': say what happened.'; }
+        why[x.id] = r === 'Other' ? note : r + (note ? ' - ' + note : '');
+      });
+      if (!nm.trim()) return fail('Enter who is receiving them.');
+      if (!any) return fail('Tick at least one bottle, or leave the chain of custody waiting.');
+      if (bad) return fail(bad);
+      c.samples.forEach(function (x) { x.got = got[x.id]; if (!x.got) x.why = why[x.id]; else delete x.why; });
       c.recvBy = nm.trim(); c.prob = ((document.getElementById('rprob') || {}).value || '').trim(); c.stage = 2; c.t[2] = nowIso(); msg = ''; save(); render(); return;
     }
     if (act === 'process') { c.stage = 3; c.t[3] = nowIso(); save(); render(); return; }
@@ -2762,6 +2786,7 @@ var qrcode = function() {
     }
     else if (el.hasAttribute && el.hasAttribute('data-gtest')) { D.tests[el.getAttribute('data-gtest')] = el.checked; save(); render(true); }
     else if (el.hasAttribute && el.hasAttribute('data-test')) { D.lines[i].own[el.getAttribute('data-test')] = el.checked; save(); }
+    else if (el.hasAttribute && (el.hasAttribute('data-got') || el.hasAttribute('data-why'))) { recvLabel(); msg = ''; var ce = document.getElementById('rerr'); if (ce) ce.textContent = ''; }
     else if (el.id === 'rfile') { msg = ''; var fe = document.getElementById('rerr'); if (fe) fe.textContent = ''; }
     else if (el.hasAttribute && el.hasAttribute('data-f')) { F[el.getAttribute('data-f')] = el.value; if (el.getAttribute('data-f') === 'd') F.c = ''; render(true); }
   });
