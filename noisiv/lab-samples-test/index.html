@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0F1211">
 <title>Lab Samples (TEST)</title>
 <!--
-  NoisiV - Lab Samples, TEST version (t4)
+  NoisiV - Lab Samples, TEST version (t5)
   A tap-through of the sampling process Mark described on 12/24 and 12/25/2026: district, customer, wells or locations from any pad, then the testing,
   a chain of custody with a QR code, the lab's own side (receive, in process, results), and a dashboard of where every one is.
   Every customer, location and chain of custody in it is MADE UP. Nothing is sent anywhere: what is tapped in stays on this phone.
@@ -70,14 +70,17 @@
   .foot { color: #6F7869; font-size: 12px; text-align: center; margin: 18px 0 0; } .foot a { color: #9AA394; }
   details.fold { margin: 0 0 12px; } details.fold summary { color: #B9E060; font-weight: 700; font-size: 14px; cursor: pointer; padding: 4px 0; }
   .paper { display: none; }
-  @page { margin: 12mm; }
+  @page { size: letter landscape; margin: 12mm; }
   @media print {
     html, body { background: #FFFFFF !important; }
     #app > *:not(.paper) { display: none !important; }
     #app { max-width: none; padding: 0; }
-    .paper { display: block; color: #000; font-family: Arial, Helvetica, sans-serif; font-size: 11pt; }
-    .paper h2 { font-size: 18pt; margin: 0 0 2pt; } .paper .ph { display: flex; justify-content: space-between; align-items: flex-start; gap: 16pt; border-bottom: 2pt solid #000; padding-bottom: 8pt; margin-bottom: 10pt; }
-    .paper .pq svg { width: 96pt; height: 96pt; display: block; }
+    .paper { display: block; color: #000; font-family: Arial, Helvetica, sans-serif; font-size: 11pt; padding: 0 1pt; }
+    .paper h2 { font-size: 20pt; margin: 0 0 2pt; } .paper .ph { display: flex; align-items: center; gap: 18pt; border-bottom: 2pt solid #000; padding-bottom: 8pt; margin-bottom: 8pt; }
+    .paper .plogo { height: 52pt; width: auto; display: block; flex: none; } .paper .pt { flex: 1; }
+    .paper .pq { flex: none; } .paper .pq svg { width: 100%; height: 100%; display: block; }
+    .paper .pinfo { display: flex; gap: 18pt; margin-bottom: 4pt; } .paper .pinfo > div { flex: 1; } .paper .pinfo .pkey { font-size: 12pt; flex: 1.15; } .paper .psamp, .paper .sd { font-weight: 700; }
+    .paper .wline { display: inline-block; width: 150pt; height: 13pt; border-bottom: 0.75pt solid #000; }
     .paper table { width: 100%; border-collapse: collapse; margin: 8pt 0; } .paper th, .paper td { border: 0.75pt solid #000; padding: 4pt 5pt; text-align: left; vertical-align: top; font-size: 9.5pt; } .paper th { background: #E6E6E6; }
     .paper .two { display: flex; gap: 20pt; } .paper .two > div { flex: 1; }
     .paper .sig { display: flex; gap: 20pt; margin-top: 22pt; } .paper .sig > div { flex: 1; border-top: 0.75pt solid #000; padding-top: 3pt; font-size: 9pt; }
@@ -2398,8 +2401,10 @@ var qrcode = function() {
      given a reason, which the VantaChem side and the dashboard then show.
      t4 (Mark, 12/25): the sampler is picked from a list of our own people (the real one: everyone on the SSO list), apart from the person submitting it; at the lab
      whoever is signed in is entered by itself as the one receiving, processing and uploading (no name to type); the sample point stands apart from the
-     location name on the chain of custody, on the screen and on paper. */
-  var VER = 't4', KEY = 'vc_lab_test_v3';
+     location name on the chain of custody, on the screen and on paper.
+     t5 (Mark, 12/25, from a print preview on his phone): the printed sheet is landscape; the container, date-collected and sampler columns are gone from the table;
+     the sampler and the sample date stand at the top; the QR code is smaller; the VantaChem logo (the original artwork for white paper) is on it. */
+  var VER = 't5', KEY = 'vc_lab_test_v3';
   var app = document.getElementById('app');
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
@@ -2458,6 +2463,19 @@ var qrcode = function() {
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
   function custByName(d, n) { for (var i = 0; i < DATA.length; i++) if (DATA[i].d === d) for (var j = 0; j < DATA[i].cust.length; j++) if (DATA[i].cust[j].n === n) return [i, j]; return null; }
   function fields(ti) { return TESTS[ti].f || []; }
+  function fmtDay(d) { return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
+  function fmtTime(d) { return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
+  /* one line for the top of the printed sheet: when the bottles were collected. Empty when none has been, so the sheet leaves a line to write on. */
+  function sampleDate(c) {
+    var ts = c.samples.filter(function (x) { return x.coll && x.coll.at; }).map(function (x) { return new Date(x.coll.at); }).filter(function (d) { return !isNaN(d); }).sort(function (a, b) { return a - b; });
+    if (!ts.length) return '';
+    var a = ts[0], b = ts[ts.length - 1], s;
+    if (fmtDay(a) !== fmtDay(b)) s = fmtDay(a) + ' to ' + fmtDay(b);
+    else if (fmtTime(a) === fmtTime(b)) s = fmtDay(a) + ', ' + fmtTime(a);
+    else s = fmtDay(a) + ', ' + fmtTime(a) + ' to ' + fmtTime(b);
+    if (ts.length < c.samples.length) s += ' (' + ts.length + ' of ' + c.samples.length + ' bottles collected)';
+    return s;
+  }
   function fdText(x) { if (!x.coll || !x.coll.f) return ''; return fields(x.test).filter(function (f) { return x.coll.f[f.k]; }).map(function (f) { return f.l + ' ' + x.coll.f[f.k] + (f.u ? ' ' + f.u : ''); }).join(' \u00b7 '); }
   function fdNeed(ti) { return fields(ti).filter(function (f) { return f.req; }).map(function (f) { return f.l; }); }
 
@@ -2612,12 +2630,17 @@ var qrcode = function() {
 
   /* ---- one chain of custody (VantaChem side) ---- */
   function paper(c) {
-    var L = LABS[c.lab];
-    return '<div class="paper"><div class="ph"><div><h2>Chain of Custody</h2><div><b>' + esc(c.num) + '</b> &nbsp; VantaChem, LLC &nbsp; (TEST - made-up data)</div>' +
-      '<div class="two" style="margin-top:8pt"><div><b>Customer</b><br>' + esc(c.cust) + '<br>' + esc(c.d) + '</div><div><b>Send to</b><br>' + esc(L.name) + '<br>' + esc(L.addr) + (L.phone ? '<br>' + esc(L.phone) : '') + '</div></div>' +
-      '<div style="margin-top:6pt"><b>Sampler</b> ' + esc(c.by) + ' &nbsp; <b>Submitted by</b> ' + esc(c.sub || '') + ' &nbsp; <b>Started</b> ' + esc(fmt(c.t[0])) + (c.note ? '<br><b>Notes</b> ' + esc(c.note) : '') + '</div></div><div class="pq">' + qrSvg(scanUrl(c)) + '</div></div>' +
-      '<table><tr><th>Bottle</th><th>Lease / well</th><th>Sample point</th><th>Requested analysis</th><th>Container, least amount</th><th>Date and time collected</th><th>Sampler</th><th>Field data</th></tr>' +
-      c.samples.map(function (x) { var t = TESTS[x.test], need = fdNeed(x.test); return '<tr><td>' + esc(c.num.slice(4)) + '-' + esc(x.id) + '</td><td>' + esc(plc(x)) + (x.well ? '<br>at ' + esc(x.loc) : '') + '</td><td>' + esc(x.point) + '</td><td>' + esc(t.n) + '</td><td>' + esc(t.c) + '<br>' + esc(t.v) + '</td><td>' + esc(x.coll ? fmt(x.coll.at) : '') + '</td><td>' + esc(x.coll ? x.coll.by : '') + '</td><td>' + esc(x.coll ? fdText(x) : (need.length ? 'needed: ' + need.join(', ') : '')) + '</td></tr>'; }).join('') + '</table>' +
+    var L = LABS[c.lab], sd = sampleDate(c), qs = 68;
+    /* the code is about an inch on paper. TEST ONLY: this page's code carries the whole chain of custody, so it gets denser with every bottle and is allowed to grow a little; the real one is a short link and stays small. */
+    try { var q = qrcode(0, 'L'); q.addData(scanUrl(c)); q.make(); qs = Math.max(68, Math.min(104, Math.round((q.getModuleCount() + 4) * 1.1))); } catch (e) { }
+    return '<div class="paper"><div class="ph"><img class="plogo" src="vantachem-logo-print.png" alt="VantaChem - Oilfield Chemical Solutions">' +
+      '<div class="pt"><h2>Chain of Custody</h2><div><b>' + esc(c.num) + '</b> &nbsp; VantaChem, LLC &nbsp; (TEST - made-up data)</div></div>' +
+      '<div class="pq" style="width:' + qs + 'pt;height:' + qs + 'pt">' + qrSvg(scanUrl(c)) + '</div></div>' +
+      '<div class="pinfo"><div class="pkey"><b>Sampler</b><br><span class="psamp">' + esc(c.by) + '</span><br><b>Sample date</b><br><span class="sd">' + (sd ? esc(sd) : '<span class="wline"></span>') + '</span></div>' +
+      '<div><b>Customer</b><br>' + esc(c.cust) + '<br>' + esc(c.d) + '</div><div><b>Send to</b><br>' + esc(L.name) + '<br>' + esc(L.addr) + (L.phone ? '<br>' + esc(L.phone) : '') + '</div>' +
+      '<div><b>Submitted by</b><br>' + esc(c.sub || '') + '<br>' + esc(fmt(c.t[0])) + (c.note ? '<br><b>Notes</b> ' + esc(c.note) : '') + '</div></div>' +
+      '<table><colgroup><col style="width:11%"><col style="width:27%"><col style="width:16%"><col style="width:22%"><col style="width:24%"></colgroup><tr><th>Bottle</th><th>Lease / well</th><th>Sample point</th><th>Requested analysis</th><th>Field data</th></tr>' +
+      c.samples.map(function (x) { var t = TESTS[x.test], need = fdNeed(x.test); return '<tr><td>' + esc(c.num.slice(4)) + '-' + esc(x.id) + '</td><td>' + esc(plc(x)) + (x.well ? '<br>at ' + esc(x.loc) : '') + '</td><td>' + esc(x.point) + '</td><td>' + esc(t.n) + '</td><td>' + esc(x.coll ? fdText(x) : (need.length ? 'needed: ' + need.join(', ') : '')) + '</td></tr>'; }).join('') + '</table>' +
       '<div class="sig"><div>Relinquished by (name, signature)</div><div>Date and time</div><div>Received by (name, signature)</div><div>Date and time</div></div>' +
       '<div class="small">Label every container with: client, lease or well and sample point, date and time collected, sampler\u2019s initials, requested analysis, and throughput volume for Millipores. Scan the code to open this chain of custody.</div></div>';
   }
@@ -2801,7 +2824,7 @@ var qrcode = function() {
   });
   document.addEventListener('input', function (ev) { var k = ev.target.getAttribute && ev.target.getAttribute('data-in'); if (k) { S.draft[k] = ev.target.value; save(); if (k === 'q') applySearch(); else if (msg) { msg = ''; var ne = document.getElementById('nerr'); if (ne) ne.textContent = ''; } } });
   window.addEventListener('hashchange', function () { render(); });
-  window.__lab = { state: function () { return S; }, tests: TESTS, labs: LABS, pack: pack, unpack: unpack };
+  window.__lab = { state: function () { return S; }, tests: TESTS, labs: LABS, pack: pack, unpack: unpack, sampleDate: sampleDate };
   render();
 })();
 
