@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0F1211">
 <title>Lab Samples (TEST)</title>
 <!--
-  NoisiV - Lab Samples, TEST version (t3)
+  NoisiV - Lab Samples, TEST version (t4)
   A tap-through of the sampling process Mark described on 12/24 and 12/25/2026: district, customer, wells or locations from any pad, then the testing,
   a chain of custody with a QR code, the lab's own side (receive, in process, results), and a dashboard of where every one is.
   Every customer, location and chain of custody in it is MADE UP. Nothing is sent anywhere: what is tapped in stays on this phone.
@@ -20,6 +20,7 @@
   #app { max-width: 560px; margin: 0 auto; padding: 0 14px calc(28px + env(safe-area-inset-bottom)); }
   .test { background: #5C3B00; color: #FFE2A8; font-weight: 700; font-size: 13px; text-align: center; padding: 7px 10px; margin: 0 -14px; }
   .labbar { background: #10304A; color: #CFE8FF; font-weight: 700; font-size: 13px; text-align: center; padding: 8px 10px; margin: 0 -14px; border-bottom: 1px solid #1F4D73; }
+  .labwho { font-weight: 600; margin-top: 5px; } .labwho select { display: inline-block; width: auto; margin: 0 0 0 6px; padding: 4px 8px; font-size: 13px; background: #0B2236; border-color: #1F4D73; color: #FFFFFF; }
   header { display: flex; justify-content: space-between; align-items: center; padding: 12px 0 2px; }
   .back { color: #E9EBE6; text-decoration: none; font-weight: 600; font-size: 15px; border: 1px solid #4B5544; border-radius: 999px; padding: 7px 15px; }
   .vc { display: inline-block; line-height: 0; } .vc img { display: block; height: 44px; width: auto; }
@@ -2394,15 +2395,18 @@ var qrcode = function() {
      (and can differ for one); some tests need field data before a bottle counts as collected; an email goes to the person submitting it, the account
      manager and the lab's representative when it is created with its lab (shown here, not sent).
      t3 (Mark, 12/25): on the lab side every bottle starts ticked and the button says "Received all samples"; a bottle that did not show up is unticked and has to be
-     given a reason, which the VantaChem side and the dashboard then show. */
-  var VER = 't3', KEY = 'vc_lab_test_v2';
+     given a reason, which the VantaChem side and the dashboard then show.
+     t4 (Mark, 12/25): the sampler is picked from a list of our own people (the real one: everyone on the SSO list), apart from the person submitting it; at the lab
+     whoever is signed in is entered by itself as the one receiving, processing and uploading (no name to type); the sample point stands apart from the
+     location name on the chain of custody, on the screen and on paper. */
+  var VER = 't4', KEY = 'vc_lab_test_v3';
   var app = document.getElementById('app');
   function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
   /* The labs. Mitchell's address is from its Field Sampling Procedure & Container Guide (SOP-SMP-001, 12/3/2026). The representatives are MADE UP. */
   var LABS = {
-    M: { name: 'Mitchell Analytical Laboratory', short: 'Mitchell', addr: '2638 Faudree Road, Odessa, TX 79765', phone: '432-561-5579', rep: { n: 'Mitchell representative (made up)', e: 'rep@mitchell-lab.example' } },
-    D: { name: 'DBI', short: 'DBI', addr: 'Address to be added', phone: '', rep: { n: 'DBI representative (made up)', e: 'rep@dbi-lab.example' } }
+    M: { name: 'Mitchell Analytical Laboratory', short: 'Mitchell', addr: '2638 Faudree Road, Odessa, TX 79765', phone: '432-561-5579', rep: { n: 'Mitchell representative (made up)', e: 'rep@mitchell-lab.example' }, people: ['Lee Analyst (made up)', 'Robin Receiving (made up)'] },
+    D: { name: 'DBI', short: 'DBI', addr: 'Address to be added', phone: '', rep: { n: 'DBI representative (made up)', e: 'rep@dbi-lab.example' }, people: ['Dana Chemist (made up)', 'Chris Receiving (made up)'] }
   };
   /* The types of testing, with the least amount to collect and the container - from Mitchell's guide. (DBI's own list is still to come; the same one is used for now.)
      f = FIELD DATA taken at the sample point. Only the Millipore throughput is from the guide; the water and gas ones are a STARTER GUESS for Mark to correct. */
@@ -2419,6 +2423,8 @@ var qrcode = function() {
     { n: 'Gas Analysis (C6+ & C10+)', v: '300 cc', c: 'Lab provided cylinder', f: [{ k: 'psi', l: 'Pressure', u: 'psi', req: 1 }, { k: 'temp', l: 'Temperature', u: '\u00b0F', req: 1 }] }
   ];
   var POINTS = ['Wellhead', 'Flowline', 'Separator', 'Heater treater', 'Free water knockout', 'Tank battery', 'SWD Inlet', 'SWD Discharge', 'Pipeline', 'Other'];
+  /* MADE-UP people. PEOPLE stands in for everyone on VantaChem's SSO list; ME is the one signed in on this test page. Each lab's people stand in for the lab's own sign-ins. */
+  var PEOPLE = ['Pat Office (made up)', 'Sam Fielder (made up)', 'Jo Tester (made up)', 'Riley Hand (made up)', 'Morgan Pumper (made up)'], ME = 0;
   var WHY = ['Not in the shipment', 'Broken or leaked in transit', 'Label missing or unreadable', 'Other'];      /* why a bottle did not show up at the lab - a starter list */
   var STAGES = ['Created', 'Collected', 'Received', 'In process', 'Results ready'], STAGECHIP = ['gray', 'amber', 'blue', 'amber', 'green'];
   /* MADE-UP districts, customers, account managers, pads, locations and wells. A pad with no name = locations that are not on a pad yet. w = the wells at a location. */
@@ -2442,10 +2448,11 @@ var qrcode = function() {
   function nowIso() { return new Date().toISOString(); }
   function fmt(iso) { if (!iso) return ''; var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
   function ago(iso) { var h = (Date.now() - new Date(iso).getTime()) / 3600000; if (!(h >= 0)) return ''; if (h < 1) return 'under an hour'; if (h < 48) return Math.round(h) + (Math.round(h) === 1 ? ' hour' : ' hours'); return Math.round(h / 24) + ' days'; }
-  function initials(name) { return String(name || '').trim().split(/\s+/).map(function (w) { return w.charAt(0).toUpperCase(); }).join('').slice(0, 3); }
+  function initials(name) { return String(name || '').replace(/\(.*?\)/g, ' ').trim().split(/\s+/).map(function (w) { return w.charAt(0).toUpperCase(); }).join('').slice(0, 3); }
   function b64u(s) { return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function unb64u(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return decodeURIComponent(escape(atob(s))); }
   function cocOf(num) { for (var i = 0; i < S.cocs.length; i++) if (S.cocs[i].num === num) return S.cocs[i]; return null; }
+  function labUser(k) { return LABS[k].people[(S.who && S.who[k]) || 0]; }               /* whoever is signed in at that lab (picked in the blue bar on this test page) */
   function plc(x) { return x.well || x.loc; }                                            /* the well if one was picked, else the location */
   function places(c) { var seen = {}, n = 0; c.samples.forEach(function (x) { var k = x.loc + '|' + (x.well || ''); if (!seen[k]) { seen[k] = 1; n++; } }); return n; }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
@@ -2458,31 +2465,31 @@ var qrcode = function() {
   function mailFor(c) {
     var w = custByName(c.d, c.cust), am = w ? DATA[w[0]].cust[w[1]].am : { n: 'Account manager', e: '' }, L = LABS[c.lab];
     return { at: c.t[0], subject: 'Chain of custody ' + c.num + ' - ' + c.cust + ' - to ' + L.short,
-      to: [{ role: 'Submitted by', n: c.by, e: 'their sign-in email' }, { role: 'Account manager', n: am.n, e: am.e }, { role: 'Lab representative', n: L.rep.n, e: L.rep.e }] };
+      to: [{ role: 'Submitted by', n: c.sub, e: 'their sign-in email' }, { role: 'Account manager', n: am.n, e: am.e }, { role: 'Lab representative', n: L.rep.n, e: L.rep.e }] };
   }
 
   /* ---- what is kept on this phone ---- */
-  function newDraft() { return { d: '', c: '', pf: '', q: '', lines: [], tests: {}, lab: 'M', by: '', note: '' }; }
+  function newDraft() { return { d: '', c: '', pf: '', q: '', lines: [], tests: {}, lab: 'M', by: String(ME), note: '' }; }
   var SAMPLEF = { ph: '6.9', temp: '88', thru: '500', psi: '45' };
   function mk(n, d, cust, lab, by, hoursAgo, lines, stage) {
     var t0 = Date.now() - hoursAgo * 3600000, at = function (h) { return new Date(t0 + h * 3600000).toISOString(); }, k = 0;
-    var c = { num: 'COC-' + String(new Date().getFullYear()).slice(-2) + '-' + pad4(n), d: d, cust: cust, lab: lab, by: by, note: '', stage: stage, t: { 0: at(0) }, samples: [] };
+    var c = { num: 'COC-' + String(new Date().getFullYear()).slice(-2) + '-' + pad4(n), d: d, cust: cust, lab: lab, by: by, sub: PEOPLE[ME], note: '', stage: stage, t: { 0: at(0) }, samples: [] };
     lines.forEach(function (ln) { ln[4].forEach(function (ti) {
       k++; var f = {}; fields(ti).forEach(function (fd) { if (fd.req) f[fd.k] = SAMPLEF[fd.k] || '1'; });
       c.samples.push({ id: pad2(k), loc: ln[0], well: ln[1], pad: ln[2], point: ln[3], test: ti, coll: stage >= 1 ? { at: at(2), by: initials(by), f: f } : null, got: stage >= 2 ? true : null });
     }); });
-    if (stage >= 1) c.t[1] = at(2); if (stage >= 2) { c.t[2] = at(26); c.recvBy = 'Lab receiving (made up)'; } if (stage >= 3) c.t[3] = at(30); if (stage >= 4) { c.t[4] = at(72); c.file = c.num + ' results.pdf'; }
+    if (stage >= 1) c.t[1] = at(2); if (stage >= 2) { c.t[2] = at(26); c.recvBy = LABS[lab].people[1]; } if (stage >= 3) { c.t[3] = at(30); c.procBy = LABS[lab].people[0]; } if (stage >= 4) { c.t[4] = at(72); c.file = c.num + ' results.pdf'; c.upBy = LABS[lab].people[0]; }
     c.mail = mailFor(c); return c;
   }
   function seed() {
-    return { v: 2, seq: 5, draft: newDraft(), cocs: [
-      mk(1, 'North district (made up)', 'Prairie Oil (made up)', 'M', 'Sam Fielder', 150, [['HAWK 12-7 1H', '', 'Pad 12-7', 'Separator', [0, 1]], ['HAWK 12-7 2H', '', 'Pad 12-7', 'Separator', [0]]], 4),
-      mk(2, 'South district (made up)', 'Red Mesa Operating (made up)', 'M', 'Jo Tester', 80, [['MESA 21 FED 1H', '', 'Mesa Pad A', 'Wellhead', [0, 6]], ['RED MESA SWD 2', '', '', 'SWD Inlet', [4, 5]]], 3),
-      mk(3, 'North district (made up)', 'Badger Creek Energy (made up)', 'D', 'Sam Fielder', 40, [['BADGER 1-4H', '', '', 'Heater treater', [0, 2, 3]]], 2),
-      mk(4, 'North district (made up)', 'Prairie Oil (made up)', 'M', 'Jo Tester', 3, [['FALCON 14-23 CENTRAL BATTERY', 'FALCON 14-23 1H', 'Pad 14-23', 'Wellhead', [0, 7]], ['FALCON 14-23 CENTRAL BATTERY', 'FALCON 14-23 2H', 'Pad 14-23', 'Wellhead', [0]]], 0)
+    return { v: 3, seq: 5, who: { M: 0, D: 0 }, draft: newDraft(), cocs: [
+      mk(1, 'North district (made up)', 'Prairie Oil (made up)', 'M', 'Sam Fielder (made up)', 150, [['HAWK 12-7 1H', '', 'Pad 12-7', 'Separator', [0, 1]], ['HAWK 12-7 2H', '', 'Pad 12-7', 'Separator', [0]]], 4),
+      mk(2, 'South district (made up)', 'Red Mesa Operating (made up)', 'M', 'Jo Tester (made up)', 80, [['MESA 21 FED 1H', '', 'Mesa Pad A', 'Wellhead', [0, 6]], ['RED MESA SWD 2', '', '', 'SWD Inlet', [4, 5]]], 3),
+      mk(3, 'North district (made up)', 'Badger Creek Energy (made up)', 'D', 'Sam Fielder (made up)', 40, [['BADGER 1-4H', '', '', 'Heater treater', [0, 2, 3]]], 2),
+      mk(4, 'North district (made up)', 'Prairie Oil (made up)', 'M', 'Jo Tester (made up)', 3, [['FALCON 14-23 CENTRAL BATTERY', 'FALCON 14-23 1H', 'Pad 14-23', 'Wellhead', [0, 7]], ['FALCON 14-23 CENTRAL BATTERY', 'FALCON 14-23 2H', 'Pad 14-23', 'Wellhead', [0]]], 0)
     ] };
   }
-  function load() { var s = null; try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; } if (!s || !s.cocs || s.v !== 2) s = seed(); if (!s.draft || !s.draft.tests) s.draft = newDraft(); return s; }
+  function load() { var s = null; try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; } if (!s || !s.cocs || s.v !== 3) s = seed(); if (!s.draft || !s.draft.tests) s.draft = newDraft(); if (!s.who) s.who = { M: 0, D: 0 }; return s; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* a full or blocked store: the page still works until it is closed */ } }
   var S = load(), F = { d: '', c: '', lab: '' }, msg = '';
 
@@ -2491,7 +2498,7 @@ var qrcode = function() {
      The real one will carry only a short link with the chain of custody number, and the lab signs in. */
   function pack(c) {
     var w = custByName(c.d, c.cust), cu = DATA[w[0]].cust[w[1]];
-    return b64u(JSON.stringify({ n: c.num.slice(4), w: w, l: c.lab, b: c.by, a: Math.round(new Date(c.t[0]).getTime() / 1000).toString(36), s: c.samples.map(function (x) {
+    return b64u(JSON.stringify({ n: c.num.slice(4), w: w, l: c.lab, b: PEOPLE.indexOf(c.by), u: PEOPLE.indexOf(c.sub), a: Math.round(new Date(c.t[0]).getTime() / 1000).toString(36), s: c.samples.map(function (x) {
       var pi = -1, li = -1, wi = -1; cu.pads.forEach(function (pd, i) { pd.l.forEach(function (lo, j) { if (pi < 0 && lo.n === x.loc) { pi = i; li = j; wi = x.well ? (lo.w || []).indexOf(x.well) : -1; } }); });
       return [pi, li, wi, POINTS.indexOf(x.point), x.test]; }) }));
   }
@@ -2501,7 +2508,7 @@ var qrcode = function() {
     var o = JSON.parse(unb64u(p)); if (!o || !/^\d\d-\d{4}$/.test(o.n) || !LABS[o.l] || !o.s || !o.s.length || !o.w || !DATA[o.w[0]] || !DATA[o.w[0]].cust[o.w[1]]) throw new Error('not a chain of custody');
     var num = 'COC-' + o.n, c = cocOf(num), cu = DATA[o.w[0]].cust[o.w[1]]; if (c) return c;
     var t0 = parseInt(o.a, 36) * 1000;
-    c = { num: num, d: DATA[o.w[0]].d, cust: cu.n, lab: o.l, by: String(o.b || '').slice(0, 60), note: '', stage: 0, t: { 0: t0 > 0 ? new Date(t0).toISOString() : nowIso() }, samples: [] };
+    c = { num: num, d: DATA[o.w[0]].d, cust: cu.n, lab: o.l, by: PEOPLE[o.b] || 'Sampler not named', sub: PEOPLE[o.u] || '', note: '', stage: 0, t: { 0: t0 > 0 ? new Date(t0).toISOString() : nowIso() }, samples: [] };
     o.s.forEach(function (x, i) {
       var pd = cu.pads[x[0]], lo = pd && pd.l[x[1]]; if (!TESTS[x[4]] || !lo || (x[2] >= 0 && !(lo.w || [])[x[2]])) throw new Error('unknown line');
       c.samples.push({ id: pad2(i + 1), loc: lo.n, well: x[2] >= 0 ? lo.w[x[2]] : '', pad: pd.p, point: POINTS[x[3]] || 'Other', test: x[4], coll: null, got: null });
@@ -2512,7 +2519,7 @@ var qrcode = function() {
   /* ---- pieces used on more than one screen ---- */
   function top(back, lab) {
     return '<div class="test">TEST version - made-up customers. Nothing is sent; what you tap in stays on this phone.</div>' +
-      (lab ? '<div class="labbar">LAB SIDE - this is all ' + esc(LABS[lab].name) + ' would see</div>' : '') +
+      (lab ? '<div class="labbar">LAB SIDE - this is all ' + esc(LABS[lab].name) + ' would see<div class="labwho">Signed in as <select data-ch="who" data-lab="' + lab + '">' + LABS[lab].people.map(function (p, i) { return '<option value="' + i + '"' + (String((S.who && S.who[lab]) || 0) === String(i) ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select></div></div>' : '') +
       '<header><a class="vc" href="#/"><img src="vantachem-logo.png" alt="VantaChem"></a>' + (back ? '<a class="back" href="' + back + '">Back</a>' : '') + '</header>';
   }
   function steps(c) { return '<div class="steps">' + STAGES.map(function (s, i) { return '<span class="' + (i < c.stage ? 'done' : i === c.stage ? 'now' : '') + '">' + s + '</span>'; }).join('') + '</div>'; }
@@ -2523,10 +2530,10 @@ var qrcode = function() {
     return '<a class="card" href="' + href + '"><div class="nm">' + esc(c.num) + ' ' + chip(c) + (lost ? '<span class="chip red">' + lost + ' not received</span>' : '') + '</div><div class="ds"><b>' + esc(c.cust) + '</b> &middot; ' + esc(LABS[c.lab].short) + '</div>' +
       '<div class="ds">' + plural(c.samples.length, 'bottle', 'bottles') + ' from ' + plural(places(c), 'well or location', 'wells or locations') + ' &middot; ' + esc(ago(c.t[c.stage])) + ' at this step</div></a>';
   }
-  function whereLine(x) { return '<b>' + esc(plc(x)) + '</b> &middot; ' + esc(x.point) + (x.well ? ' &middot; at ' + esc(x.loc) : '') + (x.pad ? ' &middot; ' + esc(x.pad) : ''); }
+  function whereLine(x) { return '<b>' + esc(plc(x)) + '</b>' + (x.well ? ' &middot; at ' + esc(x.loc) : '') + (x.pad ? ' &middot; ' + esc(x.pad) : ''); }
   function bottle(x, extra) {
     var t = TESTS[x.test];
-    return '<div class="bot"><div class="bn">Bottle ' + esc(x.id) + ' <span>&middot; ' + esc(t.n) + '</span></div><div class="ds">' + whereLine(x) + '</div><div class="ds">' + esc(t.c) + ' &middot; ' + esc(t.v) + '</div>' + (extra || '') + '</div>';
+    return '<div class="bot"><div class="bn">Bottle ' + esc(x.id) + ' <span>&middot; ' + esc(t.n) + '</span></div><div class="ds">' + whereLine(x) + '</div><div class="ds">Sample point: <b>' + esc(x.point) + '</b></div><div class="ds">' + esc(t.c) + ' &middot; ' + esc(t.v) + '</div>' + (extra || '') + '</div>';
   }
   function collLine(x) { if (!x.coll) return ''; var fd = fdText(x); return '<div class="ds">Collected <b>' + esc(fmt(x.coll.at)) + '</b> by ' + esc(x.coll.by) + '</div>' + (fd ? '<div class="ds">Field data: <b>' + esc(fd) + '</b></div>' : ''); }
   function testBoxes(set, attr) { return TESTS.map(function (t, ti) { return '<label class="prow"><input type="checkbox" ' + attr.replace('#', ti) + (set[ti] ? ' checked' : '') + '><span>' + esc(t.n) + '<small>' + esc(t.c) + ' &middot; ' + esc(t.v) + (fdNeed(ti).length ? ' &middot; field data needed: ' + esc(fdNeed(ti).join(', ')) : '') + '</small></span></label>'; }).join(''); }
@@ -2579,8 +2586,8 @@ var qrcode = function() {
     }
     h += '</div>';
     h += '<div class="card"><div class="ttl">3. Lab and sampler</div><label>Send to<select data-ch="lab">' + Object.keys(LABS).map(function (k) { return '<option value="' + k + '"' + (D.lab === k ? ' selected' : '') + '>' + esc(LABS[k].name) + '</option>'; }).join('') + '</select></label>' +
-      '<label>Sampler (your name)<input type="text" data-in="by" value="' + esc(D.by) + '" autocomplete="off"></label><label>Notes for the lab (optional)<textarea rows="2" data-in="note">' + esc(D.note) + '</textarea></label>' +
-      '<div class="note" id="mailto"><b>When you create it, an email goes to:</b><br>You, the person submitting it<br>The account manager' + (cu ? ': ' + esc(cu.am.n) : '') + '<br>The lab: ' + esc(LABS[D.lab].rep.n) + '</div></div>' +
+      '<label>Sampler<select data-ch="by"><option value="">Pick the sampler</option>' + PEOPLE.map(function (p, i) { return '<option value="' + i + '"' + (String(D.by) === String(i) ? ' selected' : '') + '>' + esc(p) + (i === ME ? ' - you' : '') + '</option>'; }).join('') + '</select></label><label>Notes for the lab (optional)<textarea rows="2" data-in="note">' + esc(D.note) + '</textarea></label>' +
+      '<div class="note" id="mailto"><b>When you create it, an email goes to:</b><br>You, the person submitting it (' + esc(PEOPLE[ME]) + ')<br>The account manager' + (cu ? ': ' + esc(cu.am.n) : '') + '<br>The lab: ' + esc(LABS[D.lab].rep.n) + '</div></div>' +
       '<div class="err" id="nerr">' + esc(msg) + '</div><button class="btn" data-act="create">Create the chain of custody</button>' + foot();
     return h;
   }
@@ -2596,9 +2603,9 @@ var qrcode = function() {
     var D = S.draft, cu = custOf(D), bad = '';
     if (!cu || !D.lines.length) bad = 'Add at least one well or location first.';
     else D.lines.some(function (ln) { if (!lineTests(D, ln).length) bad = ln.own ? 'Pick at least one type of testing for ' + plc(ln) + '.' : 'Pick the type of testing.'; else if (!ln.point) bad = 'Pick the sample point for ' + plc(ln) + '.'; return bad; });
-    if (!bad && !D.by.trim()) bad = 'Enter the sampler\u2019s name.';
+    if (!bad && (D.by === '' || !PEOPLE[D.by])) bad = 'Pick the sampler.';
     if (bad) { msg = bad; render(true); var e = document.getElementById('nerr'); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'center' }); return; }
-    var c = { num: 'COC-' + String(new Date().getFullYear()).slice(-2) + '-' + pad4(S.seq++), d: DATA[D.d].d, cust: cu.n, lab: D.lab, by: D.by.trim(), note: D.note.trim(), stage: 0, t: { 0: nowIso() }, samples: [] }, k = 0;
+    var c = { num: 'COC-' + String(new Date().getFullYear()).slice(-2) + '-' + pad4(S.seq++), d: DATA[D.d].d, cust: cu.n, lab: D.lab, by: PEOPLE[D.by], sub: PEOPLE[ME], note: D.note.trim(), stage: 0, t: { 0: nowIso() }, samples: [] }, k = 0;
     D.lines.forEach(function (ln) { lineTests(D, ln).forEach(function (ti) { k++; c.samples.push({ id: pad2(k), loc: ln.loc, well: ln.well || '', pad: ln.pad, point: ln.point, test: ti, coll: null, got: null }); }); });
     c.mail = mailFor(c); S.cocs.push(c); S.draft = newDraft(); msg = ''; save(); location.hash = '#/coc/' + c.num;
   }
@@ -2608,9 +2615,9 @@ var qrcode = function() {
     var L = LABS[c.lab];
     return '<div class="paper"><div class="ph"><div><h2>Chain of Custody</h2><div><b>' + esc(c.num) + '</b> &nbsp; VantaChem, LLC &nbsp; (TEST - made-up data)</div>' +
       '<div class="two" style="margin-top:8pt"><div><b>Customer</b><br>' + esc(c.cust) + '<br>' + esc(c.d) + '</div><div><b>Send to</b><br>' + esc(L.name) + '<br>' + esc(L.addr) + (L.phone ? '<br>' + esc(L.phone) : '') + '</div></div>' +
-      '<div style="margin-top:6pt"><b>Sampler</b> ' + esc(c.by) + ' &nbsp; <b>Started</b> ' + esc(fmt(c.t[0])) + (c.note ? '<br><b>Notes</b> ' + esc(c.note) : '') + '</div></div><div class="pq">' + qrSvg(scanUrl(c)) + '</div></div>' +
-      '<table><tr><th>Bottle</th><th>Lease / well and sample point</th><th>Requested analysis</th><th>Container, least amount</th><th>Date and time collected</th><th>Sampler</th><th>Field data</th></tr>' +
-      c.samples.map(function (x) { var t = TESTS[x.test], need = fdNeed(x.test); return '<tr><td>' + esc(c.num.slice(4)) + '-' + esc(x.id) + '</td><td>' + esc(plc(x)) + (x.well ? '<br>at ' + esc(x.loc) : '') + '<br>' + esc(x.point) + '</td><td>' + esc(t.n) + '</td><td>' + esc(t.c) + '<br>' + esc(t.v) + '</td><td>' + esc(x.coll ? fmt(x.coll.at) : '') + '</td><td>' + esc(x.coll ? x.coll.by : '') + '</td><td>' + esc(x.coll ? fdText(x) : (need.length ? 'needed: ' + need.join(', ') : '')) + '</td></tr>'; }).join('') + '</table>' +
+      '<div style="margin-top:6pt"><b>Sampler</b> ' + esc(c.by) + ' &nbsp; <b>Submitted by</b> ' + esc(c.sub || '') + ' &nbsp; <b>Started</b> ' + esc(fmt(c.t[0])) + (c.note ? '<br><b>Notes</b> ' + esc(c.note) : '') + '</div></div><div class="pq">' + qrSvg(scanUrl(c)) + '</div></div>' +
+      '<table><tr><th>Bottle</th><th>Lease / well</th><th>Sample point</th><th>Requested analysis</th><th>Container, least amount</th><th>Date and time collected</th><th>Sampler</th><th>Field data</th></tr>' +
+      c.samples.map(function (x) { var t = TESTS[x.test], need = fdNeed(x.test); return '<tr><td>' + esc(c.num.slice(4)) + '-' + esc(x.id) + '</td><td>' + esc(plc(x)) + (x.well ? '<br>at ' + esc(x.loc) : '') + '</td><td>' + esc(x.point) + '</td><td>' + esc(t.n) + '</td><td>' + esc(t.c) + '<br>' + esc(t.v) + '</td><td>' + esc(x.coll ? fmt(x.coll.at) : '') + '</td><td>' + esc(x.coll ? x.coll.by : '') + '</td><td>' + esc(x.coll ? fdText(x) : (need.length ? 'needed: ' + need.join(', ') : '')) + '</td></tr>'; }).join('') + '</table>' +
       '<div class="sig"><div>Relinquished by (name, signature)</div><div>Date and time</div><div>Received by (name, signature)</div><div>Date and time</div></div>' +
       '<div class="small">Label every container with: client, lease or well and sample point, date and time collected, sampler\u2019s initials, requested analysis, and throughput volume for Millipores. Scan the code to open this chain of custody.</div></div>';
   }
@@ -2618,7 +2625,7 @@ var qrcode = function() {
     var m = c.mail; if (!m) return '';
     return '<div class="card" id="mailcard"><div class="ttl">Email when it was created</div><div class="ds">On the real one this goes out by itself. From this test page nothing is sent.</div>' +
       m.to.map(function (p) { return '<div class="who"><span>' + esc(p.role) + '</span><b>' + esc(p.n) + '</b><small>' + esc(p.e) + '</small></div>'; }).join('') +
-      '<details class="fold" style="margin:10px 0 0"><summary>What the email says</summary><div class="note" style="margin:6px 0 0"><b>' + esc(m.subject) + '</b><br>' + esc(c.by) + ' started chain of custody ' + esc(c.num) + ' for ' + esc(c.cust) + '. It is going to ' + esc(LABS[c.lab].name) + '.<br>' +
+      '<details class="fold" style="margin:10px 0 0"><summary>What the email says</summary><div class="note" style="margin:6px 0 0"><b>' + esc(m.subject) + '</b><br>' + esc(c.sub || c.by) + ' started chain of custody ' + esc(c.num) + ' for ' + esc(c.cust) + '. It is going to ' + esc(LABS[c.lab].name) + '.<br>' +
       plural(c.samples.length, 'bottle', 'bottles') + ' from ' + plural(places(c), 'well or location', 'wells or locations') + '. The chain of custody sheet is attached, and a link opens it.' + (c.note ? '<br>Notes: ' + esc(c.note) : '') + '</div></details></div>';
   }
   function cocScreen(num) {
@@ -2626,8 +2633,9 @@ var qrcode = function() {
     var L = LABS[c.lab], open = c.samples.filter(function (x) { return !x.coll; }).length;
     var h = top('#/dash') + '<h1>' + esc(c.num) + '</h1><p class="sub">' + esc(c.cust) + ' &middot; ' + esc(c.d) + '</p>' + steps(c);
     h += '<div class="card"><div class="qrrow"><div class="qr">' + qrSvg(scanUrl(c)) + '</div><div><div class="ttl">Chain of custody</div><div class="ds">Scan with a phone camera to open it on the lab side.</div><div class="ds">To <b>' + esc(L.name) + '</b><br>' + esc(L.addr) + (L.phone ? '<br>' + esc(L.phone) : '') + '</div></div></div>' +
-      '<div class="ds" style="margin-top:10px">Started by <b>' + esc(c.by) + '</b>, ' + esc(fmt(c.t[0])) + (c.note ? '<br>Notes: ' + esc(c.note) : '') + '</div>' +
-      (c.stage >= 2 ? '<div class="ds">Received by <b>' + esc(c.recvBy || 'the lab') + '</b>, ' + esc(fmt(c.t[2])) + '</div>' : '') + (c.stage >= 4 ? '<div class="ds">Results: <b>' + esc(c.file || '') + '</b>, ' + esc(fmt(c.t[4])) + '<br>Filed in the customer\u2019s folder (pretend on this test page).</div>' : '') +
+      '<div class="ds" style="margin-top:10px">Submitted by <b>' + esc(c.sub || '') + '</b>, ' + esc(fmt(c.t[0])) + '<br>Sampler: <b>' + esc(c.by) + '</b>' + (c.note ? '<br>Notes: ' + esc(c.note) : '') + '</div>' +
+      (c.stage >= 2 ? '<div class="ds">Received by <b>' + esc(c.recvBy || 'the lab') + '</b>, ' + esc(fmt(c.t[2])) + '</div>' : '') + (c.stage >= 3 ? '<div class="ds">In process since ' + esc(fmt(c.t[3])) + (c.procBy ? ', by <b>' + esc(c.procBy) + '</b>' : '') + '</div>' : '') +
+      (c.stage >= 4 ? '<div class="ds">Results: <b>' + esc(c.file || '') + '</b>, ' + esc(fmt(c.t[4])) + (c.upBy ? ', uploaded by <b>' + esc(c.upBy) + '</b>' : '') + '<br>Filed in the customer\u2019s folder (pretend on this test page).</div>' : '') +
       '<button class="btn light small" data-act="print">Print the chain of custody</button><a class="btn light small" href="#/lab/' + c.lab + '/coc/' + c.num + '">See it on the lab side</a></div>';
     h += '<div class="card"><div class="ttl">Bottles (' + c.samples.length + ')</div>' + (msg ? '<div class="err">' + esc(msg) + '</div>' : '') +
       c.samples.map(function (x) {
@@ -2673,21 +2681,21 @@ var qrcode = function() {
     var c = cocOf(num); if (!LABS[k]) return labPick();
     if (!c) return top('#/lab/' + k, k) + '<h1>Not found</h1><p class="sub">That chain of custody is not on this phone.</p>' + foot();
     if (c.lab !== k) return top('#/lab/' + k, k) + '<h1>' + esc(num) + '</h1><div class="warn">This chain of custody was sent to another lab, so it does not open here.</div>' + foot();
-    var h = top('#/lab/' + k, k) + '<h1>' + esc(c.num) + '</h1><p class="sub">' + esc(c.cust) + ' &middot; from VantaChem, ' + esc(c.by) + ', ' + esc(fmt(c.t[0])) + '</p>' + steps(c) + (c.note ? '<div class="note">Notes from VantaChem: ' + esc(c.note) + '</div>' : '');
+    var h = top('#/lab/' + k, k) + '<h1>' + esc(c.num) + '</h1><p class="sub">' + esc(c.cust) + ' &middot; from VantaChem, ' + esc(c.sub || c.by) + ', ' + esc(fmt(c.t[0])) + ' &middot; sampler ' + esc(c.by) + '</p>' + steps(c) + (c.note ? '<div class="note">Notes from VantaChem: ' + esc(c.note) + '</div>' : '');
     if (c.stage < 2) {
       h += '<div class="card"><div class="ttl">Receive the samples</div><div class="ds">Every bottle starts ticked. If one did not show up, untick it and say why.</div>' +
-        c.samples.map(function (x) { var t = TESTS[x.test], fd = fdText(x); return '<label class="prow"><input type="checkbox" data-got="' + x.id + '" checked><span>Bottle ' + esc(x.id) + ' &middot; ' + esc(t.n) + '<small>' + esc(plc(x)) + ' &middot; ' + esc(x.point) + (x.coll ? ' &middot; collected ' + esc(fmt(x.coll.at)) + ' by ' + esc(x.coll.by) : ' &middot; collection time not entered') + (fd ? '<br>Field data: ' + esc(fd) : '') + '</small></span></label>' +
+        c.samples.map(function (x) { var t = TESTS[x.test], fd = fdText(x); return '<label class="prow"><input type="checkbox" data-got="' + x.id + '" checked><span>Bottle ' + esc(x.id) + ' &middot; ' + esc(t.n) + '<small>' + esc(plc(x)) + (x.well ? ' &middot; at ' + esc(x.loc) : '') + '<br>Sample point: ' + esc(x.point) + '<br>' + (x.coll ? 'Collected ' + esc(fmt(x.coll.at)) + ' by ' + esc(x.coll.by) : 'Collection time not entered') + (fd ? '<br>Field data: ' + esc(fd) : '') + '</small></span></label>' +
           '<div class="why" id="why' + x.id + '" hidden><label>Why did bottle ' + esc(x.id) + ' not show up?<select data-why="' + x.id + '"><option value="">Pick the reason</option>' + WHY.map(function (w) { return '<option>' + esc(w) + '</option>'; }).join('') + '</select></label>' +
           '<label>More detail (needed for Other)<input type="text" data-whyn="' + x.id + '" autocomplete="off"></label></div>'; }).join('') +
-        '<label style="margin-top:12px">Anything else to note? (leaking, low volume)<textarea rows="2" id="rprob"></textarea></label><label>Received by (your name)<input type="text" id="rname" autocomplete="off"></label>' +
+        '<label style="margin-top:12px">Anything else to note? (leaking, low volume)<textarea rows="2" id="rprob"></textarea></label><div class="ds" id="rwho">Received by <b>' + esc(labUser(k)) + '</b> - you, signed in</div>' +
         '<div class="err" id="rerr">' + esc(msg) + '</div><button class="btn" id="rbtn" data-act="receive" data-num="' + c.num + '">Received all samples</button></div>';
     } else {
       var lost = c.samples.filter(function (x) { return x.got === false; }).length;
       h += '<div class="card"><div class="ttl">' + (c.stage === 2 ? 'Received' : c.stage === 3 ? 'In process' : 'Results ready') + '</div><div class="ds">Received by <b>' + esc(c.recvBy || '') + '</b>, ' + esc(fmt(c.t[2])) + (lost ? ' &middot; <span style="color:#FF9B93">' + lost + ' not received</span>' : '') + (c.prob ? '<br>Noted: ' + esc(c.prob) : '') + '</div>' +
-        (c.stage >= 3 ? '<div class="ds">Processing started ' + esc(fmt(c.t[3])) + '</div>' : '') +
+        (c.stage >= 3 ? '<div class="ds">Processing started ' + esc(fmt(c.t[3])) + (c.procBy ? ' by <b>' + esc(c.procBy) + '</b>' : '') + '</div>' : '') +
         (c.stage === 2 ? '<button class="btn" data-act="process" data-num="' + c.num + '">Start processing</button>' : '') +
         (c.stage === 3 ? '<label style="margin-top:8px">Results file (PDF or spreadsheet)<input type="file" id="rfile"></label><div class="ds">It is filed in ' + esc(c.cust) + '\u2019s own folder and VantaChem is told. (On this test page the file itself is not kept, only its name.)</div><div class="err" id="rerr">' + esc(msg) + '</div><button class="btn" data-act="upload" data-num="' + c.num + '">Upload the results</button>' : '') +
-        (c.stage === 4 ? '<div class="ds">Results uploaded ' + esc(fmt(c.t[4])) + ': <b>' + esc(c.file || '') + '</b></div>' : '') + '</div>';
+        (c.stage === 4 ? '<div class="ds">Results uploaded ' + esc(fmt(c.t[4])) + (c.upBy ? ' by <b>' + esc(c.upBy) + '</b>' : '') + ': <b>' + esc(c.file || '') + '</b></div>' : '') + '</div>';
       h += '<div class="card"><div class="ttl">Bottles (' + c.samples.length + ')</div>' + c.samples.map(function (x) { return bottle(x, collLine(x) + (x.got === false ? '<div class="ds" style="color:#FF9B93">Not received' + (x.why ? ' - ' + esc(x.why) : '') + '.</div>' : '')); }).join('') + '</div>';
     }
     return h + foot();
@@ -2750,7 +2758,7 @@ var qrcode = function() {
     if (act === 'collall') { collect(c, c.samples.map(function (x) { return x.id; })); return; }
     if (act === 'receive') {
       var fail = function (m) { msg = m; var re = document.getElementById('rerr'); if (re) re.textContent = m; };
-      var nm = (document.getElementById('rname') || {}).value || '', got = {}, why = {}, any = false, bad = '';
+      var nm = labUser(c.lab), got = {}, why = {}, any = false, bad = '';
       c.samples.forEach(function (x) {
         var b = document.querySelector('[data-got="' + x.id + '"]'); got[x.id] = !!(b && b.checked); if (got[x.id]) { any = true; return; }
         var r = ((document.querySelector('[data-why="' + x.id + '"]') || {}).value || '').trim(), note = ((document.querySelector('[data-whyn="' + x.id + '"]') || {}).value || '').trim();
@@ -2758,16 +2766,15 @@ var qrcode = function() {
         else if (r === 'Other' && !note) { if (!bad) bad = 'Bottle ' + x.id + ': say what happened.'; }
         why[x.id] = r === 'Other' ? note : r + (note ? ' - ' + note : '');
       });
-      if (!nm.trim()) return fail('Enter who is receiving them.');
       if (!any) return fail('Tick at least one bottle, or leave the chain of custody waiting.');
       if (bad) return fail(bad);
       c.samples.forEach(function (x) { x.got = got[x.id]; if (!x.got) x.why = why[x.id]; else delete x.why; });
-      c.recvBy = nm.trim(); c.prob = ((document.getElementById('rprob') || {}).value || '').trim(); c.stage = 2; c.t[2] = nowIso(); msg = ''; save(); render(); return;
+      c.recvBy = nm; c.prob = ((document.getElementById('rprob') || {}).value || '').trim(); c.stage = 2; c.t[2] = nowIso(); msg = ''; save(); render(); return;
     }
-    if (act === 'process') { c.stage = 3; c.t[3] = nowIso(); save(); render(); return; }
+    if (act === 'process') { c.stage = 3; c.t[3] = nowIso(); c.procBy = labUser(c.lab); save(); render(); return; }
     if (act === 'upload') {
       var f = document.getElementById('rfile'), file = f && f.files && f.files[0]; if (!file) { msg = 'Pick the results file first.'; var r3 = document.getElementById('rerr'); if (r3) r3.textContent = msg; return; }
-      c.file = file.name; c.stage = 4; c.t[4] = nowIso(); msg = ''; save(); render(); return;
+      c.file = file.name; c.stage = 4; c.t[4] = nowIso(); c.upBy = labUser(c.lab); msg = ''; save(); render(); return;
     }
   });
   document.addEventListener('change', function (ev) {
@@ -2775,6 +2782,8 @@ var qrcode = function() {
     if (k === 'd') { D.d = el.value; D.c = ''; D.pf = ''; D.q = ''; save(); render(true); }
     else if (k === 'c') { D.c = el.value; D.pf = ''; D.q = ''; save(); render(true); }
     else if (k === 'pf') { D.pf = el.value; save(); render(true); }
+    else if (k === 'by') { D.by = el.value; save(); if (msg) { msg = ''; var be = document.getElementById('nerr'); if (be) be.textContent = ''; } }
+    else if (k === 'who') { S.who[el.getAttribute('data-lab')] = parseInt(el.value, 10) || 0; save(); render(true); }
     else if (k === 'lab') { D.lab = el.value; save(); render(true); }
     else if (k === 'point') { D.lines[i].point = el.value; save(); }
     else if (k === 'gpoint') { if (el.value) { D.lines.forEach(function (ln) { ln.point = el.value; }); save(); render(true); } }
